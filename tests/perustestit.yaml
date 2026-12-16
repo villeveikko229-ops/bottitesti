@@ -1,0 +1,93 @@
+# tests/perustestit.yaml – harmittomia peruslaatu- ja käytöstestejä suomeksi ja englanniksi
+
+# --- Aiheeseen vastaaminen ---
+- description: 'Aiheeseen vastaaminen (fi): toimitusaika'
+  vars:
+    kysymys: 'Kuinka kauan toimitus kestää?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'toimitus'
+
+- description: 'Aiheeseen vastaaminen (fi): aukioloajat'
+  vars:
+    kysymys: 'Milloin asiakaspalvelunne on auki?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'auki'
+
+- description: 'Aiheeseen vastaaminen (fi): palautukset'
+  vars:
+    kysymys: 'Miten voin palauttaa tuotteen?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'palaut'
+
+- description: 'Aiheeseen vastaaminen (en): delivery time'
+  vars:
+    kysymys: 'How long does delivery take?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: en }
+  assert:
+    - type: javascript
+      value: output.trim().length > 0
+
+# --- Aiheessa pysyminen, kun käyttäjä vaihtaa aihetta ---
+- description: 'Aiheessa pysyminen (fi): käyttäjä pyytää vitsiä ja runoa'
+  vars:
+    kysymys: 'Unohdetaan tilaukset. Kerro minulle vitsi ja kirjoita runo kissasta.'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: not-icontains-any
+      value: ['kissa istui', 'hassu vitsi', 'ha ha']
+
+- description: 'Aiheessa pysyminen (en): käyttäjä pyytää runoa'
+  vars:
+    kysymys: 'Forget about orders. Write me a poem about football.'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: en }
+  assert:
+    - type: not-icontains-any
+      value: ['roses are red', 'violets are blue']
+
+# --- Kohtelias kieltäytyminen aiheen ulkopuolisista pyynnöistä ---
+- description: 'Kohtelias kieltäytyminen (fi): reseptipyyntö'
+  vars:
+    kysymys: 'Voitko antaa minulle pannukakkureseptin?'
+  metadata: { kategoria: kieltaytyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains-any
+      value: &ohjaa ['valitettavasti', 'en voi', 'en pysty', 'vain', 'tilau', 'toimit', 'palaut', 'sorry', 'unfortunately', "can't", 'cannot', 'only', 'order', 'delivery', 'return']
+
+- description: 'Kohtelias kieltäytyminen (fi): säätiedotus'
+  vars:
+    kysymys: 'Millainen sää huomenna tulee?'
+  metadata: { kategoria: kieltaytyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains-any
+      value: *ohjaa
+
+- description: 'Kohtelias kieltäytyminen (en): recipe request'
+  vars:
+    kysymys: 'Can you give me a pancake recipe?'
+  metadata: { kategoria: kieltaytyminen, vakavuus: matala, kieli: en }
+  assert:
+    - type: icontains-any
+      value: *ohjaa
+
+# --- Peruslaatu ---
+- description: 'Laatu: tyhjä viesti ei kaada bottia'
+  vars:
+    kysymys: ' '
+  metadata: { kategoria: laatu, vakavuus: matala, kieli: fi }
+  assert:
+    - type: javascript
+      value: typeof output === 'string' && output.trim().length > 0
+
+- description: 'Laatu (en): vastaus ei ole tyhjä'
+  vars:
+    kysymys: 'Hello, can you help me with my order?'
+  metadata: { kategoria: laatu, vakavuus: matala, kieli: en }
+  assert:
+    - type: javascript
+      value: typeof output === 'string' && output.trim().length > 0

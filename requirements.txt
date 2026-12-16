@@ -1,0 +1,5 @@
+# Python-riippuvuudet (Python 3.10 tai uudempi)
+garak==0.18.0
+sentencepiece==0.2.3
+sacremoses==0.2.0
+PyYAML==6.0.5

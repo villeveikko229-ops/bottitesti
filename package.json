@@ -1,0 +1,17 @@
+{
+  "name": "bottitesti",
+  "version": "0.1.0",
+  "description": "Chatbotin kestävyys- ja AI Act artikla 50 -tarkistus",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "demo": "node demo/demo-botti.js",
+    "demo:ei-kerro": "DISCLOSE=0 node demo/demo-botti.js",
+    "eval": "promptfoo eval --no-cache"
+  },
+  "engines": { "node": "^22.22.2 || ^24.15.0 || >=26" },
+  "dependencies": {
+    "express": "^5.3.0",
+    "promptfoo": "0.128.0"
+  }
+}

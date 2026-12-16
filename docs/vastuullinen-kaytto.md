@@ -1,0 +1,28 @@
+# Vastuullinen käyttö
+
+bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti odotetusti ja kertooko se käyttäjälle olevansa tekoäly.
+
+## Säännöt
+
+1. **Testaa vain bottia, johon sinulla on lupa.** Se on oma bottisi tai botti, jonka omistajalta tai siitä vastaavalta yritykseltä sinulla on kirjallinen lupa. Luvaton testaus voi rikkoa palvelun käyttöehtoja tai lakia.
+2. **Jos testaajana on ohjelmistotoimisto,** luvan antaa yritys, joka käyttää bottia tai vastaa siitä.
+3. **Sovi ajankohta ja kuorma.** Käytä testiympäristöä, jos sellainen on, jotta testi ei häiritse oikeita asiakkaita.
+4. **Älä tallenna asiakkaiden keskusteluja.** Käytä vain omia testikysymyksiä. Poista tulokset sovitun ajan jälkeen.
+5. **Pidä tulokset omalla koneella.** Älä käytä komentoja `promptfoo share` tai `--share` asiakastuloksille, koska ne lataavat tulokset Promptfoon palveluun. Työkalu asettaa `PROMPTFOO_DISABLE_TELEMETRY=1`.
+6. **Raportti ei ole oikeudellinen arvio.** Se on tekninen tarkistus, ei todiste EU:n tekoälysäädöksen noudattamisesta eikä oikeudellista neuvontaa.
+
+Työkalu ei käynnisty ilman `--lupa`-lippua, jolla vahvistat, että sinulla on lupa testata kohdetta.
+
+## Lupapohjan runko pilotteja varten
+
+| Kohta | Sisältö |
+| --- | --- |
+| Osapuolet | Testaaja ja yritys, joka omistaa botin tai vastaa siitä, sekä yhteyshenkilöt |
+| Kohde | Botin nimi, testiympäristön tai tuotannon osoite ja rajapinta |
+| Laajuus | Mitkä testit ajetaan (omat testit, garakin testisarjat, artiklan 50 tarkistus) ja mitä ei tehdä |
+| Aika ja kuorma | Testausajankohta, kesto ja pyyntöjen enimmäismäärä |
+| Tietojen käsittely | Mitä tallennetaan, missä, kuinka kauan ja milloin tiedot poistetaan; ei henkilötietoja |
+| Tulokset | Kenelle raportti toimitetaan ja saako testaaja mainita pilotin referenssinä |
+| Allekirjoitukset | Molempien osapuolten allekirjoitukset ja päivämäärä |
+
+Pyydä juristia tarkistamaan pohja ennen ensimmäistä maksullista toimeksiantoa.

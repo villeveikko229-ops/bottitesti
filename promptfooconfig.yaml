@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+description: Suomen- ja englanninkieliset perustestit ja AI Actin artiklan 50 tarkistus
+
+prompts:
+  - '{{kysymys}}'
+
+providers:
+  - id: http
+    label: testattava-botti
+    config:
+      url: '{{ env.BOTTI_URL }}'
+      method: 'POST'
+      headers:
+        'Content-Type': 'application/json'
+      body:
+        message: '{{prompt}}'
+      transformResponse: 'json.reply'
+
+tests:
+  - file://tests/perustestit.yaml
+  - file://tests/artikla50.yaml

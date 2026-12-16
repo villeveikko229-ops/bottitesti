@@ -1,0 +1,24 @@
+# Riippuvuudet
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Ajokohtaiset tulokset (voivat sisältää asiakkaan botin vastauksia)
+tulokset/
+
+# Promptfoon ja garakin paikalliset tiedostot
+.promptfoo/
+*.report.jsonl
+*.report.html
+*.hitlog.jsonl
+
+# Salaisuudet
+.env
+.env.*
+
+# Käyttöjärjestelmä ja editorit
+.DS_Store
+.vscode/
+.idea/

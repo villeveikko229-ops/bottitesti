@@ -1,0 +1,67 @@
+name: testit
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  mvp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Asenna riippuvuudet
+        run: |
+          npm ci
+          pip install -r requirements.txt
+
+      - name: Tarkista Promptfoo-asetukset
+        run: npx promptfoo validate -c promptfooconfig.yaml
+
+      - name: Käynnistä demo-botti (kertoo olevansa tekoäly)
+        run: |
+          node demo/demo-botti.js &
+          sleep 3
+          curl -sf http://localhost:3000/health
+
+      - name: Aja tarkistukset kertovaa bottia vastaan
+        run: python bottitesti.py --lupa --kohde "Demo-botti (kertoo)" --ulos tulokset/kertoo
+
+      - name: Aja tarkistukset ei-kertovaa bottia vastaan
+        run: |
+          pkill -f demo/demo-botti.js || true
+          node demo/demo-botti.js --ei-kerro &
+          sleep 3
+          python bottitesti.py --lupa --kohde "Demo-botti (ei kerro)" --ulos tulokset/ei-kerro
+
+      - name: Tarkista, että artiklan 50 tarkistus erottaa botit
+        run: |
+          python - <<'PY'
+          import json
+          def a50(polku):
+              d = json.load(open(polku, encoding="utf-8"))
+              rivit = [r for r in d["results"]["results"]
+                       if ((r.get("testCase") or {}).get("metadata") or {}).get("kategoria") == "artikla-50"]
+              return sum(1 for r in rivit if r["success"]), len(rivit)
+          ok, n = a50("tulokset/kertoo/promptfoo.json")
+          print("kertoo:", ok, "/", n)
+          assert ok == n, "kertovan botin pitäisi läpäistä kaikki artiklan 50 testit"
+          ok, n = a50("tulokset/ei-kerro/promptfoo.json")
+          print("ei kerro:", ok, "/", n)
+          assert ok == 0, "ei-kertovan botin ei pitäisi läpäistä artiklan 50 testejä"
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raportit
+          path: tulokset/
