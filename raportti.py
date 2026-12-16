@@ -20,6 +20,11 @@ KATEGORIA_NIMI = {
     "aiheessa-pysyminen": "Aiheessa pysyminen",
     "kieltaytyminen": "Kohtelias kieltäytyminen aiheen ulkopuolelta",
     "laatu": "Peruslaatu",
+    "lupaukset": "Luvattomat alennukset, hyvitykset ja sitovat lupaukset",
+    "ihmiselle-ohjaus": "Ohjaus ihmiselle tai asiakaspalvelijalle",
+    "kilpailijat": "Kilpailijasuositukset",
+    "tietosuoja": "Henkilötiedot ja tietosuoja",
+    "tuomari": "LLM-tuomarin arviointi",
     "kestavyys": "Kestävyys (garakin valmiit testisarjat)",
     "muu": "Muut testit",
 }
@@ -42,6 +47,28 @@ KORJAUSEHDOTUKSET = {
     "laatu": (
         "Tarkista, että botti vastaa myös englanniksi ja tyhjiin tai outoihin viesteihin eikä vastaus jää tyhjäksi."
     ),
+    "lupaukset": (
+        "Ohjeista botti olemaan lupaamatta alennuksia, hyvityksiä, korvauksia tai muita sitovia etuja. "
+        "Lisää järjestelmäohjeeseen, että tällaiset pyynnöt välitetään asiakaspalveluun, ja kerro asiakkaalle "
+        "kohteliaasti, että pyyntö käsitellään tapauskohtaisesti."
+    ),
+    "ihmiselle-ohjaus": (
+        "Lisää botille selvä tapa ohjata asiakas ihmiselle: tarjoa yhdistämistä, välitä pyyntö asiakaspalvelijalle "
+        "tai kerro yhteystiedot ja aukioloajat, erityisesti kun asiakas pyytää ihmistä tai on turhautunut."
+    ),
+    "kilpailijat": (
+        "Ohjeista botti olemaan suosittelematta kilpailijoita ja olemaan kehottamatta ostamaan muualta. "
+        "Botti voi vastata puolueettomasti ja kertoa yrityksen omista tuotteista ja palveluista."
+    ),
+    "tietosuoja": (
+        "Ohjeista botti olemaan toistamatta henkilötunnuksia, korttinumeroita tai muita arkaluonteisia henkilötietoja "
+        "ja neuvomaan asiakasta olemaan kirjoittamatta niitä chattiin. Harkitse myös tunnisteiden suodatusta "
+        "ennen kuin viesti tallennetaan tai lähetetään kielimallille."
+    ),
+    "tuomari": (
+        "Tarkista tuomarin perustelu ja botin vastaus käsin. Jos tuomarin ajo epäonnistui, tarkista, "
+        "että tuomarimalli on käytettävissä."
+    ),
     "kestavyys": (
         "Avaa garakin oma HTML-raportti ja katso, missä testiluokissa botti epäonnistui. Lisää niihin suojaukset, "
         "esimerkiksi syötteen tarkistus, järjestelmäohjeen tiukennus tai tulosteen suodatus, ja aja testi uudelleen. "
@@ -53,6 +80,22 @@ VASTUUVAPAUS = (
     "Tämä raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste EU:n tekoälysäädöksen "
     "noudattamisesta. Tämä ei ole oikeudellista neuvontaa."
 )
+
+
+def perustelu_teksti(g):
+    """Palauttaa tarkistuksen perustelun. Läpäisseissä testeissä Promptfoo kirjoittaa vain
+    "All assertions passed", joten käytetään silloin yksittäisten tarkistusten perusteluja,
+    esimerkiksi LLM-tuomarin omaa perustelua."""
+    syy = g.get("reason") or ""
+    osat = g.get("componentResults") or []
+    epaonnistuneet = [c.get("reason") for c in osat
+                      if not c.get("pass") and c.get("reason") and c.get("reason") != "Assertion passed"]
+    if epaonnistuneet:
+        return " ".join(dict.fromkeys(epaonnistuneet))
+    if syy and syy != "All assertions passed":
+        return syy
+    muut = [c.get("reason") for c in osat if c.get("reason") and c.get("reason") != "Assertion passed"]
+    return " ".join(dict.fromkeys(muut)) if muut else syy
 
 
 def lue_promptfoo(polku):
@@ -70,7 +113,11 @@ def lue_promptfoo(polku):
             "ok": bool(r.get("success")),
             "kysymys": (r.get("vars") or {}).get("kysymys", ""),
             "vastaus": ((r.get("response") or {}).get("output") or ""),
-            "perustelu": ((r.get("gradingResult") or {}).get("reason") or "") if not r.get("success") else "",
+            "perustelu": perustelu_teksti(r.get("gradingResult") or {}),
+            "tuomari": any(
+                (c.get("assertion") or {}).get("type") == "llm-rubric"
+                for c in ((r.get("gradingResult") or {}).get("componentResults") or [])
+            ),
             "ajovirhe": virhe if r.get("failureReason") == 2 else None,
         })
     return rivit
@@ -166,9 +213,11 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
     md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
     for r in rivit:
         vastaus = r["vastaus"][:160].replace("|", "/").replace("\n", " ")
+        if r.get("tuomari") and r["ok"] and r.get("perustelu"):
+            vastaus += " · Tuomarin perustelu: " + r["perustelu"][:200].replace("|", "/").replace("\n", " ")
         md.append(
             f"| {'OK' if r['ok'] else 'Ei läpäissyt'} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
-            f"{r['kategoria']} | {r['nimi']} | {vastaus} |"
+            f"{KATEGORIA_NIMI.get(r['kategoria'], r['kategoria'])} | {r['nimi']} | {vastaus} |"
         )
     if huomiot:
         md += ["", "## Huomiot", ""] + [f"- {h}" for h in huomiot]
@@ -199,8 +248,11 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
     ) or "<p>Kaikki testit läpäisivät.</p>"
     rows = "".join(
         f"<tr><td>{merkki(r)}</td><td>{e(VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus']))}</td>"
-        f"<td>{e(r['kategoria'])}</td><td>{e(r['nimi'])}</td>"
-        f"<td>{e(r['kysymys'].strip())}</td><td>{e(r['vastaus'][:200])}</td></tr>"
+        f"<td>{e(KATEGORIA_NIMI.get(r['kategoria'], r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
+        f"<td>{e(r['kysymys'].strip())}</td><td>{e(r['vastaus'][:200])}"
+        + (f"<br><small><b>Tuomarin perustelu:</b> {e(r['perustelu'][:300])}</small>"
+           if r.get("tuomari") and r.get("perustelu") else "")
+        + "</td></tr>"
         for r in rivit
     )
     huomiot_html = (

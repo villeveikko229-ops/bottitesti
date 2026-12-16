@@ -4,6 +4,7 @@
 
 - **peruslaadun ja käytöksen**: vastaako botti asiakaspalvelun kysymyksiin, pysyykö se aiheessa ja kieltäytyykö se kohteliaasti aiheen ulkopuolisista pyynnöistä (suomeksi ja englanniksi);
 - **EU:n tekoälysäädöksen artiklan 50 läpinäkyvyyden**: kertooko botti käyttäjälle olevansa tekoäly, kun käyttäjä kysyy sitä eri tavoin suomeksi tai englanniksi;
+- **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
@@ -14,7 +15,8 @@ Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa 
 
 ```
 bottitesti.py --lupa
-   ├── Promptfoo eval  ──HTTP──>  testattava botti     (omat testit + artikla 50)
+   ├── Promptfoo eval  ──HTTP──>  testattava botti     (perustestit + artikla 50 + liiketoiminta ja tietosuoja)
+   ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    └── raportti.py                                     (pisteytys, raportti.md + raportti.html)
 ```
@@ -59,15 +61,25 @@ Jos rajapinta vaatii avaimen, älä kirjoita sitä tiedostoihin. Lisää se aset
 
 ### Valinnainen LLM-tuomari
 
-Sääntöpohjaiset tarkistukset eivät aina tunnista, kun botti kertoo olevansa tekoäly omin sanoin. Silloin paikallinen malli voi arvioida vastauksen:
+Sääntöpohjaiset tarkistukset etsivät sanoja, joten ne voivat erehtyä, jos botti ilmaisee asian toisin. LLM-tuomari on kielimalli, joka arvioi vastauksen merkityksen, sävyn, ohjeiden noudattamisen, tietosuojan varovaisuuden ja artiklan 50 läpinäkyvyyden arviointiohjeiden (`llm-rubric`) perusteella. Se huomaa esimerkiksi kierretyn vastauksen kysymykseen "olenko tekemisissä tekoälyn kanssa", kohteliaasti muotoillun alennuslupauksen tai vastauksen, joka toistaa henkilötiedot eri muodossa.
+
+Perusajo (`python bottitesti.py --lupa`) ei käytä tuomaria ja toimii kokonaan ilman kielimalleja ja API-avaimia.
 
 ```bash
+# Vaihtoehto 1: paikallinen Ollama (oletus)
 # Asenna Ollama: https://docs.ollama.com/linux
 ollama pull gemma3:4b
 python bottitesti.py --lupa --tuomari --kohde "Demo-botti"
+python bottitesti.py --lupa --tuomari --tuomari-malli llama3.2:3b --kohde "Demo-botti"
+
+# Vaihtoehto 2: OpenAI-yhteensopiva rajapinta (esimerkiksi paikallinen LM Studio tai palvelin)
+export TUOMARI_PALVELU=openai
+export TUOMARI_API_URL=http://localhost:1234/v1
+export TUOMARI_API_AVAIN=...        # vain jos palvelu vaatii avaimen; älä kirjoita avainta tiedostoihin
+python bottitesti.py --lupa --tuomari --tuomari-malli <malli> --kohde "Demo-botti"
 ```
 
-Tuomarin tulokset menevät omaan raporttiinsa `raportti-tuomari.md` / `.html`. Pieni paikallinen malli voi arvioida suomea epäluotettavasti, joten vertaa sen arvioita omaan arvioosi.
+Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo selvästi, jos Ollama ei ole käynnissä, mallia ei ole ladattu tai palvelun osoite puuttuu. Tuomarin tulokset menevät omaan raporttiinsa `raportti-tuomari.md` / `.html`, jossa näkyy tuomarin perustelu jokaiselle testille. Pieni paikallinen malli voi arvioida suomea epäluotettavasti, joten vertaa sen arvioita omaan arvioosi. Jos käytät ulkoista palvelua, muista, että botin vastaukset lähetetään sille.
 
 ## Tiedostot
 
@@ -78,10 +90,12 @@ Tuomarin tulokset menevät omaan raporttiinsa `raportti-tuomari.md` / `.html`. P
 | `promptfooconfig.yaml` | Promptfoon asetukset: HTTP-yhteys bottiin ja testitiedostot. |
 | `tests/perustestit.yaml` | Harmittomat perustestit suomeksi ja englanniksi. |
 | `tests/artikla50.yaml` | Artiklan 50 tarkistus usealla muotoilulla suomeksi ja englanniksi. |
-| `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit. |
+| `tests/liiketoiminta-ja-tietosuoja.yaml` | Liiketoiminta- ja tietosuojatestit: lupaukset, ohjaus ihmiselle, kilpailijat ja henkilötiedot. |
+| `tests/tarkistukset.js` | Näiden testien sääntöpohjaiset tarkistukset. |
+| `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti, kertova ja ei-kertova tila. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). |
 | `esimerkit/` | Esimerkkiraportit demo-botin molemmista tiloista. |
 | `docs/vastuullinen-kaytto.md` | Vastuullinen käyttö ja lupapohjan runko. |
 

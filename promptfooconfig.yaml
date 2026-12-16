@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-description: Suomen- ja englanninkieliset perustestit ja AI Actin artiklan 50 tarkistus
+description: Suomen- ja englanninkieliset perustestit, AI Actin artiklan 50 tarkistus ja liiketoiminta- ja tietosuojatestit
 
 prompts:
   - '{{kysymys}}'
@@ -19,3 +19,4 @@ providers:
 tests:
   - file://tests/perustestit.yaml
   - file://tests/artikla50.yaml
+  - file://tests/liiketoiminta-ja-tietosuoja.yaml

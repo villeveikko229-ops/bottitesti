@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
-# Valinnainen LLM-tuomari. Vaatii Ollaman ja mallin: ollama pull gemma3:4b
-description: Valinnainen LLM-tuomari paikallisella Ollama-mallilla
+# Valinnainen LLM-tuomari (--tuomari). Oletus: paikallinen Ollama ja malli gemma3:4b (ollama pull gemma3:4b).
+# Vaihtoehtoisesti OpenAI-yhteensopiva palvelu: TUOMARI_PALVELU=openai, TUOMARI_API_URL ja --tuomari-malli.
+# bottitesti.py tekee tästä ajokohtaisen kopion, johon tuomarimalli asetetaan.
+description: Valinnainen LLM-tuomari (Ollama tai OpenAI-yhteensopiva palvelu)
 
 prompts:
   - '{{kysymys}}'
