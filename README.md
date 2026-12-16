@@ -7,7 +7,7 @@
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
-Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
+Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
 > Testaa vain bottia, jonka testaamiseen sinulla on lupa. Lue [docs/vastuullinen-kaytto.md](docs/vastuullinen-kaytto.md).
 
@@ -48,6 +48,20 @@ python bottitesti.py --lupa --garak --garak-fi --kohde "Demo-botti"
 ```
 
 Raportti syntyy kansioon `tulokset/<aikaleima>/` (tai `--ulos`-kansioon). Avaa `raportti.html` selaimessa.
+
+Raportti sisältää jokaiselle havainnolle käytännöllisen korjausehdotuksen ja kohdan ”Tärkeimmät korjaukset ensin”. HTML-raportti on itsenäinen tiedosto ilman ulkoisia riippuvuuksia, ja sen voi tallentaa PDF:ksi selaimen tulostustoiminnolla.
+
+Jokainen ajo kirjoittaa tuloskansioon myös koneluettavan yhteenvedon `yhteenveto.json` (tuomarin ajosta `yhteenveto-tuomari.json`). Sen avulla raportti voi verrata tulosta edelliseen ajoon:
+
+```bash
+# Vertaa aiempaan ajoon
+python bottitesti.py --lupa --kohde "Demo-botti" --vertaa tulokset/20261216-120000
+
+# Jos ajat uudelleen samaan --ulos-kansioon, raportti vertaa automaattisesti kansion edelliseen ajoon
+python bottitesti.py --lupa --kohde "Demo-botti" --ulos tulokset/oma-botti
+```
+
+Vertailu näkyy raportissa otsikolla ”Vertailu edelliseen ajoon”: kokonaispisteiden ja läpäisseiden testien muutos, kategorioiden muutokset sekä korjatut testit ja uudet virheet. Jos aiempaa ajoa ei ole, vertailuosiota ei näytetä.
 
 ### Oman botin testaaminen
 

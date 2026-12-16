@@ -233,6 +233,8 @@ def main():
                     help="tuomarin malli (oletus gemma3:4b Ollamalla; OpenAI-yhteensopivalla palvelulla pakollinen "
                          "tai TUOMARI_MALLI). Käyttää --tuomari-valintaa automaattisesti")
     ap.add_argument("--ulos", default=None, help="tuloskansio (oletus tulokset/<aikaleima>)")
+    ap.add_argument("--vertaa", default=None, metavar="KANSIO-TAI-JSON",
+                    help="vertaa tulosta aiempaan ajoon: aiempi tuloskansio tai sen yhteenveto.json")
     ap.add_argument("--lupa", action="store_true",
                     help="vahvista, että sinulla on lupa testata tätä bottia")
     a = ap.parse_args()
@@ -249,11 +251,38 @@ def main():
         tuomari = tarkista_tuomari(palvelu, malli, osoite)
         print(f"LLM-tuomari: {tuomari['id']}", flush=True)
 
+    if a.vertaa and not os.path.exists(a.vertaa):
+        sys.exit(f"Vertailtavaa aiempaa ajoa ei löydy: {a.vertaa}. Anna aiempi tuloskansio tai sen yhteenveto.json.")
+
     tarkista_yhteys(a.url)
 
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
     kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
     os.makedirs(kansio, exist_ok=True)
+
+    # Vertailu edelliseen ajoon: --vertaa, tai automaattisesti saman --ulos-kansion edellinen ajo.
+    # Edellinen yhteenveto kopioidaan talteen ennen kuin uusi ajo kirjoittaa sen päälle.
+    vertailu_perus, vertailu_tuomari = None, None
+    if a.vertaa:
+        vertailu_perus = os.path.abspath(a.vertaa)
+        if os.path.isdir(vertailu_perus) and os.path.exists(os.path.join(vertailu_perus, "yhteenveto-tuomari.json")):
+            vertailu_tuomari = os.path.join(vertailu_perus, "yhteenveto-tuomari.json")
+        elif os.path.isfile(vertailu_perus) and os.path.basename(vertailu_perus) == "yhteenveto-tuomari.json":
+            vertailu_tuomari, vertailu_perus = vertailu_perus, None
+    else:
+        for nimi in ("yhteenveto.json", "yhteenveto-tuomari.json"):
+            vanha = os.path.join(kansio, nimi)
+            if os.path.exists(vanha):
+                kopio = os.path.join(kansio, nimi.replace(".json", "-edellinen.json"))
+                try:
+                    shutil.copyfile(vanha, kopio)
+                except OSError as virhe:
+                    print(f"Huom: edellistä yhteenvetoa ei voitu kopioida vertailua varten ({virhe}).", flush=True)
+                    continue
+                if nimi == "yhteenveto.json":
+                    vertailu_perus = kopio
+                else:
+                    vertailu_tuomari = kopio
     ymparisto = dict(os.environ, BOTTI_URL=a.url, PROMPTFOO_DISABLE_TELEMETRY="1")
     huomiot = []
 
@@ -325,6 +354,9 @@ def main():
         komento += ["--garak", yhd]
     for h in huomiot:
         komento += ["--huomio", h]
+    komento += ["--yhteenveto", os.path.join(kansio, "yhteenveto.json")]
+    if vertailu_perus:
+        komento += ["--vertaa", vertailu_perus]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -336,7 +368,9 @@ def main():
              "--kohde", f"{a.kohde} – LLM-tuomari ({tuomari['id']})",
              "--ulos", os.path.join(kansio, "raportti-tuomari")]
             + (["--huomio", tuomari_huomio] if tuomari_huomio else [])
-            + ["--huomio", "LLM-tuomarin arvio on apuväline. Pieni malli voi arvioida väärin, joten tarkista tulokset käsin."])
+            + ["--huomio", "LLM-tuomarin arvio on apuväline. Pieni malli voi arvioida väärin, joten tarkista tulokset käsin."]
+            + ["--tuomari", "--yhteenveto", os.path.join(kansio, "yhteenveto-tuomari.json")]
+            + (["--vertaa", vertailu_tuomari] if vertailu_tuomari else []))
 
     print(f"\nValmis. Tulokset: {kansio}")
 

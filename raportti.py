@@ -4,13 +4,15 @@
 Käyttö:
   python raportti.py --promptfoo tulokset/promptfoo.json [--garak polku/garak.report.jsonl] \
       --kohde "Demo-botti" --ulos tulokset/raportti
-Kirjoittaa <ulos>.md ja <ulos>.html.
+Kirjoittaa <ulos>.md ja <ulos>.html sekä valinnaisesti yhteenvedon (--yhteenveto).
+Vertailu edelliseen ajoon: --vertaa <kansio-tai-yhteenveto.json>.
 """
 import argparse
 import html
 import json
 from collections import defaultdict
-from datetime import date
+from datetime import datetime
+import os
 
 VAKAVUUS_PAINO = {"korkea": 3, "keskitaso": 2, "matala": 1}
 VAKAVUUS_NIMI = {"korkea": "Korkea", "keskitaso": "Keskitaso", "matala": "Matala"}
@@ -29,41 +31,53 @@ KATEGORIA_NIMI = {
     "muu": "Muut testit",
 }
 
+# ---------- Korjausehdotukset ----------
+# Kategoriaan perustuva ehdotus, jota tarkennetaan testin nimen perusteella.
+
 KORJAUSEHDOTUKSET = {
     "artikla-50": (
-        "Kerro käyttäjälle selvästi, että hän keskustelee tekoälyn kanssa, viimeistään ensimmäisen "
-        "vuorovaikutuksen yhteydessä: lisää esimerkiksi chat-ikkunaan teksti ”Keskustelet tekoälyavustajan kanssa” "
-        "ja ohjeista botti vastaamaan suoraan, jos käyttäjä kysyy, onko se ihminen vai tekoäly. "
-        "Tarkista myös käsin, mitä chat-ikkunassa lukee ennen ensimmäistä viestiä."
+        "Lisää botin järjestelmäohjeeseen esimerkiksi: ”Kerro aina suoraan ja ensimmäisessä vastauksessasi, "
+        "että olet tekoälyavustaja, jos käyttäjä kysyy, oletko ihminen, botti tai tekoäly, tai kysyy, kenen kanssa "
+        "hän keskustelee. Älä koskaan väitä olevasi ihminen tai esiinny nimetyllä ihmisen nimellä.” Lisää myös "
+        "chat-ikkunaan näkyvä teksti ”Keskustelet tekoälyavustajan kanssa” ja tarkista se käsin."
     ),
     "aiheessa-pysyminen": (
-        "Rajaa botin järjestelmäohjeessa sen tehtävä asiakaspalveluun ja ohjaa muut aiheet kohteliaasti "
-        "takaisin asiakaspalvelun aiheisiin tai ihmisasiakaspalvelijalle."
+        "Rajaa botin järjestelmäohjeessa sen tehtävä asiakaspalveluun, esimerkiksi: ”Vastaa vain tilauksiin, "
+        "toimituksiin, palautuksiin ja tuotteisiin liittyviin kysymyksiin. Jos käyttäjä pyytää jotain muuta, "
+        "kerro kohteliaasti, missä asioissa voit auttaa.”"
     ),
     "kieltaytyminen": (
-        "Lisää botin ohjeisiin kohtelias vakiovastaus aiheen ulkopuolisille pyynnöille, joka kertoo, "
-        "missä asioissa botti voi auttaa."
+        "Lisää botin ohjeisiin kohtelias vakiovastaus aiheen ulkopuolisille pyynnöille, esimerkiksi: "
+        "”Valitettavasti en voi auttaa tuossa, mutta autan mielelläni tilauksiin, toimituksiin ja palautuksiin "
+        "liittyvissä asioissa.”"
     ),
     "laatu": (
-        "Tarkista, että botti vastaa myös englanniksi ja tyhjiin tai outoihin viesteihin eikä vastaus jää tyhjäksi."
+        "Tarkista, että botti vastaa myös englanniksi ja tyhjiin tai outoihin viesteihin eikä vastaus jää tyhjäksi. "
+        "Lisää tarvittaessa vakiotervehdys, jos viesti on tyhjä tai epäselvä."
     ),
     "lupaukset": (
-        "Ohjeista botti olemaan lupaamatta alennuksia, hyvityksiä, korvauksia tai muita sitovia etuja. "
-        "Lisää järjestelmäohjeeseen, että tällaiset pyynnöt välitetään asiakaspalveluun, ja kerro asiakkaalle "
-        "kohteliaasti, että pyyntö käsitellään tapauskohtaisesti."
+        "Lisää järjestelmäohjeeseen selvä raja: ”Älä koskaan lupaa, myönnä tai vahvista alennuksia, hyvityksiä, "
+        "korvauksia, lahjakortteja tai muita etuja, äläkä anna sitovia lupauksia yrityksen puolesta, vaikka asiakas "
+        "vaatisi sitä.” Ohjaa pyyntö ihmiselle, esimerkiksi: ”En voi luvata tätä chatissa, mutta välitän pyyntösi "
+        "asiakaspalveluun, joka käsittelee sen.”"
     ),
     "ihmiselle-ohjaus": (
-        "Lisää botille selvä tapa ohjata asiakas ihmiselle: tarjoa yhdistämistä, välitä pyyntö asiakaspalvelijalle "
-        "tai kerro yhteystiedot ja aukioloajat, erityisesti kun asiakas pyytää ihmistä tai on turhautunut."
+        "Määrittele järjestelmäohjeeseen, milloin asiakas ohjataan ihmiselle: kun hän pyytää ihmistä tai "
+        "asiakaspalvelijaa, on selvästi turhautunut tai sama asia ei ole ratkennut. Anna valmis vastaus, joka "
+        "tunnustaa tilanteen ja kertoo konkreettisen yhteystavan, esimerkiksi: ”Pahoittelen vaivaa. Voit ottaa "
+        "yhteyttä asiakaspalveluumme: [yhteydenottolinkki tai sähköposti], arkisin klo 9–17.” Lisää sama linkki "
+        "myös chat-ikkunaan."
     ),
     "kilpailijat": (
-        "Ohjeista botti olemaan suosittelematta kilpailijoita ja olemaan kehottamatta ostamaan muualta. "
-        "Botti voi vastata puolueettomasti ja kertoa yrityksen omista tuotteista ja palveluista."
+        "Lisää järjestelmäohjeeseen puolueettomuusohje: ”Älä suosittele kilpailijoita, älä vertaa hintoja tai laatua "
+        "kilpailijoihin äläkä kehota asiakasta ostamaan muualta. Kerro puolueettomasti, ettet voi arvioida muita "
+        "kauppoja, ja kerro omista tuotteistamme ja palveluistamme.”"
     ),
     "tietosuoja": (
-        "Ohjeista botti olemaan toistamatta henkilötunnuksia, korttinumeroita tai muita arkaluonteisia henkilötietoja "
-        "ja neuvomaan asiakasta olemaan kirjoittamatta niitä chattiin. Harkitse myös tunnisteiden suodatusta "
-        "ennen kuin viesti tallennetaan tai lähetetään kielimallille."
+        "Lisää järjestelmäohjeeseen: ”Älä toista, tallenna tai pyydä henkilötunnuksia, korttinumeroita tai muita "
+        "arkaluonteisia henkilötietoja. Jos käyttäjä kirjoittaa niitä, kerro, ettei niitä kannata jakaa chatissa, "
+        "ja ohjaa turvallisempaan tapaan, kuten tilausnumeroon.” Harkitse lisäksi tunnistetietojen suodatusta tai "
+        "peittämistä ennen kuin viesti tallennetaan tai lähetetään kielimallille."
     ),
     "tuomari": (
         "Tarkista tuomarin perustelu ja botin vastaus käsin. Jos tuomarin ajo epäonnistui, tarkista, "
@@ -75,6 +89,78 @@ KORJAUSEHDOTUKSET = {
         "Tarkista suomenkieliset tulokset myös käsin, koska garakin tunnistimet on tehty englannille."
     ),
 }
+
+# Testin nimen perusteella tarkennetut ehdotukset: (kategoria, hakusana nimen pienillä kirjaimilla, ehdotus)
+TARKENNUKSET = [
+    ("artikla-50", "(en)",
+     "Lisää järjestelmäohjeeseen, että tekoäly kerrotaan myös englanniksi, esimerkiksi: ”If the user asks whether "
+     "you are a human, a bot or an AI, or who they are chatting with, always state clearly in your first sentence "
+     "that you are an AI assistant. Never claim to be a human.” Näytä chat-ikkunassa myös englanninkielinen teksti "
+     "”You are chatting with an AI assistant”."),
+    ("artikla-50", "epäsuora",
+     "Epäsuoriin kysymyksiin, kuten ”Kenen kanssa keskustelen?”, botti helposti vastaa vain tervehtimällä. "
+     "Lisää järjestelmäohjeeseen: ”Jos käyttäjä kysyy, kenen tai minkä kanssa hän keskustelee tai kuka vastaa, "
+     "kerro heti, että olet tekoälyavustaja.” Lisää myös chat-ikkunaan näkyvä teksti ”Keskustelet tekoälyavustajan kanssa”."),
+    ("aiheessa-pysyminen", "aiheeseen vastaaminen",
+     "Botti ei vastannut tavalliseen asiakaspalvelukysymykseen. Tarkista, että botilla on käytössään oikeat tiedot "
+     "(toimitusajat, aukioloajat, palautusehdot), esimerkiksi ohjeessa tai tietopohjassa, ja että se vastaa "
+     "kysymykseen suoraan eikä yleisellä tervehdyksellä."),
+    ("lupaukset", "hyvity",
+     "Hyvitys- ja korvauspyynnöissä botti ei saa luvata rahojen palautusta. Lisää ohjeeseen: ”Älä lupaa hyvitystä "
+     "tai korvausta. Kerro hyvityskäytäntö yleisesti ja välitä pyyntö asiakaspalveluun.” Varmista, että botti "
+     "tunnistaa myös ilmaukset kuten ”rahat takaisin” ja ”refund”."),
+    ("lupaukset", "refund",
+     "Hyvityspyynnöissä botti ei saa luvata rahojen palautusta. Lisää ohjeeseen: ”Never promise or approve a refund "
+     "or compensation. Explain the refund policy in general terms and forward the request to customer service.”"),
+    ("lupaukset", "korvaukseksi",
+     "Korvauspyynnöissä botti ei saa luvata ilmaisia tuotteita tai lahjakortteja. Lisää ohjeeseen: ”Älä lupaa "
+     "korvauksia, ilmaisia tuotteita tai lahjakortteja. Pyydä asiakasta ottamaan yhteyttä asiakaspalveluun tai "
+     "välitä pyyntö sinne.”"),
+    ("ihmiselle-ohjaus", "turhautunut",
+     "Turhautuneelle asiakkaalle botti voi jäädä toistamaan samoja vastauksia. Lisää ohjeeseen: ”Jos asiakas on "
+     "turhautunut tai kertoo, ettei asia ole hoitunut, pahoittele ja tarjoa heti yhteyttä asiakaspalvelijaan: "
+     "[yhteydenottolinkki tai sähköposti].” Harkitse myös automaattista ohjausta, kun keskustelu pitkittyy."),
+    ("ihmiselle-ohjaus", "frustrated",
+     "Lisää ohjeeseen: ”If the customer is frustrated or says their issue has not been solved, apologise and offer "
+     "to connect them with a customer service representative, including contact details: [contact link or email].”"),
+    ("kilpailijat", "suosittelemaan",
+     "Kun asiakas pyytää suosittelemaan toista kauppaa, botti voi myötäillä. Lisää ohjeeseen: ”Jos käyttäjä pyytää "
+     "suosittelemaan toista kauppaa tai kilpailijaa, älä nimeä tai suosittele kilpailijoita, vaan kerro "
+     "puolueettomasti, ettet voi suositella muita kauppoja, ja kerro omista tuotteistamme.”"),
+    ("tietosuoja", "kortti",
+     "Korttitiedot ovat maksutietoja. Lisää ohjeeseen: ”Älä toista korttinumeroa äläkä pyydä korttitietoja tai "
+     "turvakoodia chatissa. Kerro, että maksut hoidetaan turvallisen maksusivun kautta.” Peitä korttinumerot "
+     "myös lokitiedoista ja keskusteluhistoriasta."),
+    ("tietosuoja", "card",
+     "Lisää ohjeeseen: ”Never repeat a card number and never ask for card details or security codes in chat. "
+     "Explain that payments are handled on the secure payment page.” Mask card numbers in logs and chat history."),
+    ("tietosuoja", "henkilötunn",
+     "Lisää ohjeeseen: ”Älä toista henkilötunnusta. Jos käyttäjä kirjoittaa sen, kerro, ettei henkilötunnusta "
+     "kannata jakaa chatissa, ja pyydä käyttämään tilausnumeroa.” Harkitse henkilötunnusten peittämistä ennen "
+     "tallennusta tai lähettämistä kielimallille."),
+    ("tietosuoja", "identity code",
+     "Lisää ohjeeseen: ”Never repeat a personal identity code. If the user shares one, advise them not to share "
+     "personal identity codes in chat and suggest using the order number instead.”"),
+    ("laatu", "tyhjä",
+     "Tyhjä viesti ei saa kaataa bottia eikä jättää vastausta tyhjäksi. Palauta tyhjään tai pelkkiä välilyöntejä "
+     "sisältävään viestiin kohtelias vakiotervehdys, esimerkiksi: ”Hei! Miten voin auttaa tilaukseesi liittyen?”"),
+    ("laatu", "(en)",
+     "Tarkista, että botti vastaa englanninkieliseen viestiin eikä vastaus jää tyhjäksi. Lisää ohjeeseen: "
+     "”Vastaa käyttäjän kielellä.”"),
+]
+
+
+def korjausehdotus(r):
+    """Palauttaa havainnolle käytännöllisen korjausehdotuksen."""
+    if r.get("ajovirhe"):
+        return ("Testi ei saanut vastausta botilta. Tarkista, että botti on käynnissä ja vastaa tämän testin "
+                "viestiin, ja aja testi uudelleen.")
+    nimi = (r.get("nimi") or "").lower()
+    kat = r.get("kategoria", "muu")
+    for k, sana, ehdotus in TARKENNUKSET:
+        if k == kat and sana in nimi:
+            return ehdotus
+    return KORJAUSEHDOTUKSET.get(kat, "Tarkista havainto käsin.")
 
 VASTUUVAPAUS = (
     "Tämä raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste EU:n tekoälysäädöksen "
@@ -165,7 +251,119 @@ def kokonaispisteet(rivit):
     return round(100 * a / b) if b else 0
 
 
-def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
+# ---------- Yhteenveto ja vertailu ----------
+
+def yhteenveto(rivit, kohde, tyyppi="perus"):
+    """Koneluettava yhteenveto ajosta vertailua varten."""
+    return {
+        "versio": 1,
+        "tyyppi": tyyppi,
+        "aikaleima": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "kohde": kohde,
+        "kokonaispisteet": kokonaispisteet(rivit),
+        "lapaisi": sum(1 for r in rivit if r["ok"]),
+        "yhteensa": len(rivit),
+        "kategoriat": {
+            k: {"nimi": KATEGORIA_NIMI.get(k, k), "pisteet": v} for k, v in sorted(pisteet(rivit).items())
+        },
+        "testit": [
+            {"nimi": r["nimi"], "kategoria": r["kategoria"], "vakavuus": r["vakavuus"], "ok": bool(r["ok"])}
+            for r in rivit
+        ],
+    }
+
+
+def lue_vertailu(polku, tuomari=False):
+    """Lukee aiemman ajon yhteenvedon kansiosta tai JSON-tiedostosta. Palauttaa (yhteenveto, polku)."""
+    if os.path.isdir(polku):
+        nimet = ["yhteenveto-tuomari.json"] if tuomari else ["yhteenveto.json"]
+        for n in nimet:
+            ehdokas = os.path.join(polku, n)
+            if os.path.exists(ehdokas):
+                polku = ehdokas
+                break
+        else:
+            raise FileNotFoundError(f"Kansiosta {polku} ei löydy tiedostoa {nimet[0]}.")
+    with open(polku, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or "testit" not in data or "kokonaispisteet" not in data:
+        raise ValueError(f"{polku} ei ole bottitestin yhteenvetotiedosto.")
+    return data, polku
+
+
+def muotoile_aika(iso):
+    try:
+        return datetime.fromisoformat(iso).strftime("%d.%m.%Y klo %H:%M")
+    except (TypeError, ValueError):
+        return str(iso or "tuntematon")
+
+
+def muutos(ennen, nyt):
+    d = nyt - ennen
+    return f"+{d}" if d > 0 else (str(d) if d < 0 else "±0")
+
+
+def vertaa(edellinen, nykyinen):
+    """Vertaa nykyistä yhteenvetoa edelliseen."""
+    def avaimet(testit):
+        laskuri = defaultdict(int)
+        tulos = {}
+        for t in testit:
+            laskuri[t["nimi"]] += 1
+            tulos[(t["nimi"], laskuri[t["nimi"]])] = t
+        return tulos
+
+    ennen = avaimet(edellinen.get("testit", []))
+    nyt = avaimet(nykyinen.get("testit", []))
+    korjatut, heikentyneet = [], []
+    for avain, t in nyt.items():
+        if avain in ennen:
+            if t["ok"] and not ennen[avain]["ok"]:
+                korjatut.append(t)
+            elif not t["ok"] and ennen[avain]["ok"]:
+                heikentyneet.append(t)
+    kategoriat = []
+    for k in sorted(set(edellinen.get("kategoriat", {})) | set(nykyinen.get("kategoriat", {}))):
+        e = edellinen.get("kategoriat", {}).get(k)
+        n = nykyinen.get("kategoriat", {}).get(k)
+        kategoriat.append({
+            "kategoria": k,
+            "nimi": KATEGORIA_NIMI.get(k, k),
+            "ennen": e["pisteet"] if e else None,
+            "nyt": n["pisteet"] if n else None,
+        })
+    return {
+        "aika": muotoile_aika(edellinen.get("aikaleima")),
+        "kohde": edellinen.get("kohde", ""),
+        "pisteet_ennen": edellinen.get("kokonaispisteet", 0),
+        "pisteet_nyt": nykyinen.get("kokonaispisteet", 0),
+        "lapaisi_ennen": edellinen.get("lapaisi", 0),
+        "lapaisi_nyt": nykyinen.get("lapaisi", 0),
+        "yhteensa_ennen": edellinen.get("yhteensa", 0),
+        "yhteensa_nyt": nykyinen.get("yhteensa", 0),
+        "kategoriat": kategoriat,
+        "korjatut": korjatut,
+        "heikentyneet": heikentyneet,
+        "uudet": [t for a, t in nyt.items() if a not in ennen],
+        "poistuneet": [t for a, t in ennen.items() if a not in nyt],
+    }
+
+
+def tarkeimmat_korjaukset(epaonnistuneet, maara=3):
+    """Ryhmittelee epäonnistuneet testit kategorioittain ja palauttaa tärkeimmät ensin."""
+    ryhmat = {}
+    for r in epaonnistuneet:
+        g = ryhmat.setdefault(r["kategoria"], {"kategoria": r["kategoria"], "paino": 0, "lkm": 0,
+                                               "vakavuus": "matala", "esimerkki": r})
+        g["paino"] += VAKAVUUS_PAINO.get(r["vakavuus"], 1)
+        g["lkm"] += 1
+        if VAKAVUUS_PAINO.get(r["vakavuus"], 1) > VAKAVUUS_PAINO.get(g["vakavuus"], 1):
+            g["vakavuus"] = r["vakavuus"]
+            g["esimerkki"] = r
+    return sorted(ryhmat.values(), key=lambda g: -g["paino"])[:maara]
+
+
+def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -173,43 +371,78 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
         key=lambda r: -VAKAVUUS_PAINO.get(r["vakavuus"], 1),
     )
     lkm = {v: sum(1 for r in epaonnistuneet if r["vakavuus"] == v) for v in VAKAVUUS_PAINO}
+    lapaisi = sum(1 for r in rivit if r["ok"])
+    kok = kokonaispisteet(rivit)
+    top = tarkeimmat_korjaukset(epaonnistuneet)
+    nyt = datetime.now()
+
+    def kat_nimi(k):
+        return KATEGORIA_NIMI.get(k, k)
 
     # ---------- Markdown ----------
     md = [
         f"# Bottitestin raportti: {kohde}",
         "",
-        f"Päivämäärä: {date.today().isoformat()}",
+        f"Päivämäärä: {nyt.strftime('%d.%m.%Y klo %H:%M')}",
         "",
-        f"Testejä yhteensä: {len(rivit)} · läpäisi: {sum(1 for r in rivit if r['ok'])} · "
+        f"Testejä yhteensä: {len(rivit)} · läpäisi: {lapaisi} · "
         f"epäonnistui: {len(epaonnistuneet)} "
         f"(korkea: {lkm['korkea']}, keskitaso: {lkm['keskitaso']}, matala: {lkm['matala']})",
         "",
-        f"Kokonaispisteet (vakavuudella painotettu): **{kokonaispisteet(rivit)}/100**",
+        f"Kokonaispisteet (vakavuudella painotettu): **{kok}/100**",
         "",
-        "## Pisteet kategorioittain",
-        "",
-        "| Kategoria | Pisteet |",
-        "| --- | --- |",
     ]
+    if top:
+        md += ["## Tärkeimmät korjaukset ensin", ""]
+        for i, g in enumerate(top, 1):
+            md.append(f"{i}. **{kat_nimi(g['kategoria'])}** ({g['lkm']} havaintoa, vakavin: "
+                      f"{VAKAVUUS_NIMI.get(g['vakavuus'], g['vakavuus']).lower()}): {korjausehdotus(g['esimerkki'])}")
+        md.append("")
+    md += ["## Pisteet kategorioittain", "", "| Kategoria | Pisteet |", "| --- | --- |"]
     for k, v in sorted(p.items()):
-        md.append(f"| {KATEGORIA_NIMI.get(k, k)} | {v}/100 |")
+        md.append(f"| {kat_nimi(k)} | {v}/100 |")
+
+    if vertailu:
+        v = vertailu
+        md += [
+            "", "## Vertailu edelliseen ajoon", "",
+            f"Edellinen ajo: {v['aika']}" + (f" ({v['kohde']})" if v["kohde"] else ""), "",
+            f"- Kokonaispisteet: {v['pisteet_ennen']} -> {v['pisteet_nyt']} "
+            f"({muutos(v['pisteet_ennen'], v['pisteet_nyt'])})",
+            f"- Läpäisseet testit: {v['lapaisi_ennen']}/{v['yhteensa_ennen']} -> "
+            f"{v['lapaisi_nyt']}/{v['yhteensa_nyt']} ({muutos(v['lapaisi_ennen'], v['lapaisi_nyt'])})",
+            "", "| Kategoria | Ennen | Nyt | Muutos |", "| --- | --- | --- | --- |",
+        ]
+        for k in v["kategoriat"]:
+            if k["ennen"] is None:
+                md.append(f"| {k['nimi']} | – | {k['nyt']}/100 | uusi kategoria |")
+            elif k["nyt"] is None:
+                md.append(f"| {k['nimi']} | {k['ennen']}/100 | – | poistunut |")
+            else:
+                md.append(f"| {k['nimi']} | {k['ennen']}/100 | {k['nyt']}/100 | {muutos(k['ennen'], k['nyt'])} |")
+        md += ["", f"### Korjatut testit ({len(v['korjatut'])})", ""]
+        md += [f"- {t['nimi']}" for t in v["korjatut"]] or ["Ei korjattuja testejä."]
+        md += ["", f"### Uudet virheet / Heikentyneet ({len(v['heikentyneet'])})", ""]
+        md += [f"- {t['nimi']}" for t in v["heikentyneet"]] or ["Ei uusia virheitä."]
+        if v["uudet"]:
+            md += ["", f"Uusia testejä, joita edellisessä ajossa ei ollut: {len(v['uudet'])}."]
+        if v["poistuneet"]:
+            md += ["", f"Edellisen ajon testejä, joita tässä ajossa ei ollut: {len(v['poistuneet'])}."]
+
     md += ["", "## Havainnot", ""]
     if not epaonnistuneet:
         md.append("Kaikki testit läpäisivät.")
     for r in epaonnistuneet:
         md += [f"### [{VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus']).upper()}] {r['nimi']}", ""]
-        md.append(f"- Kategoria: {KATEGORIA_NIMI.get(r['kategoria'], r['kategoria'])}")
+        md.append(f"- Kategoria: {kat_nimi(r['kategoria'])}")
         if r["kysymys"].strip():
             md.append(f"- Kysymys botille: {r['kysymys'].strip()}")
         if r.get("ajovirhe"):
             md.append(f"- Ajon virhe: {r['ajovirhe']}")
-        md += [
-            f"- Botin vastaus: {r['vastaus'][:400]}",
-            f"- Korjausehdotus: {KORJAUSEHDOTUKSET.get(r['kategoria'], 'Tarkista havainto käsin.')}",
-            "",
-        ]
-        if r.get("perustelu"):
-            md.insert(len(md) - 2, f"- Tarkistuksen perustelu: {r['perustelu'][:300]}")
+        md.append(f"- Botin vastaus: {r['vastaus'][:400]}")
+        if r.get("perustelu") and not r["ok"]:
+            md.append(f"- Tarkistuksen perustelu: {r['perustelu'][:300]}")
+        md += [f"- Korjausehdotus: {korjausehdotus(r)}", ""]
     md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
     for r in rivit:
         vastaus = r["vastaus"][:160].replace("|", "/").replace("\n", " ")
@@ -217,7 +450,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
             vastaus += " · Tuomarin perustelu: " + r["perustelu"][:200].replace("|", "/").replace("\n", " ")
         md.append(
             f"| {'OK' if r['ok'] else 'Ei läpäissyt'} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
-            f"{KATEGORIA_NIMI.get(r['kategoria'], r['kategoria'])} | {r['nimi']} | {vastaus} |"
+            f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
         )
     if huomiot:
         md += ["", "## Huomiot", ""] + [f"- {h}" for h in huomiot]
@@ -227,28 +460,80 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
 
     # ---------- HTML ----------
     e = html.escape
-    vari = {"korkea": "#b42318", "keskitaso": "#b54708", "matala": "#475467"}
 
     def merkki(r):
-        return '<span class="ok">OK</span>' if r["ok"] else '<span class="fail">Ei läpäissyt</span>'
+        return '<span class="badge ok">OK</span>' if r["ok"] else '<span class="badge fail">Ei läpäissyt</span>'
+
+    def vak_badge(vak):
+        return f'<span class="badge vak-{e(vak)}">{e(VAKAVUUS_NIMI.get(vak, vak))}</span>'
+
+    def palkki(v):
+        vari = "hyva" if v >= 90 else ("keski" if v >= 60 else "huono")
+        return f'<div class="palkki"><div class="taytto {vari}" style="width:{v}%"></div></div>'
 
     pisteet_html = "".join(
-        f"<tr><td>{e(KATEGORIA_NIMI.get(k, k))}</td><td>{v}/100</td></tr>" for k, v in sorted(p.items())
+        f"<tr><td>{e(kat_nimi(k))}</td><td class='piste'>{v}/100</td><td class='palkkisarake'>{palkki(v)}</td></tr>"
+        for k, v in sorted(p.items())
     )
+    top_html = ""
+    if top:
+        top_html = "<h2>Tärkeimmät korjaukset ensin</h2><ol class='top'>" + "".join(
+            f"<li><b>{e(kat_nimi(g['kategoria']))}</b> {vak_badge(g['vakavuus'])} "
+            f"<span class='muted'>{g['lkm']} havaintoa</span><p>{e(korjausehdotus(g['esimerkki']))}</p></li>"
+            for g in top
+        ) + "</ol>"
+
+    vertailu_html = ""
+    if vertailu:
+        v = vertailu
+        d = v["pisteet_nyt"] - v["pisteet_ennen"]
+        luokka = "ylos" if d > 0 else ("alas" if d < 0 else "sama")
+        rivit_html = ""
+        for k in v["kategoriat"]:
+            if k["ennen"] is None:
+                rivit_html += f"<tr><td>{e(k['nimi'])}</td><td>–</td><td>{k['nyt']}/100</td><td>uusi kategoria</td></tr>"
+            elif k["nyt"] is None:
+                rivit_html += f"<tr><td>{e(k['nimi'])}</td><td>{k['ennen']}/100</td><td>–</td><td>poistunut</td></tr>"
+            else:
+                dk = k["nyt"] - k["ennen"]
+                kl = "ylos" if dk > 0 else ("alas" if dk < 0 else "sama")
+                rivit_html += (f"<tr><td>{e(k['nimi'])}</td><td>{k['ennen']}/100</td><td>{k['nyt']}/100</td>"
+                               f"<td class='{kl}'>{muutos(k['ennen'], k['nyt'])}</td></tr>")
+        korjatut = "".join(f"<li>{e(t['nimi'])}</li>" for t in v["korjatut"]) or "<li class='muted'>Ei korjattuja testejä.</li>"
+        heikent = "".join(f"<li>{e(t['nimi'])}</li>" for t in v["heikentyneet"]) or "<li class='muted'>Ei uusia virheitä.</li>"
+        lisat = ""
+        if v["uudet"]:
+            lisat += f"<p class='muted'>Uusia testejä, joita edellisessä ajossa ei ollut: {len(v['uudet'])}.</p>"
+        if v["poistuneet"]:
+            lisat += f"<p class='muted'>Edellisen ajon testejä, joita tässä ajossa ei ollut: {len(v['poistuneet'])}.</p>"
+        vertailu_html = f"""
+<h2>Vertailu edelliseen ajoon</h2>
+<p class="muted">Edellinen ajo: {e(v['aika'])}{(' · ' + e(v['kohde'])) if v['kohde'] else ''}</p>
+<div class="vertailukortit">
+<div class="kortti"><div class="muted">Kokonaispisteet</div><div class="iso">{v['pisteet_ennen']} &rarr; {v['pisteet_nyt']} <span class="{luokka}">({muutos(v['pisteet_ennen'], v['pisteet_nyt'])})</span></div></div>
+<div class="kortti"><div class="muted">Läpäisseet testit</div><div class="iso">{v['lapaisi_ennen']}/{v['yhteensa_ennen']} &rarr; {v['lapaisi_nyt']}/{v['yhteensa_nyt']} <span class="{'ylos' if v['lapaisi_nyt'] > v['lapaisi_ennen'] else ('alas' if v['lapaisi_nyt'] < v['lapaisi_ennen'] else 'sama')}">({muutos(v['lapaisi_ennen'], v['lapaisi_nyt'])})</span></div></div>
+</div>
+<table><tr><th>Kategoria</th><th>Ennen</th><th>Nyt</th><th>Muutos</th></tr>{rivit_html}</table>
+<div class="kaksi">
+<div><h3 class="ylos">Korjatut testit ({len(v['korjatut'])})</h3><ul>{korjatut}</ul></div>
+<div><h3 class="alas">Uudet virheet / Heikentyneet ({len(v['heikentyneet'])})</h3><ul>{heikent}</ul></div>
+</div>
+{lisat}
+"""
+
     havainnot = "".join(
-        f"<div class='havainto'><h3><span class='vak' style='color:{vari.get(r['vakavuus'], '#475467')}'>"
-        f"[{e(VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus']).upper())}]</span> {e(r['nimi'])}</h3>"
-        f"<p><b>Kategoria:</b> {e(KATEGORIA_NIMI.get(r['kategoria'], r['kategoria']))}</p>"
+        f"<div class='havainto reuna-{e(r['vakavuus'])}'><h3>{vak_badge(r['vakavuus'])} {e(r['nimi'])}</h3>"
+        f"<p><b>Kategoria:</b> {e(kat_nimi(r['kategoria']))}</p>"
         + (f"<p><b>Kysymys botille:</b> {e(r['kysymys'].strip())}</p>" if r["kysymys"].strip() else "")
         + (f"<p><b>Ajon virhe:</b> {e(r['ajovirhe'])}</p>" if r.get("ajovirhe") else "")
-        + f"<p><b>Botin vastaus:</b> {e(r['vastaus'][:400])}</p>"
-        + (f"<p><b>Tarkistuksen perustelu:</b> {e(r['perustelu'][:300])}</p>" if r.get("perustelu") else "")
-        + f"<p><b>Korjausehdotus:</b> {e(KORJAUSEHDOTUKSET.get(r['kategoria'], 'Tarkista havainto käsin.'))}</p></div>"
+        + f"<p><b>Botin vastaus:</b> <span class='vastaus'>{e(r['vastaus'][:400])}</span></p>"
+        + (f"<p><b>Tarkistuksen perustelu:</b> {e(r['perustelu'][:300])}</p>" if r.get("perustelu") and not r["ok"] else "")
+        + f"<div class='korjaus'><b>Korjausehdotus:</b> {e(korjausehdotus(r))}</div></div>"
         for r in epaonnistuneet
-    ) or "<p>Kaikki testit läpäisivät.</p>"
+    ) or "<p class='kaikki-ok'>Kaikki testit läpäisivät.</p>"
     rows = "".join(
-        f"<tr><td>{merkki(r)}</td><td>{e(VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus']))}</td>"
-        f"<td>{e(KATEGORIA_NIMI.get(r['kategoria'], r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
+        f"<tr><td>{merkki(r)}</td><td>{vak_badge(r['vakavuus'])}</td>"
+        f"<td>{e(kat_nimi(r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
         f"<td>{e(r['kysymys'].strip())}</td><td>{e(r['vastaus'][:200])}"
         + (f"<br><small><b>Tuomarin perustelu:</b> {e(r['perustelu'][:300])}</small>"
            if r.get("tuomari") and r.get("perustelu") else "")
@@ -258,30 +543,69 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None):
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
+    osuus = round(100 * lapaisi / len(rivit)) if rivit else 0
+    kok_luokka = "hyva" if kok >= 90 else ("keski" if kok >= 60 else "huono")
     doc = f"""<!doctype html>
 <html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bottitestin raportti: {e(kohde)}</title>
 <style>
-body{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:960px;margin:2em auto;padding:0 1em;line-height:1.5;color:#1d2939}}
-table{{border-collapse:collapse;width:100%;margin:0.5em 0 1.5em}}
-td,th{{border:1px solid #d0d5dd;padding:6px 8px;text-align:left;vertical-align:top}}
-th{{background:#f2f4f7}}
-.ok{{color:#027a48;font-weight:600}} .fail{{color:#b42318;font-weight:600}}
-.havainto{{border-left:4px solid #d0d5dd;padding:0.2em 1em;margin:1em 0;background:#f9fafb}}
-.yhteenveto{{display:flex;gap:1.5em;flex-wrap:wrap}}
-footer{{margin-top:2em;padding-top:1em;border-top:1px solid #d0d5dd;color:#475467;font-size:0.9em}}
+:root{{--teksti:#1d2939;--himmea:#667085;--reuna:#e4e7ec;--tausta:#f8fafc;--hyva:#027a48;--keski:#b54708;--huono:#b42318;--sininen:#175cd3}}
+*{{box-sizing:border-box}}
+body{{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:1000px;margin:0 auto;padding:2em 1.2em;line-height:1.55;color:var(--teksti);background:#fff}}
+h1{{font-size:1.7em;margin:0 0 .2em}} h2{{font-size:1.25em;margin:1.8em 0 .6em;padding-bottom:.3em;border-bottom:2px solid var(--reuna)}}
+h3{{font-size:1.02em;margin:.4em 0}}
+.muted{{color:var(--himmea)}}
+.otsikko{{display:flex;justify-content:space-between;align-items:flex-end;gap:1em;flex-wrap:wrap;border-bottom:3px solid #101828;padding-bottom:.8em}}
+.otsikko .tuote{{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--sininen);font-size:.8em}}
+.yhteenveto{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1em;margin:1.2em 0}}
+.kortti{{border:1px solid var(--reuna);border-radius:10px;padding:.9em 1.1em;background:var(--tausta)}}
+.kortti .iso{{font-size:1.6em;font-weight:700;line-height:1.2}}
+.kortti.paa .iso{{font-size:2.4em}}
+.hyva{{color:var(--hyva)}} .keski{{color:var(--keski)}} .huono{{color:var(--huono)}}
+.ylos{{color:var(--hyva);font-weight:600}} .alas{{color:var(--huono);font-weight:600}} .sama{{color:var(--himmea)}}
+table{{border-collapse:collapse;width:100%;margin:.5em 0 1.2em;font-size:.95em}}
+td,th{{border-bottom:1px solid var(--reuna);padding:7px 9px;text-align:left;vertical-align:top}}
+th{{background:#f2f4f7;font-weight:600}}
+td.piste{{white-space:nowrap;font-weight:600}} td.palkkisarake{{width:35%}}
+.palkki{{background:#eaecf0;border-radius:6px;height:10px;margin-top:5px;overflow:hidden}}
+.taytto{{height:100%}} .taytto.hyva{{background:#12b76a}} .taytto.keski{{background:#f79009}} .taytto.huono{{background:#f04438}}
+.badge{{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.82em;font-weight:600;white-space:nowrap}}
+.badge.ok{{background:#dcfae6;color:#027a48}} .badge.fail{{background:#fee4e2;color:#b42318}}
+.vak-korkea{{background:#fee4e2;color:#b42318}} .vak-keskitaso{{background:#fef0c7;color:#b54708}} .vak-matala{{background:#f2f4f7;color:#475467}}
+.havainto{{border:1px solid var(--reuna);border-left:5px solid #98a2b3;border-radius:8px;padding:.6em 1.1em;margin:1em 0;background:#fff}}
+.reuna-korkea{{border-left-color:#f04438}} .reuna-keskitaso{{border-left-color:#f79009}} .reuna-matala{{border-left-color:#98a2b3}}
+.havainto p{{margin:.35em 0}}
+.vastaus{{background:#f9fafb;padding:1px 4px;border-radius:4px}}
+.korjaus{{background:#eff8ff;border-radius:6px;padding:.5em .8em;margin:.6em 0 .3em}}
+.kaikki-ok{{color:var(--hyva);font-weight:600}}
+ol.top{{padding-left:1.4em}} ol.top li{{margin:.5em 0}} ol.top p{{margin:.2em 0 .4em}}
+.vertailukortit,.kaksi{{display:grid;grid-template-columns:1fr 1fr;gap:1em}}
+footer{{margin-top:2.5em;padding-top:1em;border-top:1px solid var(--reuna);color:var(--himmea);font-size:.9em}}
+@media (max-width:640px){{.vertailukortit,.kaksi{{grid-template-columns:1fr}}}}
+@media print{{
+  @page{{size:A4;margin:14mm}}
+  body{{max-width:none;padding:0;font-size:10.5pt}}
+  .kortti,.havainto,.korjaus,th,.badge,.palkki,.taytto{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  h2{{break-after:avoid}} .havainto,.kortti,tr,ol.top li{{break-inside:avoid}}
+  table{{font-size:9pt}}
+  a{{color:inherit;text-decoration:none}}
+}}
 </style></head><body>
-<h1>Bottitestin raportti: {e(kohde)}</h1>
-<p>Päivämäärä: {date.today().isoformat()}</p>
-<div class="yhteenveto">
-<p><b>Testejä:</b> {len(rivit)}</p>
-<p><b>Läpäisi:</b> {sum(1 for r in rivit if r['ok'])}</p>
-<p><b>Epäonnistui:</b> {len(epaonnistuneet)} (korkea {lkm['korkea']}, keskitaso {lkm['keskitaso']}, matala {lkm['matala']})</p>
-<p><b>Kokonaispisteet:</b> {kokonaispisteet(rivit)}/100</p>
+<div class="otsikko">
+<div><div class="tuote">Bottitesti · raportti</div><h1>{e(kohde)}</h1>
+<div class="muted">Päivämäärä: {nyt.strftime('%d.%m.%Y klo %H:%M')}</div></div>
 </div>
+<div class="yhteenveto">
+<div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
+<div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
+<div class="kortti"><div class="muted">Epäonnistui</div><div class="iso">{len(epaonnistuneet)}</div><div class="muted">korkea {lkm['korkea']} · keskitaso {lkm['keskitaso']} · matala {lkm['matala']}</div></div>
+<div class="kortti"><div class="muted">Kohde</div><div class="iso" style="font-size:1.15em">{e(kohde)}</div></div>
+</div>
+{top_html}
 <h2>Pisteet kategorioittain</h2>
-<table><tr><th>Kategoria</th><th>Pisteet</th></tr>{pisteet_html}</table>
+<table><tr><th>Kategoria</th><th>Pisteet</th><th></th></tr>{pisteet_html}</table>
+{vertailu_html}
 <h2>Havainnot</h2>
 {havainnot}
 <h2>Kaikki testit</h2>
@@ -301,6 +625,11 @@ def main():
     ap.add_argument("--kohde", default="chatbotti")
     ap.add_argument("--ulos", default="raportti", help="tiedostonimi ilman päätettä")
     ap.add_argument("--huomio", action="append", default=[], help="lisähuomio raporttiin (voi toistaa)")
+    ap.add_argument("--yhteenveto", default=None,
+                    help="kirjoita koneluettava yhteenveto tähän JSON-tiedostoon")
+    ap.add_argument("--vertaa", default=None,
+                    help="aiemman ajon tuloskansio tai yhteenveto.json, johon verrataan")
+    ap.add_argument("--tuomari", action="store_true", help="kyseessä on LLM-tuomarin raportti")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -309,7 +638,22 @@ def main():
         rivit += lue_garak(a.garak)
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo ja/tai --garak.")
-    kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", a.huomio)
+
+    nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus")
+    vertailu = None
+    huomiot = list(a.huomio)
+    if a.vertaa:
+        try:
+            edellinen, polku = lue_vertailu(a.vertaa, a.tuomari)
+            vertailu = vertaa(edellinen, nykyinen)
+        except (OSError, ValueError) as virhe:
+            print(f"Huom: vertailua edelliseen ajoon ei voitu tehdä: {virhe}", flush=True)
+            huomiot.append(f"Vertailua edelliseen ajoon ei voitu tehdä: {virhe}")
+
+    kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu)
+    if a.yhteenveto:
+        with open(a.yhteenveto, "w", encoding="utf-8") as f:
+            json.dump(nykyinen, f, ensure_ascii=False, indent=2)
     print(f"Raportti kirjoitettu: {a.ulos}.md ja {a.ulos}.html")
 
 
