@@ -30,9 +30,13 @@ def aja(komento, env=None):
 
 
 def promptfoo_komento():
-    paikallinen = os.path.join(JUURI, "node_modules", ".bin", "promptfoo")
-    if os.path.exists(paikallinen):
-        return [paikallinen]
+    # Windowsilla npm tekee .bin-kansioon ajokelpoisen promptfoo.cmd-tiedoston;
+    # päätteetön promptfoo on Unix-skripti, jota Windows ei voi käynnistää.
+    nimet = ["promptfoo.cmd", "promptfoo"] if os.name == "nt" else ["promptfoo"]
+    for nimi in nimet:
+        paikallinen = os.path.join(JUURI, "node_modules", ".bin", nimi)
+        if os.path.exists(paikallinen):
+            return [paikallinen]
     npx = shutil.which("npx")
     if not npx:
         sys.exit("npx/promptfoo ei löydy. Aja ensin: npm install")
