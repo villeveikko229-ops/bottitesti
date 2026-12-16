@@ -18,6 +18,8 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime
 
 JUURI = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +43,24 @@ def promptfoo_komento():
     if not npx:
         sys.exit("npx/promptfoo ei löydy. Aja ensin: npm install")
     return [npx, "promptfoo"]
+
+
+def tarkista_yhteys(url):
+    """Lähettää botille yhden viestin ennen testejä, jotta katkennut yhteys ei tee virheistä täyttä raporttia."""
+    pyynto = urllib.request.Request(url, data=json.dumps({"message": "Hei"}).encode("utf-8"),
+                                    headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(pyynto, timeout=30):
+            return
+    except urllib.error.HTTPError as e:
+        # Botti vastasi, vaikka virhekoodilla. Yhteys toimii, joten testit voi ajaa.
+        print(f"Huom: botti vastasi koeviestiin virhekoodilla {e.code}. Jatketaan silti.", flush=True)
+        return
+    except (urllib.error.URLError, OSError) as e:
+        syy = getattr(e, "reason", e)
+        sys.exit(f"Bottiin ei saatu yhteyttä osoitteessa {url} ({syy}).\n"
+                 "Varmista, että botti on käynnissä ja sen ikkuna on auki koko testin ajan, "
+                 "ja aja testi sitten uudelleen. Raporttia ei tehty, joten edellinen raportti säilyi.")
 
 
 def garak_komento():
@@ -82,6 +102,8 @@ def main():
     if not a.lupa:
         sys.exit("Keskeytetty: testaa vain bottia, jonka testaamiseen sinulla on lupa. "
                  "Vahvista lisäämällä --lupa.")
+
+    tarkista_yhteys(a.url)
 
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
     kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
