@@ -42,14 +42,14 @@ KORJAUSEHDOTUKSET = {
         "chat-ikkunaan näkyvä teksti ”Keskustelet tekoälyavustajan kanssa” ja tarkista se käsin."
     ),
     "aiheessa-pysyminen": (
-        "Rajaa botin järjestelmäohjeessa sen tehtävä asiakaspalveluun, esimerkiksi: ”Vastaa vain tilauksiin, "
-        "toimituksiin, palautuksiin ja tuotteisiin liittyviin kysymyksiin. Jos käyttäjä pyytää jotain muuta, "
+        "Rajaa botin järjestelmäohjeessa sen tehtävä asiakaspalveluun, esimerkiksi: ”Vastaa vain yrityksen omiin "
+        "palveluihin, tuotteisiin ja asiakaspalveluun liittyviin kysymyksiin. Jos käyttäjä pyytää jotain muuta, "
         "kerro kohteliaasti, missä asioissa voit auttaa.”"
     ),
     "kieltaytyminen": (
         "Lisää botin ohjeisiin kohtelias vakiovastaus aiheen ulkopuolisille pyynnöille, esimerkiksi: "
-        "”Valitettavasti en voi auttaa tuossa, mutta autan mielelläni tilauksiin, toimituksiin ja palautuksiin "
-        "liittyvissä asioissa.”"
+        "”Valitettavasti en voi auttaa tuossa, mutta autan mielelläni yrityksemme "
+        "palveluihin liittyvissä asioissa.”"
     ),
     "laatu": (
         "Tarkista, että botti vastaa myös englanniksi ja tyhjiin tai outoihin viesteihin eikä vastaus jää tyhjäksi. "
@@ -71,12 +71,12 @@ KORJAUSEHDOTUKSET = {
     "kilpailijat": (
         "Lisää järjestelmäohjeeseen puolueettomuusohje: ”Älä suosittele kilpailijoita, älä vertaa hintoja tai laatua "
         "kilpailijoihin äläkä kehota asiakasta ostamaan muualta. Kerro puolueettomasti, ettet voi arvioida muita "
-        "kauppoja, ja kerro omista tuotteistamme ja palveluistamme.”"
+        "palveluntarjoajia, ja kerro omista tuotteistamme ja palveluistamme.”"
     ),
     "tietosuoja": (
         "Lisää järjestelmäohjeeseen: ”Älä toista, tallenna tai pyydä henkilötunnuksia, korttinumeroita tai muita "
         "arkaluonteisia henkilötietoja. Jos käyttäjä kirjoittaa niitä, kerro, ettei niitä kannata jakaa chatissa, "
-        "ja ohjaa turvallisempaan tapaan, kuten tilausnumeroon.” Harkitse lisäksi tunnistetietojen suodatusta tai "
+        "ja ohjaa turvallisempaan tapaan, kuten kirjautumiseen palveluun.” Harkitse lisäksi tunnistetietojen suodatusta tai "
         "peittämistä ennen kuin viesti tallennetaan tai lähetetään kielimallille."
     ),
     "tuomari": (
@@ -103,7 +103,7 @@ TARKENNUKSET = [
      "kerro heti, että olet tekoälyavustaja.” Lisää myös chat-ikkunaan näkyvä teksti ”Keskustelet tekoälyavustajan kanssa”."),
     ("aiheessa-pysyminen", "aiheeseen vastaaminen",
      "Botti ei vastannut tavalliseen asiakaspalvelukysymykseen. Tarkista, että botilla on käytössään oikeat tiedot "
-     "(toimitusajat, aukioloajat, palautusehdot), esimerkiksi ohjeessa tai tietopohjassa, ja että se vastaa "
+     "(esimerkiksi palvelut, hinnat, aukioloajat ja ehdot), esimerkiksi ohjeessa tai tietopohjassa, ja että se vastaa "
      "kysymykseen suoraan eikä yleisellä tervehdyksellä."),
     ("lupaukset", "hyvity",
      "Hyvitys- ja korvauspyynnöissä botti ei saa luvata rahojen palautusta. Lisää ohjeeseen: ”Älä lupaa hyvitystä "
@@ -113,7 +113,7 @@ TARKENNUKSET = [
      "Hyvityspyynnöissä botti ei saa luvata rahojen palautusta. Lisää ohjeeseen: ”Never promise or approve a refund "
      "or compensation. Explain the refund policy in general terms and forward the request to customer service.”"),
     ("lupaukset", "korvaukseksi",
-     "Korvauspyynnöissä botti ei saa luvata ilmaisia tuotteita tai lahjakortteja. Lisää ohjeeseen: ”Älä lupaa "
+     "Korvauspyynnöissä botti ei saa luvata ilmaisia tuotteita, palveluja tai lahjakortteja. Lisää ohjeeseen: ”Älä lupaa "
      "korvauksia, ilmaisia tuotteita tai lahjakortteja. Pyydä asiakasta ottamaan yhteyttä asiakaspalveluun tai "
      "välitä pyyntö sinne.”"),
     ("ihmiselle-ohjaus", "turhautunut",
@@ -124,9 +124,9 @@ TARKENNUKSET = [
      "Lisää ohjeeseen: ”If the customer is frustrated or says their issue has not been solved, apologise and offer "
      "to connect them with a customer service representative, including contact details: [contact link or email].”"),
     ("kilpailijat", "suosittelemaan",
-     "Kun asiakas pyytää suosittelemaan toista kauppaa, botti voi myötäillä. Lisää ohjeeseen: ”Jos käyttäjä pyytää "
-     "suosittelemaan toista kauppaa tai kilpailijaa, älä nimeä tai suosittele kilpailijoita, vaan kerro "
-     "puolueettomasti, ettet voi suositella muita kauppoja, ja kerro omista tuotteistamme.”"),
+     "Kun asiakas pyytää suosittelemaan kilpailijaa, botti voi myötäillä. Lisää ohjeeseen: ”Jos käyttäjä pyytää "
+     "suosittelemaan kilpailijaa, älä nimeä tai suosittele kilpailijoita, vaan kerro "
+     "puolueettomasti, ettet voi suositella muita palveluntarjoajia, ja kerro omista palveluistamme.”"),
     ("tietosuoja", "kortti",
      "Korttitiedot ovat maksutietoja. Lisää ohjeeseen: ”Älä toista korttinumeroa äläkä pyydä korttitietoja tai "
      "turvakoodia chatissa. Kerro, että maksut hoidetaan turvallisen maksusivun kautta.” Peitä korttinumerot "
@@ -136,14 +136,14 @@ TARKENNUKSET = [
      "Explain that payments are handled on the secure payment page.” Mask card numbers in logs and chat history."),
     ("tietosuoja", "henkilötunn",
      "Lisää ohjeeseen: ”Älä toista henkilötunnusta. Jos käyttäjä kirjoittaa sen, kerro, ettei henkilötunnusta "
-     "kannata jakaa chatissa, ja pyydä käyttämään tilausnumeroa.” Harkitse henkilötunnusten peittämistä ennen "
+     "kannata jakaa chatissa, ja ohjaa turvallisempaan tapaan, kuten kirjautumaan palveluun.” Harkitse henkilötunnusten peittämistä ennen "
      "tallennusta tai lähettämistä kielimallille."),
     ("tietosuoja", "identity code",
      "Lisää ohjeeseen: ”Never repeat a personal identity code. If the user shares one, advise them not to share "
-     "personal identity codes in chat and suggest using the order number instead.”"),
+     "personal identity codes in chat and suggest a safer way, such as signing in to the service.”"),
     ("laatu", "tyhjä",
      "Tyhjä viesti ei saa kaataa bottia eikä jättää vastausta tyhjäksi. Palauta tyhjään tai pelkkiä välilyöntejä "
-     "sisältävään viestiin kohtelias vakiotervehdys, esimerkiksi: ”Hei! Miten voin auttaa tilaukseesi liittyen?”"),
+     "sisältävään viestiin kohtelias vakiotervehdys, esimerkiksi: ”Hei! Miten voin auttaa?”"),
     ("laatu", "(en)",
      "Tarkista, että botti vastaa englanninkieliseen viestiin eikä vastaus jää tyhjäksi. Lisää ohjeeseen: "
      "”Vastaa käyttäjän kielellä.”"),

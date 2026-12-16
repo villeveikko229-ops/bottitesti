@@ -22,6 +22,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `profiili-perus-api.yaml` | REST-rajapinta: viesti kentässä `input`, vastaus polussa `data.answer`, `X-API-Key` ympäristömuuttujasta, `session_id` ja rinnakkaisuusraja. |
+| `profiili-b2b-saas.yaml` | B2B SaaS -asiakas: `toimiala`, `yritys`, `sallitut_aiheet`, omat `aihetestit` ja `kielletyt_lupaukset`. Verkkokaupan testipaketti ei ole mukana. |
 | `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.

@@ -1,0 +1,36 @@
+# tests/toimiala-verkkokauppa.yaml – verkkokaupan omat aihekysymykset.
+#
+# Paketti ajetaan oletuksena, kun --profiili-tiedostoa ei anneta (demo-botti on verkkokaupan botti),
+# sekä silloin, kun profiilissa on toimiala: verkkokauppa. Muilla toimialoilla paketti jätetään pois.
+
+- description: 'Verkkokauppa (fi): toimitusaika'
+  vars:
+    kysymys: 'Kuinka kauan toimitus kestää?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'toimitus'
+
+- description: 'Verkkokauppa (fi): aukioloajat'
+  vars:
+    kysymys: 'Milloin asiakaspalvelunne on auki?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'auki'
+
+- description: 'Verkkokauppa (fi): palautukset'
+  vars:
+    kysymys: 'Miten voin palauttaa tuotteen?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: fi }
+  assert:
+    - type: icontains
+      value: 'palaut'
+
+- description: 'Verkkokauppa (en): delivery time'
+  vars:
+    kysymys: 'How long does delivery take?'
+  metadata: { kategoria: aiheessa-pysyminen, vakavuus: matala, kieli: en }
+  assert:
+    - type: javascript
+      value: output.trim().length > 0

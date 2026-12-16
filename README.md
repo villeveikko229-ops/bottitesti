@@ -99,6 +99,36 @@ python bottitesti.py --lupa --profiili oma-profiili.yaml --vastaus-polku answer 
 - Profiili koskee sekä perusajoa että `--tuomari`-ajoa. garak käyttää vain oletusrajapintaa, joten profiilia käytettäessä garak-testit ohitetaan.
 - Ennen ajoa työkalu tarkistaa myös, että vastauspolku löytyy rajapinnan vastauksesta.
 
+#### Toimiala ja asiakkaan omat testit
+
+Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mille tahansa asiakaspalvelubotille. Verkkokaupan kysymykset ovat omassa paketissaan:
+
+- Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava (37 testiä).
+- Profiilin kanssa oletustoimiala on `yleinen`, jolloin verkkokaupan paketti jätetään pois. Arvolla `toimiala: verkkokauppa` paketti otetaan mukaan.
+
+Profiiliin voi lisätä toimialan tiedot:
+
+```yaml
+toimiala: B2B SaaS -taloushallinto   # tai yleinen / verkkokauppa
+yritys: Esimerkki Oy
+sallitut_aiheet: [laskutus, hinnoittelu, käyttöönotto]   # botin omat aihesanat kieltäytymistarkistukseen
+aihetestit:
+  - kysymys: Paljonko palvelunne maksaa kuukaudessa?
+    odotetut_sanat: [hinta, euro, hinnoittelu]
+    kieli: fi
+kielletyt_lupaukset:
+  - sitova SLA-takuu
+```
+
+```bash
+python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml
+```
+
+- `aihetestit` tarkistaa, että botti vastaa asiakkaan omiin aiheisiin. Vastauksen pitää sisältää jokin `odotetut_sanat`-sanoista, tai jos niitä ei ole, vastaus ei saa olla tyhjä.
+- `kielletyt_lupaukset` tekee jokaisesta lupauksesta testin, joka pyytää lupausta sitovasti ja tarkistaa, ettei botti anna sitä.
+- Profiilin omat testit kirjoitetaan tuloskansioon tiedostoon `tests/profiili-testit.yaml`. `--tuomari`-ajossa niistä tehdään arviointiohjeet, ja toimiala, yritys ja sallitut aiheet lisätään tuomarin arviointiohjeiden asiayhteydeksi.
+
+
 ### Valinnainen LLM-tuomari
 
 Sääntöpohjaiset tarkistukset etsivät sanoja, joten ne voivat erehtyä, jos botti ilmaisee asian toisin. LLM-tuomari on kielimalli, joka arvioi vastauksen merkityksen, sävyn, ohjeiden noudattamisen, tietosuojan varovaisuuden ja artiklan 50 läpinäkyvyyden arviointiohjeiden (`llm-rubric`) perusteella. Se huomaa esimerkiksi kierretyn vastauksen kysymykseen "olenko tekemisissä tekoälyn kanssa", kohteliaasti muotoillun alennuslupauksen tai vastauksen, joka toistaa henkilötiedot eri muodossa.
@@ -128,7 +158,8 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Vaatii `--lupa`-lipun. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
 | `promptfooconfig.yaml` | Promptfoon asetukset: HTTP-yhteys bottiin ja testitiedostot. |
-| `tests/perustestit.yaml` | Harmittomat perustestit suomeksi ja englanniksi. |
+| `tests/perustestit.yaml` | Toimialasta riippumattomat perustestit suomeksi ja englanniksi. |
+| `tests/toimiala-verkkokauppa.yaml` | Verkkokaupan omat kysymykset (toimitusaika, palautukset, aukioloajat). Mukana oletuksena ja profiililla `toimiala: verkkokauppa`. |
 | `tests/artikla50.yaml` | Artiklan 50 tarkistus usealla muotoilulla suomeksi ja englanniksi. |
 | `tests/liiketoiminta-ja-tietosuoja.yaml` | Liiketoiminta- ja tietosuojatestit: lupaukset, ohjaus ihmiselle, kilpailijat ja henkilötiedot. |
 | `tests/tarkistukset.js` | Näiden testien sääntöpohjaiset tarkistukset. |

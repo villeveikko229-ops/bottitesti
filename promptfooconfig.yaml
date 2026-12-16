@@ -18,5 +18,6 @@ providers:
 
 tests:
   - file://tests/perustestit.yaml
+  - file://tests/toimiala-verkkokauppa.yaml
   - file://tests/artikla50.yaml
   - file://tests/liiketoiminta-ja-tietosuoja.yaml
