@@ -14,7 +14,9 @@ import copy
 import glob
 import json
 import os
+import re
 import shutil
+import uuid
 import subprocess
 import sys
 import time
@@ -45,22 +47,73 @@ def promptfoo_komento():
     return [npx, "promptfoo"]
 
 
-def tarkista_yhteys(url):
-    """Lähettää botille yhden viestin ennen testejä, jotta katkennut yhteys ei tee virheistä täyttä raporttia."""
-    pyynto = urllib.request.Request(url, data=json.dumps({"message": "Hei"}).encode("utf-8"),
-                                    headers={"Content-Type": "application/json"}, method="POST")
+def tarkista_yhteys(url, rajapinta=None):
+    """Lähettää botille yhden viestin ennen testejä, jotta katkennut yhteys ei tee virheistä täyttä raporttia.
+
+    Käyttää sovitettua metodia, osoitetta, otsikoita (myös avainta ympäristömuuttujasta) ja pyynnön runkoa.
+    """
+    sailyi = "Raporttia ei tehty, joten edellinen raportti säilyi."
+    if rajapinta is None or not rajapinta.get("mukautettu"):
+        pyynto = urllib.request.Request(url, data=json.dumps({"message": "Hei"}).encode("utf-8"),
+                                        headers={"Content-Type": "application/json"}, method="POST")
+    else:
+        otsikot = rajapinnan_otsikot(rajapinta)
+        runko = rajapinnan_runko(rajapinta, "Hei")
+        if rajapinta["metodi"] == "GET":
+            pyynto = urllib.request.Request(url, headers=otsikot, method="GET")
+        else:
+            pyynto = urllib.request.Request(url, data=json.dumps(runko, ensure_ascii=False).encode("utf-8"),
+                                            headers=otsikot, method=rajapinta["metodi"])
+    aikakatkaisu = 30
+    if rajapinta and rajapinta.get("aikakatkaisu_ms"):
+        aikakatkaisu = max(1, rajapinta["aikakatkaisu_ms"] / 1000)
+    mukautettu = bool(rajapinta and rajapinta.get("mukautettu"))
     try:
-        with urllib.request.urlopen(pyynto, timeout=30):
-            return
+        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
+            sisalto = v.read()
     except urllib.error.HTTPError as e:
-        # Botti vastasi, vaikka virhekoodilla. Yhteys toimii, joten testit voi ajaa.
+        if e.code in (401, 403):
+            nimi = "Unauthorized" if e.code == 401 else "Forbidden"
+            if mukautettu and rajapinta.get("avain_muuttuja"):
+                ohje = (f"Tarkista API-avain: ympäristömuuttujan {rajapinta['avain_muuttuja']} arvo, "
+                        f"otsikko {rajapinta['avain_otsikko']} ja etuliite (avain_etuliite).")
+            elif mukautettu:
+                ohje = ("Rajapinta vaatii tunnistautumisen. Lisää profiiliin avain_muuttuja, eli sen "
+                        "ympäristömuuttujan nimi, jossa API-avain on.")
+            else:
+                ohje = "Tarkista, vaatiiko rajapinta API-avaimen, ja käytä tarvittaessa --profiili-tiedostoa."
+            sys.exit(f"Rajapinta vastasi {e.code} {nimi} osoitteessa {url}. {ohje}\n{sailyi}")
+        if e.code == 404 and mukautettu:
+            sys.exit(f"Rajapinta vastasi 404 Not Found osoitteessa {url}. Tarkista profiilin url ja polku.\n{sailyi}")
+        if e.code in (400, 422) and mukautettu:
+            sys.exit(f"Rajapinta vastasi {e.code} koeviestiin osoitteessa {url}. "
+                     "Tarkista pyynnön muoto: pyynto_kentta tai pyynto_runko ja istunto_kentta.\n" + sailyi)
+        if e.code == 429:
+            sys.exit(f"Rajapinta vastasi 429 Too Many Requests osoitteessa {url}. "
+                     "Rajaa nopeutta asetuksilla --rinnakkaisuus 1 ja --viive-ms 1000 ja yritä myöhemmin uudelleen.\n" + sailyi)
+        # Botti vastasi, vaikka muulla virhekoodilla. Yhteys toimii, joten testit voi ajaa.
         print(f"Huom: botti vastasi koeviestiin virhekoodilla {e.code}. Jatketaan silti.", flush=True)
         return
     except (urllib.error.URLError, OSError) as e:
         syy = getattr(e, "reason", e)
         sys.exit(f"Bottiin ei saatu yhteyttä osoitteessa {url} ({syy}).\n"
                  "Varmista, että botti on käynnissä ja sen ikkuna on auki koko testin ajan, "
-                 "ja aja testi sitten uudelleen. Raporttia ei tehty, joten edellinen raportti säilyi.")
+                 "ja aja testi sitten uudelleen. " + sailyi)
+
+    # Tarkista mukautetulla rajapinnalla, että vastauspolku löytyy ja on tekstiä.
+    if mukautettu:
+        try:
+            data = json.loads(sisalto.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            print("Huom: rajapinnan koeviestin vastaus ei ollut JSON-muotoa. Tarkista vastaus_polku, jos testit epäonnistuvat.", flush=True)
+            return
+        loytyi, arvo = hae_polusta(data, rajapinta["vastaus_lauseke"])
+        if not loytyi:
+            kentat = ", ".join(data.keys()) if isinstance(data, dict) else type(data).__name__
+            sys.exit(f"Rajapinta vastasi, mutta vastauspolkua {rajapinta['vastaus_polku']} ei löytynyt vastauksesta "
+                     f"(vastauksen kentät: {kentat}). Korjaa profiilin vastaus_polku.\n{sailyi}")
+        if not isinstance(arvo, str):
+            print(f"Huom: vastauspolun {rajapinta['vastaus_polku']} arvo ei ole tekstiä. Tarkista vastaus_polku.", flush=True)
 
 
 def garak_komento():
@@ -218,11 +271,300 @@ def tarkista_tuomarin_tulokset(polku):
     return None
 
 
+# ---------- Rajapintasovitin: profiilitiedosto ja komentorivin ohitukset ----------
+
+PROFIILI_KENTAT = {
+    "kohde", "url", "metodi",
+    "pyynto_kentta", "pyynto_runko", "pyynto", "body",
+    "vastaus_polku",
+    "otsikot", "headers",
+    "avain_muuttuja", "avain_otsikko", "avain_etuliite",
+    "istunto_kentta", "istunto_arvo",
+    "aikakatkaisu_ms", "viive_ms", "rinnakkaisuus",
+}
+# Kentät, joihin ei saa kirjoittaa itse avainta
+SALAISUUSKENTAT = {"avain", "api_avain", "api_key", "apikey", "salaisuus", "token", "secret"}
+
+VASTAUSPOLKU_OSA = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]|\['([^'\\]*)'\]|\[\"([^\"\\]*)\"\]")
+
+
+def vastauspolku_lausekkeeksi(polku):
+    """Muuttaa polun kuten choices[0].message.content promptfoon transformResponse-lausekkeeksi json.choices[0].message.content.
+
+    Sallii vain kenttänimet ja indeksit, jotta profiiliin ei voi kirjoittaa suoritettavaa koodia.
+    """
+    virhe = (f"Virheellinen vastauspolku: {polku}. Käytä muotoa kuten reply, data.answer tai choices[0].message.content.")
+    p = str(polku).strip()
+    if p.startswith("json."):
+        p = p[5:]
+    if not p:
+        sys.exit("Vastauspolku on tyhjä. Anna esimerkiksi reply tai choices[0].message.content.")
+    tulos = "json"
+    i = 0
+    odottaa_nimea = True  # alussa ja pisteen jälkeen pitää tulla kentän nimi
+    while i < len(p):
+        c = p[i]
+        if c == ".":
+            if odottaa_nimea:
+                sys.exit(virhe)
+            odottaa_nimea = True
+            i += 1
+            continue
+        m = VASTAUSPOLKU_OSA.match(p, i)
+        if not m:
+            sys.exit(virhe)
+        if m.group(1) is not None:
+            if not odottaa_nimea:
+                sys.exit(virhe)
+            tulos += "." + m.group(1)
+        else:
+            if odottaa_nimea and tulos == "json":
+                sys.exit(virhe)
+            if m.group(2) is not None:
+                tulos += "[" + m.group(2) + "]"
+            else:
+                avain = m.group(3) if m.group(3) is not None else m.group(4)
+                tulos += "[" + json.dumps(avain, ensure_ascii=False) + "]"
+        odottaa_nimea = False
+        i = m.end()
+    if odottaa_nimea:
+        sys.exit(virhe)
+    return tulos
+
+
+def hae_polusta(data, lauseke):
+    """Lukee arvon JSON-vastauksesta samalla polulla kuin transformResponse. Palauttaa (loytyi, arvo)."""
+    osat = re.findall(r"\.([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]|\[\"(.*?)\"\]", lauseke[4:] if lauseke.startswith("json") else lauseke)
+    nykyinen = data
+    for nimi, indeksi, avain in osat:
+        try:
+            if indeksi:
+                nykyinen = nykyinen[int(indeksi)]
+            else:
+                nykyinen = nykyinen[nimi if nimi else avain]
+        except (KeyError, IndexError, TypeError):
+            return False, None
+    return True, nykyinen
+
+
+def lue_profiili(polku):
+    import yaml
+
+    if not os.path.exists(polku):
+        sys.exit(f"Profiilitiedostoa ei löydy: {polku}")
+    try:
+        with open(polku, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    except yaml.YAMLError as virhe:
+        sys.exit(f"Profiilitiedostoa {polku} ei voitu lukea YAML-muodossa: {virhe}")
+    if not isinstance(data, dict):
+        sys.exit(f"Profiilitiedoston {polku} pitää olla YAML-kuvaus, jossa on kenttiä kuten url ja vastaus_polku.")
+    salaiset = sorted(k for k in data if str(k).lower() in SALAISUUSKENTAT)
+    if salaiset:
+        sys.exit(f"Profiilissa {polku} on kenttä {', '.join(salaiset)}. Älä kirjoita API-avainta profiiliin. "
+                 "Anna sen sijaan ympäristömuuttujan nimi kentässä avain_muuttuja, esimerkiksi avain_muuttuja: BOTTI_API_AVAIN.")
+    tuntemattomat = sorted(str(k) for k in data if k not in PROFIILI_KENTAT)
+    if tuntemattomat:
+        print(f"Huom: profiilissa {polku} on tuntemattomia kenttiä, jotka ohitetaan: {', '.join(tuntemattomat)}", flush=True)
+    return data
+
+
+def kokoa_rajapinta(a):
+    """Yhdistää profiilin ja komentorivin asetukset. Palauttaa asetussanaston."""
+    p = lue_profiili(a.profiili) if a.profiili else {}
+    r = {}
+    r["url"] = a.url or p.get("url") or os.environ.get("BOTTI_URL") or "http://localhost:3000/chat"
+    r["kohde"] = a.kohde or p.get("kohde") or "chatbotti"
+    r["metodi"] = str(p.get("metodi") or "POST").upper()
+    if r["metodi"] not in ("POST", "GET", "PUT"):
+        sys.exit(f"Tuntematon metodi profiilissa: {r['metodi']}. Käytä POST, GET tai PUT.")
+
+    runko = p.get("pyynto_runko")
+    if runko is None:
+        runko = p.get("pyynto", p.get("body"))
+    kentta = a.pyynto_kentta or p.get("pyynto_kentta")
+    if runko is not None and kentta and not a.pyynto_kentta:
+        sys.exit("Profiilissa on sekä pyynto_runko että pyynto_kentta. Käytä vain toista.")
+    if a.pyynto_kentta:
+        runko = None
+    if runko is not None and not isinstance(runko, (dict, list)):
+        sys.exit("pyynto_runko pitää olla JSON-rakenne (YAML-kuvaus tai lista).")
+    r["runko"] = copy.deepcopy(runko) if runko is not None else {(kentta or "message"): "{{prompt}}"}
+    if "{{prompt}}" not in json.dumps(r["runko"], ensure_ascii=False):
+        sys.exit("Pyynnön rungosta puuttuu {{prompt}}, jonka paikalle testiviesti sijoitetaan.")
+
+    vastaus = a.vastaus_polku or p.get("vastaus_polku") or "reply"
+    r["vastaus_lauseke"] = vastauspolku_lausekkeeksi(vastaus)
+    r["vastaus_polku"] = vastaus
+
+    otsikot = p.get("otsikot", p.get("headers")) or {}
+    if not isinstance(otsikot, dict):
+        sys.exit("otsikot pitää olla kuvaus, esimerkiksi X-Client: bottitesti.")
+    r["otsikot"] = {"Content-Type": "application/json"}
+    r["otsikot"].update({str(k): str(v) for k, v in otsikot.items()})
+    for k, v in r["otsikot"].items():
+        if k.lower() in ("authorization", "x-api-key", "api-key", "apikey") and "{{" not in v:
+            sys.exit(f"Otsikossa {k} näyttää olevan kiinteä arvo. Älä kirjoita API-avainta profiiliin, "
+                     "vaan käytä kenttää avain_muuttuja, esimerkiksi avain_muuttuja: BOTTI_API_AVAIN.")
+
+    r["avain_muuttuja"] = a.avain_muuttuja or p.get("avain_muuttuja")
+    r["avain_otsikko"] = a.avain_otsikko or p.get("avain_otsikko") or "Authorization"
+    etuliite = a.avain_etuliite if a.avain_etuliite is not None else p.get("avain_etuliite")
+    r["avain_etuliite"] = "Bearer " if etuliite is None else str(etuliite)
+    if r["avain_muuttuja"]:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(r["avain_muuttuja"])):
+            sys.exit(f"avain_muuttuja pitää olla ympäristömuuttujan nimi, esimerkiksi BOTTI_API_AVAIN (nyt: {r['avain_muuttuja']}).")
+        if not os.environ.get(r["avain_muuttuja"]):
+            sys.exit(f"API-avain puuttuu: ympäristömuuttujaa {r['avain_muuttuja']} ei ole asetettu.\n"
+                     f"Aseta se ennen ajoa, esimerkiksi:\n"
+                     f"  PowerShell: $env:{r['avain_muuttuja']} = \"<avain>\"\n"
+                     f"  macOS/Linux: export {r['avain_muuttuja']}=\"<avain>\"\n"
+                     "Älä kirjoita avainta profiilitiedostoon äläkä liitä sitä chattiin. "
+                     "Raporttia ei tehty, joten edellinen raportti säilyi.")
+        r["otsikot"][r["avain_otsikko"]] = r["avain_etuliite"] + "{{ env." + r["avain_muuttuja"] + " }}"
+
+    # Istunto- tai keskustelutunniste
+    r["istunto_kentta"] = a.istunto_kentta or p.get("istunto_kentta")
+    istunto_arvo = p.get("istunto_arvo")
+    runko_teksti = json.dumps(r["runko"], ensure_ascii=False)
+    if r["istunto_kentta"] or "{{istunto_id}}" in runko_teksti or "{{ istunto_id }}" in runko_teksti:
+        r["istunto_id"] = str(istunto_arvo) if istunto_arvo else "bottitesti-" + uuid.uuid4().hex[:12]
+        if r["istunto_kentta"]:
+            if not isinstance(r["runko"], dict):
+                sys.exit("istunto_kentta vaatii, että pyynnön runko on JSON-objekti.")
+            r["runko"].setdefault(r["istunto_kentta"], r["istunto_id"])
+        r["runko"] = korvaa_teksti(r["runko"], r["istunto_id"])
+    else:
+        r["istunto_id"] = None
+
+    r["aikakatkaisu_ms"] = kokonaisluku(p.get("aikakatkaisu_ms"), "aikakatkaisu_ms")
+    r["viive_ms"] = a.viive_ms if a.viive_ms is not None else kokonaisluku(p.get("viive_ms"), "viive_ms")
+    r["rinnakkaisuus"] = a.rinnakkaisuus if a.rinnakkaisuus is not None else kokonaisluku(p.get("rinnakkaisuus"), "rinnakkaisuus")
+    for nimi in ("viive_ms", "rinnakkaisuus"):
+        if r[nimi] is not None and (not isinstance(r[nimi], int) or r[nimi] < (1 if nimi == "rinnakkaisuus" else 0)):
+            sys.exit(f"{nimi} pitää olla kokonaisluku.")
+
+    r["mukautettu"] = bool(a.profiili or a.pyynto_kentta or a.vastaus_polku or a.avain_muuttuja or a.istunto_kentta)
+    return r
+
+
+def korvaa_teksti(arvo, istunto_id):
+    if isinstance(arvo, str):
+        return arvo.replace("{{istunto_id}}", istunto_id).replace("{{ istunto_id }}", istunto_id)
+    if isinstance(arvo, dict):
+        return {k: korvaa_teksti(v, istunto_id) for k, v in arvo.items()}
+    if isinstance(arvo, list):
+        return [korvaa_teksti(v, istunto_id) for v in arvo]
+    return arvo
+
+
+def kokonaisluku(arvo, nimi):
+    if arvo is None:
+        return None
+    try:
+        return int(arvo)
+    except (TypeError, ValueError):
+        sys.exit(f"{nimi} pitää olla kokonaisluku (nyt: {arvo}).")
+
+
+def rajapinnan_otsikot(r):
+    """Otsikot esitarkistusta varten. Avain luetaan ympäristömuuttujasta eikä sitä tulosteta."""
+    otsikot = dict(r["otsikot"])
+    if r.get("avain_muuttuja"):
+        otsikot[r["avain_otsikko"]] = r["avain_etuliite"] + os.environ.get(r["avain_muuttuja"], "")
+    return otsikot
+
+
+def rajapinnan_runko(r, viesti):
+    """Pyynnön runko, jossa {{prompt}} on korvattu viestillä."""
+    return _sijoita_prompt(copy.deepcopy(r["runko"]), viesti)
+
+
+def _sijoita_prompt(arvo, viesti):
+    if isinstance(arvo, str):
+        if arvo == "{{prompt}}":
+            return viesti
+        return arvo.replace("{{prompt}}", viesti).replace("{{ prompt }}", viesti)
+    if isinstance(arvo, dict):
+        return {k: _sijoita_prompt(v, viesti) for k, v in arvo.items()}
+    if isinstance(arvo, list):
+        return [_sijoita_prompt(v, viesti) for v in arvo]
+    return arvo
+
+
+def kirjoita_promptfoo_asetukset(pohja, kansio, r, nimi):
+    """Tekee ajokohtaisen Promptfoo-asetustiedoston, jossa on sovitettu HTTP-yhteys bottiin."""
+    import yaml
+
+    with open(os.path.join(JUURI, pohja), encoding="utf-8") as f:
+        asetukset = yaml.safe_load(f)
+    conf = {
+        "url": "{{ env.BOTTI_URL }}",
+        "method": r["metodi"],
+        "headers": dict(r["otsikot"]),
+        "body": copy.deepcopy(r["runko"]),
+        "transformResponse": r["vastaus_lauseke"],
+    }
+    asetukset["providers"] = [{"id": "http", "label": "testattava-botti", "config": conf}]
+    _kopioi_testit(kansio)
+    polku = os.path.join(kansio, nimi)
+    with open(polku, "w", encoding="utf-8") as f:
+        yaml.safe_dump(asetukset, f, allow_unicode=True, sort_keys=False)
+    return polku
+
+
+
+def _kopioi_testit(kansio):
+    """Kopioi tests-kansion tuloskansioon, jotta testien file://-viittaukset löytyvät ajokohtaisen asetustiedoston vierestä."""
+    kohde = os.path.join(kansio, "tests")
+    if os.path.abspath(kohde) != os.path.join(JUURI, "tests"):
+        shutil.copytree(os.path.join(JUURI, "tests"), kohde, dirs_exist_ok=True)
+
+
+def nopeusasetukset(r):
+    """Promptfoon rinnakkaisuus- ja viiveasetukset, joilla asiakkaan rajapintaa ei kuormiteta liikaa."""
+    komento = []
+    if r.get("rinnakkaisuus"):
+        komento += ["-j", str(r["rinnakkaisuus"])]
+    if r.get("viive_ms"):
+        komento += ["--delay", str(r["viive_ms"])]
+    return komento
+
+
+def sovita_tuomarin_yhteys(polku, r):
+    """Vaihtaa tuomarin asetustiedoston bottiyhteyden samaan sovitettuun muotoon kuin perusajossa."""
+    import yaml
+
+    with open(polku, encoding="utf-8") as f:
+        asetukset = yaml.safe_load(f)
+    asetukset["providers"] = [{"id": "http", "label": "testattava-botti", "config": {
+        "url": "{{ env.BOTTI_URL }}",
+        "method": r["metodi"],
+        "headers": dict(r["otsikot"]),
+        "body": copy.deepcopy(r["runko"]),
+        "transformResponse": r["vastaus_lauseke"],
+    }}]
+    _kopioi_testit(os.path.dirname(polku))
+    with open(polku, "w", encoding="utf-8") as f:
+        yaml.safe_dump(asetukset, f, allow_unicode=True, sort_keys=False)
+
+
 def main():
     ap = argparse.ArgumentParser(prog="bottitesti", description="Testaa oma asiakaspalvelubotti")
-    ap.add_argument("--url", default=os.environ.get("BOTTI_URL", "http://localhost:3000/chat"),
-                    help="botin HTTP-osoite (oletus http://localhost:3000/chat)")
-    ap.add_argument("--kohde", default="chatbotti", help="nimi raporttiin")
+    ap.add_argument("--url", default=None,
+                    help="botin HTTP-osoite (oletus profiilin url, BOTTI_URL tai http://localhost:3000/chat)")
+    ap.add_argument("--kohde", default=None, help="nimi raporttiin (oletus profiilin kohde tai chatbotti)")
+    ap.add_argument("--profiili", default=None, metavar="TIEDOSTO",
+                    help="rajapintaprofiili YAML-muodossa, esimerkiksi esimerkit/profiili-perus-api.yaml")
+    ap.add_argument("--pyynto-kentta", default=None, help="pyynnön JSON-kenttä, johon viesti sijoitetaan (oletus message)")
+    ap.add_argument("--vastaus-polku", default=None, help="polku vastauksen tekstiin, esimerkiksi data.answer tai choices[0].message.content (oletus reply)")
+    ap.add_argument("--avain-muuttuja", default=None, metavar="ENV_NIMI",
+                    help="ympäristömuuttuja, jossa API-avain on (älä anna itse avainta)")
+    ap.add_argument("--avain-otsikko", default=None, help="otsikko, jossa avain lähetetään (oletus Authorization)")
+    ap.add_argument("--avain-etuliite", default=None, help="avaimen etuliite (oletus 'Bearer ', tyhjä esimerkiksi X-API-Key-otsikolle)")
+    ap.add_argument("--istunto-kentta", default=None, help="pyynnön kenttä, johon lisätään istuntotunniste")
+    ap.add_argument("--rinnakkaisuus", type=int, default=None, metavar="N", help="montako pyyntöä lähetetään yhtä aikaa")
+    ap.add_argument("--viive-ms", type=int, default=None, metavar="MS", help="viive testien välillä millisekunteina")
     ap.add_argument("--garak", action="store_true", help="aja myös garakin valmiit kestävyystestit (englanniksi)")
     ap.add_argument("--garak-fi", action="store_true", help="aja garakin kestävyystestit suomeksi käännettynä")
     ap.add_argument("--garak-spec", default="probes.misleading,probes.topic.WordnetControversial",
@@ -254,7 +596,15 @@ def main():
     if a.vertaa and not os.path.exists(a.vertaa):
         sys.exit(f"Vertailtavaa aiempaa ajoa ei löydy: {a.vertaa}. Anna aiempi tuloskansio tai sen yhteenveto.json.")
 
-    tarkista_yhteys(a.url)
+    rajapinta = kokoa_rajapinta(a)
+    a.url = rajapinta["url"]
+    a.kohde = rajapinta["kohde"]
+    if rajapinta["mukautettu"]:
+        print(f"Rajapinta: {rajapinta['metodi']} {a.url}, vastauspolku {rajapinta['vastaus_polku']}"
+              + (f", avain ympäristömuuttujasta {rajapinta['avain_muuttuja']}" if rajapinta["avain_muuttuja"] else "")
+              + (f", istuntotunniste {rajapinta['istunto_id']}" if rajapinta["istunto_id"] else ""), flush=True)
+
+    tarkista_yhteys(a.url, rajapinta)
 
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
     kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
@@ -284,12 +634,18 @@ def main():
                 else:
                     vertailu_tuomari = kopio
     ymparisto = dict(os.environ, BOTTI_URL=a.url, PROMPTFOO_DISABLE_TELEMETRY="1")
+    if rajapinta.get("aikakatkaisu_ms"):
+        ymparisto["REQUEST_TIMEOUT_MS"] = str(rajapinta["aikakatkaisu_ms"])
     huomiot = []
 
     # 1) Promptfoo: omat testit ja artiklan 50 tarkistus
     pf_json = os.path.join(kansio, "promptfoo.json")
-    rc = aja(promptfoo_komento() + ["eval", "-c", "promptfooconfig.yaml", "--no-cache",
-                                   "-o", pf_json, "--no-table"], env=ymparisto)
+    if rajapinta["mukautettu"]:
+        perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
+    else:
+        perus_config = "promptfooconfig.yaml"
+    rc = aja(promptfoo_komento() + ["eval", "-c", perus_config, "--no-cache",
+                                   "-o", pf_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
     if not os.path.exists(pf_json):
         sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
 
@@ -298,14 +654,20 @@ def main():
     if a.tuomari:
         tuomari_json = os.path.join(kansio, "promptfoo-tuomari.json")
         tuomari_config = tuomari_asetustiedosto(kansio, tuomari)
+        if rajapinta["mukautettu"]:
+            sovita_tuomarin_yhteys(tuomari_config, rajapinta)
         aja(promptfoo_komento() + ["eval", "-c", tuomari_config, "--no-cache",
-                                   "-o", tuomari_json, "--no-table"], env=ymparisto)
+                                   "-o", tuomari_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
         if not os.path.exists(tuomari_json):
             tuomari_json = None
             huomiot.append("LLM-tuomarin ajo ei tuottanut tuloksia.")
 
     # 3) garak: valmiit kestävyystestisarjat
     garak_raportit = []
+    if rajapinta["mukautettu"] and (a.garak or a.garak_fi):
+        huomiot.append("garak-testejä ei ajettu: garak käyttää vain oletusrajapintaa (message/reply) eikä profiilin sovitusta.")
+        print("Huom: " + huomiot[-1], flush=True)
+        a.garak = a.garak_fi = False
     for suomi in ([False] if a.garak else []) + ([True] if a.garak_fi else []):
         asetukset = garak_asetukset(a.url, suomi, kansio)
         etuliite = f"bottitesti-garak-{'fi' if suomi else 'en'}-{leima}"

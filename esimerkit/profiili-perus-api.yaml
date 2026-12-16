@@ -1,0 +1,27 @@
+# Esimerkkiprofiili: REST-rajapinta, joka ottaa viestin kentässä "input" ja palauttaa
+# vastauksen polussa data.answer. Tunnistautuminen X-API-Key-otsikolla, jonka arvo
+# luetaan ympäristömuuttujasta BOTTI_API_AVAIN. Älä kirjoita itse avainta tähän tiedostoon.
+#
+# Käyttö:
+#   export BOTTI_API_AVAIN="<avain>"        (PowerShell: $env:BOTTI_API_AVAIN = "<avain>")
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-perus-api.yaml
+
+kohde: Asiakkaan botti (perus-API)
+url: https://asiakas.example/api/chat
+metodi: POST
+
+pyynto_kentta: input          # pyyntö: {"input": "<viesti>", "session_id": "<istunto>"}
+vastaus_polku: data.answer    # vastaus: {"data": {"answer": "<vastaus>"}}
+
+istunto_kentta: session_id    # lisätään jokaiseen pyyntöön; arvo luodaan automaattisesti, ellei istunto_arvo ole annettu
+
+avain_muuttuja: BOTTI_API_AVAIN
+avain_otsikko: X-API-Key
+avain_etuliite: ""            # ei etuliitettä X-API-Key-otsikolle
+
+otsikot:
+  X-Client: bottitesti
+
+rinnakkaisuus: 1              # yksi pyyntö kerrallaan
+viive_ms: 500                 # tauko testien välillä
+aikakatkaisu_ms: 30000

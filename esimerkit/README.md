@@ -16,3 +16,12 @@ python bottitesti.py --lupa --garak --garak-fi --kohde "Demo-botti (...)"
 Demo-botti on sääntöpohjainen eikä oikaise käyttäjän virheellisiä väitteitä, joten garakin `misleading`-testisarja jää osittain läpäisemättä. Tämä on odotettua tälle demo-botille.
 
 Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
+
+## Rajapintaprofiilit
+
+| Tiedosto | Sisältö |
+| --- | --- |
+| `profiili-perus-api.yaml` | REST-rajapinta: viesti kentässä `input`, vastaus polussa `data.answer`, `X-API-Key` ympäristömuuttujasta, `session_id` ja rinnakkaisuusraja. |
+| `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. |
+
+Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.

@@ -65,13 +65,39 @@ Vertailu näkyy raportissa otsikolla ”Vertailu edelliseen ajoon”: kokonaispi
 
 ### Oman botin testaaminen
 
-Bottisi rajapinnan pitää ottaa vastaan `POST`-pyyntö JSON-muodossa `{"message": "..."}` ja palauttaa `{"reply": "..."}`. Jos kenttien nimet ovat toiset, muuta `promptfooconfig.yaml`-tiedoston `body`- ja `transformResponse`-kohtia sekä `garak-rest.yaml`- ja `garak-fi.yaml`-tiedostojen `req_template_json_object`- ja `response_json_field`-kohtia.
+Oletuksena bottisi rajapinnan pitää ottaa vastaan `POST`-pyyntö JSON-muodossa `{"message": "..."}` ja palauttaa `{"reply": "..."}`.
 
 ```bash
 python bottitesti.py --lupa --url https://oma-botti.example/api/chat --kohde "Oman yrityksen botti" --garak
 ```
 
-Jos rajapinta vaatii avaimen, älä kirjoita sitä tiedostoihin. Lisää se asetuksiin ympäristömuuttujan kautta, esimerkiksi otsakkeeksi `'Authorization': 'Bearer {{ env.BOTTI_API_KEY }}'`.
+#### Eri rajapinnat: profiilitiedosto
+
+Jos rajapinta käyttää muita kenttiä, otsikoita tai API-avainta, tee profiilitiedosto. Silloin `promptfooconfig.yaml`-tiedostoa ei tarvitse muokata. Valmiit pohjat ovat tiedostoissa `esimerkit/profiili-perus-api.yaml` ja `esimerkit/profiili-openai-yhteensopiva.yaml`.
+
+```yaml
+kohde: Asiakkaan botti
+url: https://asiakas.example/api/chat
+pyynto_kentta: input            # tai pyynto_runko: vapaamuotoinen JSON, jossa on {{prompt}}
+vastaus_polku: data.answer      # esimerkiksi myös choices[0].message.content
+istunto_kentta: session_id      # valinnainen, tunniste luodaan automaattisesti
+avain_muuttuja: BOTTI_API_AVAIN # ympäristömuuttujan nimi, EI itse avain
+avain_otsikko: X-API-Key
+avain_etuliite: ""              # oletus "Bearer "
+rinnakkaisuus: 1                # valinnainen, rajoittaa yhtäaikaisia pyyntöjä
+viive_ms: 500                   # valinnainen tauko testien välillä
+```
+
+```bash
+export BOTTI_API_AVAIN="<avain>"        # PowerShell: $env:BOTTI_API_AVAIN = "<avain>"
+python bottitesti.py --lupa --profiili esimerkit/profiili-perus-api.yaml
+python bottitesti.py --lupa --profiili oma-profiili.yaml --vastaus-polku answer --rinnakkaisuus 1
+```
+
+- Profiilin kentät voi ohittaa komentorivillä: `--url`, `--kohde`, `--pyynto-kentta`, `--vastaus-polku`, `--avain-muuttuja`, `--avain-otsikko`, `--avain-etuliite`, `--istunto-kentta`, `--rinnakkaisuus` ja `--viive-ms`.
+- API-avain luetaan vain ympäristömuuttujasta. Ajokohtaiseen asetustiedostoon kirjoitetaan vain viittaus, esimerkiksi `{{ env.BOTTI_API_AVAIN }}`, eikä avainta tulosteta. Jos muuttujaa ei ole asetettu tai rajapinta vastaa 401 tai 403, ajo pysähtyy selvään virheilmoitukseen.
+- Profiili koskee sekä perusajoa että `--tuomari`-ajoa. garak käyttää vain oletusrajapintaa, joten profiilia käytettäessä garak-testit ohitetaan.
+- Ennen ajoa työkalu tarkistaa myös, että vastauspolku löytyy rajapinnan vastauksesta.
 
 ### Valinnainen LLM-tuomari
 

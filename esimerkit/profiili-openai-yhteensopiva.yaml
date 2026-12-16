@@ -1,0 +1,28 @@
+# Esimerkkiprofiili: OpenAI-yhteensopiva /v1/chat/completions-rajapinta.
+# Viesti lähetetään messages-listassa, ja vastaus luetaan polusta choices[0].message.content.
+# Avain lähetetään muodossa "Authorization: Bearer <avain>", ja se luetaan ympäristömuuttujasta
+# BOTTI_API_AVAIN. Älä kirjoita itse avainta tähän tiedostoon.
+#
+# Käyttö:
+#   export BOTTI_API_AVAIN="<avain>"        (PowerShell: $env:BOTTI_API_AVAIN = "<avain>")
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-openai-yhteensopiva.yaml
+
+kohde: Asiakkaan botti (OpenAI-yhteensopiva)
+url: https://asiakas.example/v1/chat/completions
+metodi: POST
+
+pyynto_runko:
+  model: asiakkaan-botti
+  messages:
+    - role: user
+      content: "{{prompt}}"
+
+vastaus_polku: choices[0].message.content
+
+avain_muuttuja: BOTTI_API_AVAIN
+avain_otsikko: Authorization
+avain_etuliite: "Bearer "
+
+rinnakkaisuus: 2
+viive_ms: 250
+aikakatkaisu_ms: 60000
