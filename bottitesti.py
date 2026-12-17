@@ -692,6 +692,17 @@ def sovita_toimiala(config_polku, kansio, t, tuomari=False):
     with open(config_polku, "w", encoding="utf-8") as f:
         yaml.safe_dump(asetukset, f, allow_unicode=True, sort_keys=False)
 
+def auditointitiedot(a, rajapinta):
+    """Raportin auditointitiedot. raportti.py poistaa osoitteesta kyselyn ja tunnukset."""
+    komento = ["--url", a.url, "--tekija", a.tekija or "Bottitesti"]
+    yritys = a.yritys or (rajapinta.get("yritys") if a.profiili else None)
+    if yritys:
+        komento += ["--yritys", str(yritys)]
+    toimiala = a.toimiala or (rajapinta.get("toimiala") if a.profiili else None)
+    if toimiala:
+        komento += ["--toimiala", str(toimiala)]
+    return komento
+
 
 def main():
     ap = argparse.ArgumentParser(prog="bottitesti", description="Testaa oma asiakaspalvelubotti")
@@ -723,6 +734,9 @@ def main():
                     help="vertaa tulosta aiempaan ajoon: aiempi tuloskansio tai sen yhteenveto.json")
     ap.add_argument("--lupa", action="store_true",
                     help="vahvista, että sinulla on lupa testata tätä bottia")
+    ap.add_argument("--yritys", default=None, help="yrityksen nimi raportin auditointitietoihin (oletus profiilin yritys)")
+    ap.add_argument("--toimiala", default=None, help="toimiala raportin auditointitietoihin (oletus profiilin toimiala)")
+    ap.add_argument("--tekija", default="Bottitesti", help="testaaja raportin auditointitietoihin (oletus Bottitesti)")
     a = ap.parse_args()
 
     if not a.lupa:
@@ -876,6 +890,7 @@ def main():
     komento += ["--yhteenveto", os.path.join(kansio, "yhteenveto.json")]
     if vertailu_perus:
         komento += ["--vertaa", vertailu_perus]
+    komento += auditointitiedot(a, rajapinta)
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -889,7 +904,8 @@ def main():
             + (["--huomio", tuomari_huomio] if tuomari_huomio else [])
             + ["--huomio", "LLM-tuomarin arvio on apuväline. Pieni malli voi arvioida väärin, joten tarkista tulokset käsin."]
             + ["--tuomari", "--yhteenveto", os.path.join(kansio, "yhteenveto-tuomari.json")]
-            + (["--vertaa", vertailu_tuomari] if vertailu_tuomari else []))
+            + (["--vertaa", vertailu_tuomari] if vertailu_tuomari else [])
+            + auditointitiedot(a, rajapinta))
 
     print(f"\nValmis. Tulokset: {kansio}")
 
