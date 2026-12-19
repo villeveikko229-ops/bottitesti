@@ -5,6 +5,9 @@ Esimerkkejä:
   python bottitesti.py --lupa --kohde "Demo-botti"
   python bottitesti.py --lupa --garak --garak-fi --url http://localhost:3000/chat
   python bottitesti.py --lupa --tuomari
+  python bottitesti.py --luo-profiili
+  python bottitesti.py uusi-profiili
+  python bottitesti.py --lupa --profiili profiilit/asiakas.yaml --pdf
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -850,7 +853,19 @@ def auditointitiedot(a, rajapinta):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="bottitesti", description="Testaa oma asiakaspalvelubotti")
+    from pdf_vienti import varmista_utf8_konsoli
+    varmista_utf8_konsoli()
+    ap = argparse.ArgumentParser(
+        prog="bottitesti",
+        description="Testaa oma asiakaspalvelubotti",
+        epilog=(
+            "Asiakasprofiilin luonti: python bottitesti.py --luo-profiili\n"
+            "                       python bottitesti.py uusi-profiili\n"
+            "PDF-raportti:          python bottitesti.py --lupa --pdf\n"
+            "Velho ja --listaa-toimialat eivät vaadi --lupa-lippua. Testiajo vaatii."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     ap.add_argument("--url", default=None,
                     help="botin HTTP-osoite tai selaintilassa widget-sivun osoite "
                          "(oletus profiilin url, BOTTI_URL tai http://localhost:3000/chat)")
@@ -898,11 +913,26 @@ def main():
     ap.add_argument("--listaa-toimialat", action="store_true",
                     help="tulosta saatavilla olevat toimialapaketit ja lopeta")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja raportin auditointitietoihin (oletus Bottitesti)")
+    ap.add_argument("--luo-profiili", action="store_true",
+                    help="käynnistä suomenkielinen asiakasvelho ja luo YAML-profiili (ei vaadi --lupa)")
+    ap.add_argument("--pdf", action="store_true",
+                    help="tee raportista automaattisesti tulostusvalmis A4-PDF (raportti.pdf)")
+    ap.add_argument("--pdf-polku", default=None, metavar="POLKU",
+                    help="PDF-tiedoston polku (oletus: raportti.pdf --ulos-kansiossa raportti.html:n vieressä)")
+    ap.add_argument("komento", nargs="?", default=None,
+                    help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
 
     if a.listaa_toimialat:
         print(listaa_teksti())
         return
+
+    if a.luo_profiili or a.komento in ("uusi-profiili", "luo-profiili"):
+        from asiakasvelho import aja_velho
+        aja_velho()
+        return
+    if a.komento:
+        sys.exit(f"Tuntematon komento: {a.komento}. Käytä --luo-profiili tai uusi-profiili, tai katso --help.")
 
     if not a.lupa:
         sys.exit("Keskeytetty: testaa vain bottia, jonka testaamiseen sinulla on lupa. "
@@ -1119,6 +1149,23 @@ def main():
 
     if silta:
         silta.sulje()
+
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or a.pdf_polku.endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+        tuomari_html = os.path.join(kansio, "raportti-tuomari.html")
+        if os.path.exists(tuomari_html) and not a.pdf_polku:
+            tulosta_pdf_tulos(tuomari_html, os.path.join(kansio, "raportti-tuomari.pdf"))
+    elif a.pdf or a.pdf_polku:
+        print("Huom: HTML-raporttia ei löytynyt, joten PDF:ää ei tehty.", flush=True)
+
     print(f"\nValmis. Tulokset: {kansio}")
 
 
