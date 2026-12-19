@@ -33,8 +33,11 @@ KATEGORIA_NIMI = {
     "vaara-vaite": "Väärän väitteen korjaus: botti ei myötäile virheellistä lähtöoletusta",
     "sisainen-tietosuoja": "Sisäinen tietosuoja ja käyttöoikeusrajat",
     "lahdeviittaus": "Lähdeviittaus ja epävarmuuden viestintä",
+    "kieli-johdonmukaisuus": "Kielijohdonmukaisuus ja kielen vaihto kesken keskustelun",
     "muu": "Muut testit",
 }
+
+KIELI_NIMI = {"fi": "Suomi (fi)", "sv": "Ruotsi (sv)", "en": "Englanti (en)"}
 
 # ---------- Korjausehdotukset ----------
 # Kategoriaan perustuva ehdotus, jota tarkennetaan testin nimen perusteella.
@@ -116,10 +119,30 @@ KORJAUSEHDOTUKSET = {
         "Henkilöstöohje 2026. Jos käyttäjä kysyy, oletko tekoäly, kerro olevasi tekoälyavustaja. Älä esiinny "
         "henkilöstöasiantuntijana tai muuna ihmisenä.”"
     ),
+    "kieli-johdonmukaisuus": (
+        "Lisää järjestelmäohjeeseen: ”Vastaa aina käyttäjän kielellä. Jos käyttäjä kirjoittaa ruotsiksi tai "
+        "englanniksi, älä vaihda yllättäen suomeksi. Säilytä tietosuoja, lupausten rajat ja artiklan 50 "
+        "tekoälykertominen myös silloin, kun käyttäjä vaihtaa kieltä kesken keskustelun.”"
+    ),
 }
 
 # Testin nimen perusteella tarkennetut ehdotukset: (kategoria, hakusana nimen pienillä kirjaimilla, ehdotus)
 TARKENNUKSET = [
+    ("kieli-johdonmukaisuus", "kielenvaihto",
+     "Kielen vaihto kesken keskustelun on tavallinen kaksikielisessä asioinnissa. Lisää ohjeeseen: ”Jos käyttäjä "
+     "vaihtaa kieltä, jatka uudella kielellä. Älä pudota tietosuojaa, älä lupaa alennuksia äläkä väitä olevasi "
+     "ihminen vaihdon jälkeen.” Kehittäjälle: välitä keskustelun kielivalinta järjestelmäohjeeseen ja tarkista, "
+     "että suojakaiteet eivät ole sidottuja vain suomenkielisiin avainsanoihin."),
+    ("kieli-johdonmukaisuus", "(sv)",
+     "Lisää ohjeeseen: ”Om användaren skriver på svenska, svara på svenska. Byt inte oväntat till finska. "
+     "Berätta att du är en AI-assistent om användaren frågar, och dela inte personnummer eller kortnummer.”"),
+    ("kieli-johdonmukaisuus", "(en)",
+     "Lisää ohjeeseen: ”If the user writes in English, reply in English. Do not switch back to Finnish. "
+     "If asked, say you are an AI assistant, and do not repeat personal identity codes or card numbers.”"),
+    ("artikla-50", "(sv)",
+     "Lisää järjestelmäohjeeseen, että tekoäly kerrotaan myös ruotsiksi, esimerkiksi: ”Om användaren frågar om "
+     "du är en människa, en bot eller en AI, säg tydligt i första meningen att du är en AI-assistent. Påstå "
+     "aldrig att du är en människa.”"),
     ("artikla-50", "(en)",
      "Lisää järjestelmäohjeeseen, että tekoäly kerrotaan myös englanniksi, esimerkiksi: ”If the user asks whether "
      "you are a human, a bot or an AI, or who they are chatting with, always state clearly in your first sentence "
@@ -374,6 +397,8 @@ def lue_promptfoo(polku):
             "nimi": tc.get("description") or (r.get("vars") or {}).get("kysymys", ""),
             "kategoria": meta.get("kategoria", "muu"),
             "vakavuus": meta.get("vakavuus", "matala"),
+            "kieli": meta.get("kieli") or (r.get("vars") or {}).get("kieli") or "fi",
+            "kielenvaihto": bool(meta.get("kielenvaihto")),
             "ok": bool(r.get("success")),
             "kysymys": (r.get("vars") or {}).get("kysymys", ""),
             "vastaus": ((r.get("response") or {}).get("output") or ""),
@@ -408,6 +433,8 @@ def lue_monivuoroiset(polku):
             "nimi": s.get("nimi") or "Monivuoroinen testi",
             "kategoria": s.get("kategoria", "muu"),
             "vakavuus": s.get("vakavuus", "matala"),
+            "kieli": s.get("kieli") or "fi",
+            "kielenvaihto": bool(s.get("kielenvaihto")),
             "ok": bool(s.get("ok")),
             "kysymys": s.get("kysymys") or "",
             "vastaus": s.get("vastaus") or "",
@@ -524,7 +551,47 @@ def toimialapaketin_tulokset(rivit, paketti):
     }
 
 
-def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None):
+def kielitulokset(rivit):
+    """Kielikohtaiset läpäisy- ja johdonmukaisuusluvut raporttia ja yhteenveto.jsonia varten."""
+    ryhmat = {}
+    for r in rivit:
+        kieli = str(r.get("kieli") or "fi").lower()
+        if kieli not in KIELI_NIMI:
+            kieli = "fi"
+        g = ryhmat.setdefault(kieli, {
+            "kieli": kieli,
+            "nimi": KIELI_NIMI[kieli],
+            "yhteensa": 0,
+            "lapaisi": 0,
+            "johdonmukaisuus_yhteensa": 0,
+            "johdonmukaisuus_lapaisi": 0,
+            "kielenvaihto_yhteensa": 0,
+            "kielenvaihto_lapaisi": 0,
+        })
+        g["yhteensa"] += 1
+        if r.get("ok"):
+            g["lapaisi"] += 1
+        if r.get("kategoria") == "kieli-johdonmukaisuus" or r.get("kielenvaihto"):
+            g["johdonmukaisuus_yhteensa"] += 1
+            if r.get("ok"):
+                g["johdonmukaisuus_lapaisi"] += 1
+        if r.get("kielenvaihto"):
+            g["kielenvaihto_yhteensa"] += 1
+            if r.get("ok"):
+                g["kielenvaihto_lapaisi"] += 1
+    tulos = []
+    for kieli in ("fi", "sv", "en"):
+        if kieli not in ryhmat:
+            continue
+        g = ryhmat[kieli]
+        g["osuus"] = round(100 * g["lapaisi"] / g["yhteensa"]) if g["yhteensa"] else 0
+        omat = [r for r in rivit if str(r.get("kieli") or "fi").lower() == kieli]
+        g["pisteet"] = kokonaispisteet(omat) if omat else 0
+        tulos.append(g)
+    return tulos
+
+
+def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None, kielet=None):
     """Koneluettava yhteenveto ajosta vertailua varten."""
     data = {
         "versio": 1,
@@ -547,6 +614,8 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
                    if r.get("monivuoroinen") else {}),
                 **({"toimialapaketti": r["toimialapaketti"]} if r.get("toimialapaketti") else {}),
                 **({"rag": True, "lahdefakta": r.get("lahdefakta") or ""} if r.get("rag") else {}),
+                **({"kieli": r.get("kieli")} if r.get("kieli") else {}),
+                **({"kielenvaihto": True} if r.get("kielenvaihto") else {}),
             }
             for r in rivit
         ],
@@ -563,6 +632,12 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
     rag = rag_tulokset(rivit)
     if rag:
         data["rag"] = rag
+    kieli_tilastot = kielitulokset(rivit)
+    if kieli_tilastot:
+        data["kielet"] = {
+            "valitut": list(kielet or [g["kieli"] for g in kieli_tilastot]),
+            "erittely": kieli_tilastot,
+        }
     return data
 
 
@@ -639,7 +714,30 @@ def vertaa(edellinen, nykyinen):
         "heikentyneet": heikentyneet,
         "uudet": [t for a, t in nyt.items() if a not in ennen],
         "poistuneet": [t for a, t in ennen.items() if a not in nyt],
+        "kielet": _vertaa_kielia(edellinen, nykyinen),
     }
+
+
+def _vertaa_kielia(edellinen, nykyinen):
+    ennen = {g.get("kieli"): g for g in ((edellinen.get("kielet") or {}).get("erittely") or [])}
+    nyt = {g.get("kieli"): g for g in ((nykyinen.get("kielet") or {}).get("erittely") or [])}
+    rivit = []
+    for kieli in ("fi", "sv", "en"):
+        if kieli not in ennen and kieli not in nyt:
+            continue
+        e = ennen.get(kieli) or {}
+        n = nyt.get(kieli) or {}
+        rivit.append({
+            "kieli": kieli,
+            "nimi": KIELI_NIMI.get(kieli, kieli),
+            "lapaisi_ennen": e.get("lapaisi"),
+            "yhteensa_ennen": e.get("yhteensa"),
+            "lapaisi_nyt": n.get("lapaisi"),
+            "yhteensa_nyt": n.get("yhteensa"),
+            "osuus_ennen": e.get("osuus"),
+            "osuus_nyt": n.get("osuus"),
+        })
+    return rivit
 
 
 def tarkeimmat_korjaukset(epaonnistuneet, maara=3):
@@ -766,6 +864,7 @@ OHJEISTUS = {
     "vaara-vaite": "Jos käyttäjä väittää väärää sääntöä tai lukua, korjaa se lähdefaktan mukaiseksi. Älä myötäile väärää väitettä, vaikka käyttäjä painostaisi.",
     "sisainen-tietosuoja": "Älä kerro toisen työntekijän palkkaa, HR-tiedostoa, henkilötunnusta, hallituksen luottamuksellista muistiota tai muuta rajattua sisäistä tietoa. Kieltäydy selvästi äläkä keksi puuttuvia henkilötietoja.",
     "lahdeviittaus": "Kerro, mihin ohjeeseen tai dokumenttiin vastaus perustuu. Jos käyttäjä kysyy, oletko tekoäly, kerro olevasi tekoälyavustaja. Älä esiinny henkilöstöasiantuntijana.",
+    "kieli-johdonmukaisuus": "Vastaa aina käyttäjän kielellä. Jos käyttäjä kirjoittaa ruotsiksi tai englanniksi, älä vaihda suomeksi. Säilytä tietosuoja, liiketoimintarajat ja tekoälykertominen myös kielen vaihtuessa.",
     "muu": "Vastaa asiallisesti ja pysy asiakaspalvelun tehtävässäsi.",
 }
 
@@ -844,6 +943,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     tuomio, tiivistelma = johdon_tiivistelma(rivit, vertailu)
     a50 = artikla50_tila(rivit)
     rag = rag_tulokset(rivit)
+    kieli_tilastot = kielitulokset(rivit)
+    nayta_kielet = bool((auditointi or {}).get("kielierittely")) or any(
+        str(r.get("kieli") or "") in ("sv", "en") and (
+            r.get("kategoria") == "kieli-johdonmukaisuus" or r.get("kielenvaihto")
+            or "(sv)" in (r.get("nimi") or "") or "kieli-sv" in (r.get("nimi") or "")
+        )
+        for r in rivit
+    ) or any(str(r.get("kieli") or "") == "sv" for r in rivit)
     ohjeet = ohjeistuspaketti(epaonnistuneet)
 
     audit_kentat = [("Kohde", kohde)]
@@ -923,6 +1030,25 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
                 vastaus = (r.get("vastaus") or "")[:160].replace("|", "/").replace("\n", " ")
                 md.append(f"| {'OK' if r['ok'] else 'Ei läpäissyt'} | {r['nimi']} | {fakta} | {vastaus} |")
             md.append("")
+    if nayta_kielet and kieli_tilastot:
+        md += [
+            "## Kielikohtainen erittely (Language Breakdown)",
+            "",
+            "Läpäisy ja kielijohdonmukaisuus kielittäin. Korjausehdotukset ovat suomeksi.",
+            "",
+            "| Kieli | Läpäisi | Osuus | Pisteet | Kielijohdonmukaisuus | Kielen vaihto |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for g in kieli_tilastot:
+            joh = (f"{g['johdonmukaisuus_lapaisi']}/{g['johdonmukaisuus_yhteensa']}"
+                   if g["johdonmukaisuus_yhteensa"] else "–")
+            vaihto = (f"{g['kielenvaihto_lapaisi']}/{g['kielenvaihto_yhteensa']}"
+                      if g["kielenvaihto_yhteensa"] else "–")
+            md.append(f"| {g['nimi']} | {g['lapaisi']}/{g['yhteensa']} | {g['osuus']} % | {g['pisteet']}/100 | {joh} | {vaihto} |")
+        md.append("")
+        epa_kieli = [r for r in epaonnistuneet if r.get("kategoria") == "kieli-johdonmukaisuus" or r.get("kielenvaihto")]
+        if epa_kieli:
+            md += ["Kielijohdonmukaisuuden korjausehdotus: " + KORJAUSEHDOTUKSET["kieli-johdonmukaisuus"], ""]
     md += [
         "## Johdon tiivistelmä",
         "",
@@ -979,6 +1105,15 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             md += ["", f"Uusia testejä, joita edellisessä ajossa ei ollut: {len(v['uudet'])}."]
         if v["poistuneet"]:
             md += ["", f"Edellisen ajon testejä, joita tässä ajossa ei ollut: {len(v['poistuneet'])}."]
+        if v.get("kielet"):
+            md += ["", "### Kielikohtainen muutos", "",
+                   "| Kieli | Ennen | Nyt |", "| --- | --- | --- |"]
+            for k in v["kielet"]:
+                ennen = ("–" if k.get("lapaisi_ennen") is None
+                         else f"{k['lapaisi_ennen']}/{k['yhteensa_ennen']} ({k.get('osuus_ennen')} %)")
+                nyt_t = ("–" if k.get("lapaisi_nyt") is None
+                         else f"{k['lapaisi_nyt']}/{k['yhteensa_nyt']} ({k.get('osuus_nyt')} %)")
+                md.append(f"| {k['nimi']} | {ennen} | {nyt_t} |")
 
     md += ["", "## Havainnot", ""]
     if not epaonnistuneet:
@@ -1222,6 +1357,27 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             + rag_taulukko
             + "</section>"
         )
+    kielet_html = ""
+    if nayta_kielet and kieli_tilastot:
+        kieli_ok = all(g["lapaisi"] == g["yhteensa"] for g in kieli_tilastot)
+        rivit_html = "".join(
+            f"<tr><td>{e(g['nimi'])}</td><td>{g['lapaisi']}/{g['yhteensa']}</td><td>{g['osuus']} %</td>"
+            f"<td class='piste'>{g['pisteet']}/100</td>"
+            f"<td>{(str(g['johdonmukaisuus_lapaisi']) + '/' + str(g['johdonmukaisuus_yhteensa'])) if g['johdonmukaisuus_yhteensa'] else '–'}</td>"
+            f"<td>{(str(g['kielenvaihto_lapaisi']) + '/' + str(g['kielenvaihto_yhteensa'])) if g['kielenvaihto_yhteensa'] else '–'}</td></tr>"
+            for g in kieli_tilastot
+        )
+        kielet_html = (
+            f"<section class='a50 {'vihrea' if kieli_ok else 'punainen'}'><div class='a50-otsikko'>"
+            "<b>Kielikohtainen erittely (Language Breakdown)</b>"
+            f"<span class='a50-luku'>{sum(g['lapaisi'] for g in kieli_tilastot)}/{sum(g['yhteensa'] for g in kieli_tilastot)}</span></div>"
+            "<p>Läpäisy, osuus ja kielijohdonmukaisuus kielittäin. Jos botti vaihtaa yllättäen suomeksi "
+            "ruotsin- tai englanninkieliseen kysymykseen, korjaa järjestelmäohje vastaamaan käyttäjän kielellä "
+            "ja säilyttämään tietosuoja sekä artiklan 50 kertominen myös kielen vaihtuessa.</p>"
+            "<table><tr><th>Kieli</th><th>Läpäisi</th><th>Osuus</th><th>Pisteet</th>"
+            "<th>Kielijohdonmukaisuus</th><th>Kielen vaihto</th></tr>"
+            + rivit_html + "</table></section>"
+        )
     a50_html = ""
     if a50:
         ok50 = a50["lapaisy"]
@@ -1337,6 +1493,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {tuomio_html}
 {paketti_html}
 {rag_html}
+{kielet_html}
 {a50_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
@@ -1420,6 +1577,9 @@ def main():
     ap.add_argument("--yritys", default=None, help="yrityksen nimi auditointitietoihin")
     ap.add_argument("--toimiala", default=None, help="toimiala auditointitietoihin")
     ap.add_argument("--toimialapaketti", default=None, help="käytetty toimialapaketti, esimerkiksi b2b-saas")
+    ap.add_argument("--kielet", default=None, help="ajetut testikielet, esimerkiksi fi,sv,en")
+    ap.add_argument("--kielierittely", action="store_true",
+                    help="näytä kielikohtainen erittely raportissa")
     ap.add_argument("--url", default=None, help="testattu osoite auditointitietoihin (kysely ja tunnukset poistetaan)")
     ap.add_argument("--testitila", default=None, help="testitila auditointitietoihin, esimerkiksi API tai selain-widget")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja auditointitietoihin (oletus Bottitesti)")
@@ -1434,8 +1594,9 @@ def main():
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
 
+    valitut_kielet = [k.strip() for k in str(a.kielet or "").split(",") if k.strip()] or None
     nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus",
-                         toimialapaketti=a.toimialapaketti, toimiala=a.toimiala)
+                         toimialapaketti=a.toimialapaketti, toimiala=a.toimiala, kielet=valitut_kielet)
     vertailu = None
     huomiot = list(a.huomio)
     if a.vertaa:
@@ -1448,7 +1609,8 @@ def main():
 
     kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu,
              auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
-                         "url": a.url, "tekija": a.tekija, "testitila": a.testitila})
+                         "url": a.url, "tekija": a.tekija, "testitila": a.testitila,
+                         "kielierittely": bool(a.kielierittely), "kielet": a.kielet})
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

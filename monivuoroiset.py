@@ -206,7 +206,31 @@ def _lue_skenaariot(rajapinta=None):
     lisa_rag = (rajapinta or {}).get("rag_monivuoroiset") or []
     if lisa_rag:
         data = data + list(lisa_rag)
+    kielet = list((rajapinta or {}).get("kielet") or ["fi"])
+    oletus = bool((rajapinta or {}).get("kieli_oletuspaketti", kielet == ["fi"]))
+    if not oletus:
+        from kielet import monivuoroiset_lisatiedostot
+        if "fi" not in kielet:
+            data = [s for s in data if str((s.get("metadata") or {}).get("kieli") or "fi") in kielet]
+        for polku in monivuoroiset_lisatiedostot(kielet):
+            if os.path.exists(polku):
+                lisa = _lue_yaml_lista(polku, os.path.basename(polku))
+                if "kielenvaihto" in os.path.basename(polku):
+                    lisa = [s for s in lisa if _vaihto_mukaan(s, kielet)]
+                else:
+                    lisa = [s for s in lisa if str((s.get("metadata") or {}).get("kieli") or "fi") in kielet]
+                data = data + lisa
     return data
+
+
+def _vaihto_mukaan(skenaario, kielet):
+    tunniste = str(skenaario.get("id") or "")
+    if "fi-en" in tunniste or tunniste.endswith("-en") or "-en-" in tunniste:
+        return "en" in kielet
+    if "fi-sv" in tunniste or "-sv" in tunniste:
+        return "sv" in kielet
+    kieli = str((skenaario.get("metadata") or {}).get("kieli") or "")
+    return (not kieli) or kieli in kielet
 
 
 def _profiilin_skenaariot(rajapinta):
@@ -286,7 +310,10 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
                 t = _normalisoi_tarkistus(kohta)
                 if not t["nimi"]:
                     continue
-                tulos = aja_tarkistus(t["nimi"], vastaus, t["vars"], ymparisto=ymparisto)
+                tarkistus_vars = dict(t["vars"] or {})
+                if t["nimi"] == "vastaaKielella" and not tarkistus_vars.get("kieli"):
+                    tarkistus_vars["kieli"] = meta.get("kieli") or "fi"
+                tulos = aja_tarkistus(t["nimi"], vastaus, tarkistus_vars, ymparisto=ymparisto)
                 tarkistukset.append({
                     "nimi": t["nimi"],
                     "ok": bool(tulos.get("pass")),
@@ -316,6 +343,7 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "kategoria": meta.get("kategoria", "muu"),
         "vakavuus": meta.get("vakavuus", "matala"),
         "kieli": meta.get("kieli", "fi"),
+        "kielenvaihto": bool(meta.get("kielenvaihto")),
         "ok": skenaario_ok,
         "monivuoroinen": True,
         "istunto_id": istunto_id,

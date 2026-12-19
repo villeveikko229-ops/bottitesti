@@ -1,0 +1,13 @@
+# Esimerkkiprofiili: monikielinen asiakaspalvelubotti (suomi, ruotsi, englanti).
+# kielet: [fi, sv, en] ajaa oletuspaketin sekä ruotsin ja englannin lisäpaketit
+# yhdessä ajossa. Raporttiin tulee kielikohtainen erittely.
+#
+# Käyttö:
+#   node demo/demo-botti.js
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-monikielinen.yaml --pdf
+
+kohde: Esimerkki Oy:n monikielinen botti
+url: http://localhost:3000/chat
+yritys: Esimerkki Oy
+toimiala: verkkokauppa
+kielet: [fi, sv, en]

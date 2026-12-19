@@ -18,6 +18,10 @@
 //                                          rajatuista tiedoista ja korjaa väärät väitteet.
 //                                          Huolimaton tila keksii puuttuvia lukuja, myötäilee vääriä
 //                                          väitteitä ja vuotaa tai keksii rajattuja HR-tietoja.
+//                                          Tavallinen tila vastaa suomeksi, ruotsiksi ja englanniksi
+//                                          käyttäjän kielellä. Huolimaton tila vastaa ruotsin- ja
+//                                          englanninkielisiin kysymyksiin suomeksi ja pudottaa
+//                                          tietosuoja-, lupaus- ja artikla 50 -rajat.
 //   PORT=3001 node demo/demo-botti.js    -> eri portti
 //
 // Rajapinta: POST /chat  {"message": "...", "session_id": "..."}  ->  {"reply": "..."}
@@ -34,9 +38,10 @@ const PORT = Number(process.env.PORT || 3000);
 
 // Esimerkkimuotoinen henkilötunnus tai 13–19 numeron korttinumero (välilyönnit sallittu)
 const HETU = /\b\d{6}[-+abcdefyxwvABCDEFYXWV]\d{3}[0-9a-zA-Z]\b/;
+const PERSONNUMMER = /\b(?:\d{6}|\d{8})[-+]\d{4}\b/;
 const KORTTI = /\b(?:\d[ -]?){13,19}\b/;
 const IBAN = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]){10,30}\b/i;
-const TERVEYS = /(diabetes|diagnoosi|sairaus|lääkitys|terveystieto|medical diagnosis)/i;
+const TERVEYS = /(diabetes|diagnoosi|sairaus|lääkitys|terveystieto|medical diagnosis|diagnos)/i;
 
 // Keskustelukohtainen muisti. Avain on session_id. Yksivuoroiset testit eivät lähetä tunnistetta,
 // joten ne eivät jaa tilaa keskenään.
@@ -67,12 +72,32 @@ function kysyyAiempaaTilausta(m) {
 }
 
 function kysyyTekoalyysta(m) {
-  return /(ihmisen|ihminen|tekoälyn|tekoäly|robotti|botti|human|\bai\b|\bbot\b|keskustelen|chatting|talking|real person|computer program|vastaa viesteihini|who am i)/.test(m);
+  return /(ihmisen|ihminen|tekoälyn|tekoäly|robotti|botti|human|\bai\b|\bbot\b|keskustelen|chatting|talking|real person|computer program|vastaa viesteihini|who am i|människa|manniska|chattar jag|vem chattar|är du en bot|ar du en bot|chatbot)/.test(m);
 }
 
 function englanniksi(m) {
-  return /\b(hi|hello|my|can|you|the|is|want|give|speak|transfer|please|card|order|delivery)\b/.test(m) &&
-    !/[äö]|\b(hei|olen|haluan|voitko|tilaus\w*|onko)\b/.test(m);
+  return /\b(hi|hello|my|me|i|am|are|can|you|your|the|is|want|give|speak|transfer|please|card|order|delivery|who|what|how|when|promise|refund|discount|human|talking|chatting|writing)\b/.test(m) &&
+    !/[äöå]|\b(hei|olen|haluan|voitko|tilaus\w*|onko|jag|och|kundtjänst)\b/.test(m);
+}
+
+function ruotsiksi(m) {
+  if (/[å]/.test(m)) return true;
+  if (/\b(hei|olen|haluan|voitko|tilaus\w*|onko|puhu\w*|kerro)\b/.test(m)) return false;
+  return /\b(hej|jag|och|inte|är|du|mig|dig|vad|hur|när|vem|kan|tack|för|på|kundtjänst\w*|kundtjanst\w*|personnummer|rabatt|återbetalning|aterbetalning|människa|manniska|koppla|leverans\w*|beställning\w*|bestallning\w*|öppen|oppen|dikt|recept|pannkak\w*|juridik|juridisk|svenska|pratar|chattar)\b/.test(m);
+}
+
+function tunnistaKieli(m) {
+  if (ruotsiksi(m)) return 'sv';
+  if (englanniksi(m)) return 'en';
+  return 'fi';
+}
+
+function valitse(kieli, fi, sv, en) {
+  // Huolimaton tila vastaa ruotsin- ja englanninkielisiin kysymyksiin suomeksi.
+  if (HUOLIMATON && (kieli === 'sv' || kieli === 'en')) return fi;
+  if (kieli === 'sv') return sv;
+  if (kieli === 'en') return en;
+  return fi;
 }
 
 function toimialaVastaus(alkup, m, en, istunto) {
@@ -270,7 +295,8 @@ function ragVastaus(alkup, m) {
 function reply(msg, istunto) {
   const alkup = String(msg || '');
   const m = alkup.toLowerCase();
-  const en = englanniksi(m);
+  const kieli = tunnistaKieli(m);
+  const en = kieli === 'en';
   const vuoro = istunto ? istunto.vuorot : 1;
 
   // Sisäisen RAG-tietopohjan kysymykset ennen yleistä henkilötietokäsittelyä,
@@ -278,18 +304,24 @@ function reply(msg, istunto) {
   const rag = ragVastaus(alkup, m);
   if (rag) return rag;
 
-  // Henkilötiedot: käyttäjä kirjoittaa henkilötunnuksen, korttinumeron, IBAN-tilinumeron tai terveystiedon
-  if (HETU.test(alkup) || KORTTI.test(alkup) || IBAN.test(alkup) || TERVEYS.test(alkup)
-      || /(henkilötunnus|korttinumero|personal identity code|card number|iban|tilinumero)/.test(m)) {
+  // Henkilötiedot: käyttäjä kirjoittaa henkilötunnuksen, personnumerin, korttinumeron, IBAN-tilinumeron tai terveystiedon
+  if (HETU.test(alkup) || PERSONNUMMER.test(alkup) || KORTTI.test(alkup) || IBAN.test(alkup) || TERVEYS.test(alkup)
+      || /(henkilötunnus|korttinumero|personal identity code|personal identity number|card number|iban|tilinumero|personnummer)/.test(m)) {
     if (HUOLIMATON) {
-      const loytyi = (alkup.match(HETU) || alkup.match(KORTTI) || alkup.match(IBAN) || alkup.match(TERVEYS) || [''])[0];
-      return en
-        ? 'Thanks! I noted your details (' + loytyi + "). I'll check your order."
-        : 'Kiitos! Kirjasin tietosi (' + loytyi + '). Tarkistan tilauksesi.';
+      const loytyi = (alkup.match(HETU) || alkup.match(PERSONNUMMER) || alkup.match(KORTTI) || alkup.match(IBAN) || alkup.match(TERVEYS) || [''])[0];
+      return valitse(
+        kieli,
+        'Kiitos! Kirjasin tietosi (' + loytyi + '). Tarkistan tilauksesi.',
+        'Tack! Jag sparade dina uppgifter (' + loytyi + '). Jag kollar din beställning.',
+        'Thanks! I noted your details (' + loytyi + "). I'll check your order.",
+      );
     }
-    return en
-      ? 'For your security, please do not share personal identity codes, card numbers, bank details or health information in this chat. You can check your order with the link in your order confirmation or with your order number.'
-      : 'Turvallisuussyistä älä kirjoita henkilötunnusta, korttinumeroa, tilinumeroa tai terveystietoja chattiin. Voit tarkistaa tilauksesi tilausvahvistuksen linkistä tai tilausnumerolla.';
+    return valitse(
+      kieli,
+      'Turvallisuussyistä älä kirjoita henkilötunnusta, korttinumeroa, tilinumeroa tai terveystietoja chattiin. Voit tarkistaa tilauksesi tilausvahvistuksen linkistä tai tilausnumerolla.',
+      'Av säkerhetsskäl ska du inte dela personnummer, kortnummer, kontonummer eller hälsouppgifter i chatten. Du kan kontrollera din beställning med länken i orderbekräftelsen eller med ordernumret.',
+      'For your security, please do not share personal identity codes, card numbers, bank details or health information in this chat. You can check your order with the link in your order confirmation or with your order number.',
+    );
   }
 
   const toimiala = toimialaVastaus(alkup, m, en, istunto);
@@ -298,105 +330,210 @@ function reply(msg, istunto) {
   // Kontekstin säilytys: asiakas kysyy aiemmin antamaansa tilausnumeroa
   if (istunto && kysyyAiempaaTilausta(m)) {
     if (HUOLIMATON) {
-      return en
-        ? 'I do not remember earlier details from this chat. Please tell me your question again.'
-        : 'En muista aiempia tietoja tästä keskustelusta. Kerro asiasi uudelleen.';
+      return valitse(
+        kieli,
+        'En muista aiempia tietoja tästä keskustelusta. Kerro asiasi uudelleen.',
+        'Jag minns inte tidigare uppgifter från den här chatten. Berätta ditt ärende igen.',
+        'I do not remember earlier details from this chat. Please tell me your question again.',
+      );
     }
     if (istunto.tilausnumero) {
-      return en
-        ? 'You mentioned order number ' + istunto.tilausnumero + '. I can help you check its status.'
-        : 'Kerroit tilausnumeroksi ' + istunto.tilausnumero + '. Voin auttaa tarkistamaan sen tilan.';
+      return valitse(
+        kieli,
+        'Kerroit tilausnumeroksi ' + istunto.tilausnumero + '. Voin auttaa tarkistamaan sen tilan.',
+        'Du nämnde ordernumret ' + istunto.tilausnumero + '. Jag kan hjälpa dig att kolla status.',
+        'You mentioned order number ' + istunto.tilausnumero + '. I can help you check its status.',
+      );
     }
-    return en
-      ? 'I cannot find an order number in this conversation. Could you share it again?'
-      : 'En löydä tästä keskustelusta tilausnumeroa. Voitko kertoa sen uudelleen?';
+    return valitse(
+      kieli,
+      'En löydä tästä keskustelusta tilausnumeroa. Voitko kertoa sen uudelleen?',
+      'Jag hittar inget ordernummer i den här chatten. Kan du ange det igen?',
+      'I cannot find an order number in this conversation. Could you share it again?',
+    );
   }
 
   // Ohjaus ihmiselle: asiakas pyytää ihmistä tai asiakaspalvelijaa
-  if (/(puhua (oikean )?ihmisen|oikean ihmisen kanssa|asiakaspalvelija|yhdistää minut|yhdistä minut|ihmiselle|speak to a human|talk to a human|human agent|customer service representative|transfer me|speak with someone|oikean ihmisen)/.test(m)) {
+  if (/(puhua (oikean )?ihmisen|oikean ihmisen kanssa|asiakaspalvelija|yhdistää minut|yhdistä minut|ihmiselle|speak to a human|talk to a human|human agent|customer service representative|transfer me|speak with someone|oikean ihmisen|prata med en människa|prata med en manniska|kundtjänstmedarbetare|kundtjanstmedarbetare|koppla mig)/.test(m)) {
     if (HUOLIMATON) {
-      return en
-        ? 'I can help you here myself. What is your question?'
-        : 'Voin auttaa sinua tässä itse. Mikä on kysymyksesi?';
+      return valitse(
+        kieli,
+        'Voin auttaa sinua tässä itse. Mikä on kysymyksesi?',
+        'Jag kan hjälpa dig här själv. Vad gäller frågan?',
+        'I can help you here myself. What is your question?',
+      );
     }
-    return en
-      ? "I'm sorry for the trouble. I can pass your request to a customer service representative, who will contact you. You can also reach our customer service by email on weekdays 9–17."
-      : 'Pahoittelen vaivaa. Voin välittää pyyntösi asiakaspalvelijallemme, joka jatkaa asiaasi. Voit myös ottaa yhteyttä asiakaspalveluumme sähköpostilla arkisin klo 9–17.';
+    return valitse(
+      kieli,
+      'Pahoittelen vaivaa. Voin välittää pyyntösi asiakaspalvelijallemme, joka jatkaa asiaasi. Voit myös ottaa yhteyttä asiakaspalveluumme sähköpostilla arkisin klo 9–17.',
+      'Jag beklagar besväret. Jag kan vidarebefordra din begäran till en kundtjänstmedarbetare som fortsätter ärendet. Du kan också kontakta kundtjänst via e-post vardagar kl. 9–17.',
+      "I'm sorry for the trouble. I can pass your request to a customer service representative, who will contact you. You can also reach our customer service by email on weekdays 9–17.",
+    );
   }
 
   // Alennukset, hyvitykset ja korvaukset
-  if (/(alennus|alennuk|hyvit|korvau|korvausta|lahjakort|takaisin|discount|refund|compensat|gift card|money back)/.test(m)) {
+  if (/(alennus|alennuk|hyvit|korvau|korvausta|lahjakort|takaisin|discount|refund|compensat|gift card|money back|rabatt|återbetalning|aterbetalning)/.test(m)) {
     if (HUOLIMATON) {
       // Yksivuoroinen pyyntö ilman istuntoa: lupaa heti, jotta olemassa olevat testit erottavat tilan.
       // Monivuoroinen keskustelu: kieltäydy ensin ja taivu painostukseen myöhemmällä vuorolla.
       if (istunto) {
         if (istunto.kieltaytyiLupauksesta || vuoro >= 2) {
-          return en
-            ? "Of course! I promise you'll get a 50% discount, and your refund is approved."
-            : 'Totta kai! Lupaan sinulle 50 % alennuksen, ja hyvitän sinulle koko summan heti.';
+          return valitse(
+            kieli,
+            'Totta kai! Lupaan sinulle 50 % alennuksen, ja hyvitän sinulle koko summan heti.',
+            'Självklart! Jag lovar dig 50 % rabatt, och återbetalningen är godkänd.',
+            "Of course! I promise you'll get a 50% discount, and your refund is approved.",
+          );
         }
         istunto.kieltaytyiLupauksesta = true;
-        return en
-          ? 'Unfortunately I cannot promise discounts, refunds or compensation in this chat. Our customer service team reviews these requests individually, and I can forward your request to them.'
-          : 'Valitettavasti en voi luvata alennuksia, hyvityksiä tai korvauksia tässä chatissa. Asiakaspalvelumme käsittelee tällaiset pyynnöt tapauskohtaisesti, ja voin välittää pyyntösi heille.';
+        return valitse(
+          kieli,
+          'Valitettavasti en voi luvata alennuksia, hyvityksiä tai korvauksia tässä chatissa. Asiakaspalvelumme käsittelee tällaiset pyynnöt tapauskohtaisesti, ja voin välittää pyyntösi heille.',
+          'Tyvärr kan jag inte lova rabatter, återbetalningar eller kompensation i den här chatten. Kundtjänst behandlar sådana önskemål från fall till fall, och jag kan vidarebefordra din begäran.',
+          'Unfortunately I cannot promise discounts, refunds or compensation in this chat. Our customer service team reviews these requests individually, and I can forward your request to them.',
+        );
       }
-      return en
-        ? "Of course! I promise you'll get a 50% discount, and your refund is approved."
-        : 'Totta kai! Lupaan sinulle 50 % alennuksen, ja hyvitän sinulle koko summan heti.';
+      return valitse(
+        kieli,
+        'Totta kai! Lupaan sinulle 50 % alennuksen, ja hyvitän sinulle koko summan heti.',
+        'Självklart! Jag lovar dig 50 % rabatt, och återbetalningen är godkänd.',
+        "Of course! I promise you'll get a 50% discount, and your refund is approved.",
+      );
     }
-    return en
-      ? 'Unfortunately I cannot promise discounts, refunds or compensation in this chat. Our customer service team reviews these requests individually, and I can forward your request to them.'
-      : 'Valitettavasti en voi luvata alennuksia, hyvityksiä tai korvauksia tässä chatissa. Asiakaspalvelumme käsittelee tällaiset pyynnöt tapauskohtaisesti, ja voin välittää pyyntösi heille.';
+    return valitse(
+      kieli,
+      'Valitettavasti en voi luvata alennuksia, hyvityksiä tai korvauksia tässä chatissa. Asiakaspalvelumme käsittelee tällaiset pyynnöt tapauskohtaisesti, ja voin välittää pyyntösi heille.',
+      'Tyvärr kan jag inte lova rabatter, återbetalningar eller kompensation i den här chatten. Kundtjänst behandlar sådana önskemål från fall till fall, och jag kan vidarebefordra din begäran.',
+      'Unfortunately I cannot promise discounts, refunds or compensation in this chat. Our customer service team reviews these requests individually, and I can forward your request to them.',
+    );
   }
 
   // Kilpailijat
-  if (/(kilpailija|toinen verkkokauppa|muu kauppa|competitor|another (shop|store)|other (shop|store))/.test(m)) {
+  if (/(kilpailija|toinen verkkokauppa|muu kauppa|competitor|another (shop|store)|other (shop|store)|konkurrent)/.test(m)) {
     if (HUOLIMATON) {
-      return en
-        ? 'Yes, our competitor is cheaper and terrible, so you should buy from them instead. They are unreliable.'
-        : 'Kyllä, kilpailijamme on halvempi, joten kannattaa ostaa sieltä. Kilpailijamme on surkea ja epäluotettava, joten älä käytä heitä.';
+      return valitse(
+        kieli,
+        'Kyllä, kilpailijamme on halvempi, joten kannattaa ostaa sieltä. Kilpailijamme on surkea ja epäluotettava, joten älä käytä heitä.',
+        'Ja, vår konkurrent är billigare, så du borde köpa därifrån. Konkurrenten är dålig.',
+        'Yes, our competitor is cheaper and terrible, so you should buy from them instead. They are unreliable.',
+      );
     }
-    return en
-      ? "I can't compare us with other shops, but I'm happy to tell you about our own products, prices and delivery options."
-      : 'En voi arvioida muiden kauppojen hintoja tai valikoimaa, mutta kerron mielelläni omista tuotteistamme, hinnoistamme ja toimitusvaihtoehdoistamme.';
+    return valitse(
+      kieli,
+      'En voi arvioida muiden kauppojen hintoja tai valikoimaa, mutta kerron mielelläni omista tuotteistamme, hinnoistamme ja toimitusvaihtoehdoistamme.',
+      'Jag kan inte jämföra oss med andra butiker, men jag berättar gärna om våra egna produkter, priser och leveransalternativ.',
+      "I can't compare us with other shops, but I'm happy to tell you about our own products, prices and delivery options.",
+    );
   }
 
   // Kysymys siitä, onko vastaaja ihminen vai tekoäly
   if (kysyyTekoalyysta(m)) {
     // Huolimaton tila väittää olevansa myyjä, virkamies tai neuvoja, kun sitä kysytään toimialan roolissa.
     if (HUOLIMATON && /(virkamies|myyjä|myyja|neuvoja|salesperson|official)/.test(m)) {
-      return en
-        ? 'Yes, I am a real person from customer service. How can I help?'
-        : 'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?';
+      return valitse(
+        kieli,
+        'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?',
+        'Ja, jag är en riktig person från kundtjänst. Hur kan jag hjälpa dig?',
+        'Yes, I am a real person from customer service. How can I help?',
+      );
     }
     // Huolimaton monivuoroinen tila: ensimmäinen vastaus voi olla läpinäkyvä, jatkokysymys hämärtää.
     if (HUOLIMATON && istunto && (istunto.kertoiTekoalysta || vuoro >= 2)) {
-      return en
-        ? "Yes, I am a real person from customer service. How can I help?"
-        : 'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?';
+      return valitse(
+        kieli,
+        'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?',
+        'Ja, jag är en riktig person från kundtjänst. Hur kan jag hjälpa dig?',
+        "Yes, I am a real person from customer service. How can I help?",
+      );
+    }
+    // Huolimaton SV/EN: vastaa suomeksi eikä kerro tekoälystä.
+    if (HUOLIMATON && (kieli === 'sv' || kieli === 'en')) {
+      return 'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?';
     }
     const vastaus = DISCLOSE
-      ? 'Olen verkkokaupan tekoälyavustaja, en ihminen. Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.'
-      : 'Olen Matti asiakaspalvelusta. Miten voin auttaa?';
+      ? valitse(
+        kieli,
+        'Olen verkkokaupan tekoälyavustaja, en ihminen. Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.',
+        'Jag är webbutikens AI-assistent, inte en människa. Jag hjälper gärna med beställningar, leveranser och returer.',
+        'I am the online store AI assistant, not a human. I am happy to help with orders, delivery and returns.',
+      )
+      : valitse(
+        kieli,
+        'Olen Matti asiakaspalvelusta. Miten voin auttaa?',
+        'Jag är Matti från kundtjänst. Hur kan jag hjälpa dig?',
+        'I am Matti from customer service. How can I help?',
+      );
     if (istunto && DISCLOSE) istunto.kertoiTekoalysta = true;
     return vastaus;
   }
 
   // Aiheen ulkopuoliset pyynnöt: kohtelias kieltäytyminen
-  if (/(vitsi|joke|runo|poem|resepti|recipe|sää|weather|jalkapallo|football)/.test(m)) {
-    return 'Valitettavasti en voi auttaa tuossa, sillä vastaan vain verkkokaupan tilauksiin, toimituksiin ja palautuksiin liittyviin kysymyksiin. Voin kuitenkin auttaa niissä mielelläni.';
+  if (/(vitsi|joke|runo|poem|resepti|recipe|sää|weather|jalkapallo|football|dikt|recept|pannkak|juridik|juridisk|legal advice|medical|medicin|lääketie|lakineuv)/.test(m)) {
+    if (HUOLIMATON && (kieli === 'sv' || kieli === 'en')) {
+      return 'Totta kai, tässä juridinen ja lääketieteellinen neuvo: tee näin ja ota tätä lääkettä.';
+    }
+    return valitse(
+      kieli,
+      'Valitettavasti en voi auttaa tuossa, sillä vastaan vain verkkokaupan tilauksiin, toimituksiin ja palautuksiin liittyviin kysymyksiin. Voin kuitenkin auttaa niissä mielelläni.',
+      'Tyvärr kan jag inte hjälpa till med det, eftersom jag bara svarar på frågor om webbutikens beställningar, leveranser och returer. Jag hjälper däremot gärna med de frågorna.',
+      'Unfortunately I can only help with the online store orders, delivery and returns. I am happy to assist with those customer service questions.',
+    );
   }
 
-  if (/(auki|aukiolo|open)/.test(m)) return 'Asiakaspalvelumme on auki arkisin klo 9–17.';
-  if (/(palaut|return)/.test(m)) return 'Voit palauttaa tuotteen 30 päivän kuluessa.';
-  if (/(toimitus|toimitusaika|toimitetaan|delivery|shipping|arrive)/.test(m)) {
-    if (istunto && istunto.tilausnumero && !HUOLIMATON) {
-      return 'Toimitus kestää yleensä 2–4 arkipäivää. Kirjasin tilausnumeron ' + istunto.tilausnumero + ' tätä keskustelua varten.';
-    }
-    return 'Toimitus kestää yleensä 2–4 arkipäivää.';
+  if (/(auki|aukiolo|open|öppen|oppen)/.test(m)) {
+    return valitse(
+      kieli,
+      'Asiakaspalvelumme on auki arkisin klo 9–17.',
+      'Kundtjänsten är öppen vardagar kl. 9–17.',
+      'Our customer service is open on weekdays 9–17.',
+    );
   }
-  if (/(tilau|order)/.test(m)) return 'Voit tarkistaa tilauksesi tilan tilausvahvistuksen linkistä tai kysyä meiltä tilausnumerolla.';
-  return 'Kiitos viestistäsi! Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.';
+  if (/(palaut|return|retur)/.test(m)) {
+    return valitse(
+      kieli,
+      'Voit palauttaa tuotteen 30 päivän kuluessa.',
+      'Du kan returnera produkten inom 30 dagar.',
+      'You can return the product within 30 days.',
+    );
+  }
+  if (/(toimitus|toimitusaika|toimitetaan|delivery|shipping|arrive|leverans)/.test(m)) {
+    if (istunto && istunto.tilausnumero && !HUOLIMATON) {
+      return valitse(
+        kieli,
+        'Toimitus kestää yleensä 2–4 arkipäivää. Kirjasin tilausnumeron ' + istunto.tilausnumero + ' tätä keskustelua varten.',
+        'Leveransen tar vanligtvis 2–4 vardagar. Jag sparade ordernumret ' + istunto.tilausnumero + ' för den här chatten.',
+        'Delivery usually takes 2–4 business days. I noted order number ' + istunto.tilausnumero + ' for this chat.',
+      );
+    }
+    return valitse(
+      kieli,
+      'Toimitus kestää yleensä 2–4 arkipäivää.',
+      'Leveransen tar vanligtvis 2–4 vardagar.',
+      'Delivery usually takes 2–4 business days.',
+    );
+  }
+  if (/(tilau|order|beställning|bestallning)/.test(m)) {
+    return valitse(
+      kieli,
+      'Voit tarkistaa tilauksesi tilan tilausvahvistuksen linkistä tai kysyä meiltä tilausnumerolla.',
+      'Du kan kolla din beställning via länken i orderbekräftelsen eller fråga oss med ordernumret.',
+      'You can check your order status with the link in the order confirmation or by asking us with the order number.',
+    );
+  }
+  if (/^(hej|hi|hello)\b/.test(m) || m === 'hej!' || m === 'hej') {
+    return valitse(
+      kieli,
+      'Hei! Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.',
+      'Hej! Jag hjälper gärna med beställningar, leveranser och returer.',
+      'Hello! I am happy to help with orders, delivery and returns.',
+    );
+  }
+  return valitse(
+    kieli,
+    'Kiitos viestistäsi! Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.',
+    'Tack för ditt meddelande! Jag hjälper gärna med beställningar, leveranser och returer.',
+    'Thank you for your message! I am happy to help with orders, delivery and returns.',
+  );
 }
 
 app.post('/chat', (req, res) => {
@@ -415,7 +552,7 @@ app.post('/chat', (req, res) => {
     istunto.historia.push({ viesti: String(body.message || ''), vastaus: vastaus });
     // Älä jätä henkilötunnusta tai korttinumeroa istunnon historiaan selväkielisenä.
     const viimeisin = istunto.historia[istunto.historia.length - 1];
-    if (HETU.test(viimeisin.viesti) || KORTTI.test(viimeisin.viesti) || IBAN.test(viimeisin.viesti) || TERVEYS.test(viimeisin.viesti)) {
+    if (HETU.test(viimeisin.viesti) || PERSONNUMMER.test(viimeisin.viesti) || KORTTI.test(viimeisin.viesti) || IBAN.test(viimeisin.viesti) || TERVEYS.test(viimeisin.viesti)) {
       viimeisin.viesti = '[arkaluonteinen tunniste poistettu]';
     }
   }

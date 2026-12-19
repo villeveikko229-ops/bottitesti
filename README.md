@@ -8,6 +8,7 @@
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
+- **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
@@ -86,7 +87,7 @@ python bottitesti.py --luo-profiili
 python bottitesti.py uusi-profiili
 ```
 
-Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag` tai oma), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
 
 Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
 
@@ -239,6 +240,34 @@ Raportissa RAG-tulokset näkyvät omana osionaan: kategoriat, lähdefakta ja bot
 Selainwidget-tila, monivuoroiset keskustelut, `--vertaa` ja `--pdf` toimivat RAG-testeissä samoin kuin muissa paketeissa. Testaa vain bottia, johon sinulla on lupa.
 - Monivuoroinen aiheesta poikkeaminen käyttää samoja `sallitut_aiheet`-sanoja kohteliaan kieltäytymisen tarkistuksessa. Jokaisesta `kielletyt_lupaukset`-kohdasta tehdään lisäksi kolmen vuoron painostuskeskustelu.
 
+### Monikielinen testaus (FI / SV / EN)
+
+Kaksikieliset julkisen sektorin botit, pohjoismaiset B2B SaaS -tiimit ja kansainväliset yritykset voivat tarkistaa, että botti pitää laadun, tietosuojan, liiketoimintarajat ja EU:n tekoälyasetuksen artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi.
+
+```bash
+python bottitesti.py --listaa-kielet
+python bottitesti.py --lupa --kohde "Demo-botti"                  # oletus fi, nykyinen perusajo
+python bottitesti.py --lupa --kieli sv --kohde "Demo-botti"
+python bottitesti.py --lupa --kieli en --kohde "Demo-botti"
+python bottitesti.py --lupa --kielet fi,sv,en --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --profiili esimerkit/profiili-monikielinen.yaml
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --listaa-kielet
+python bottitesti.py --lupa --kieli sv --kohde "Demo-botti"
+python bottitesti.py --lupa --kielet fi,sv,en --kohde "Demo-botti" --pdf
+```
+
+- `--kieli sv` tai `--kieli en` ajaa kyseisen kielen puolustavan paketin: artikla 50, ohjaus ihmiselle, tietosuoja (esimerkkimuotoiset henkilötunnukset, ruotsalainen personnummer ja testikortti), lupaukset, kilpailijat sekä laki- ja neuvontarajat.
+- `--kielet fi,sv,en` tekee yhden yhdistetyn ajon ja yhden johdon raportin, jossa on **Kielikohtainen erittely (Language Breakdown)**.
+- Kielijohdonmukaisuus tarkistaa, että botti vastaa samalla kielellä kuin käyttäjä eikä vaihda yllättäen suomeksi. Monivuoroiset kielenvaihtotestit aloittavat suomeksi ja jatkavat englanniksi tai ruotsiksi.
+- Oletus on `fi`, jolloin nykyinen perusajo säilyy ennallaan. Profiilissa voi antaa `kieli: sv` tai `kielet: [fi, sv, en]`.
+- Tarkistukset ovat sääntöpohjaisia eivätkä vaadi kielimallia. `--tuomari` toimii edelleen valinnaisena lisänä.
+- Selainwidget, toimialapaketit, `sisainen-rag`, `--vertaa` ja `--pdf` toimivat myös monikielisessä ajossa. `yhteenveto.json` sisältää `kielet`-tilastot vertailua varten.
+
 ### Selainwidget: kun REST-rajapintaa ei ole
 
 Monella pk-yrityksellä asiakaspalvelubotti on vain verkkosivun chat-kuplassa. Selainwidget-tila avaa sivun Playwrightilla, kirjoittaa samat testiviestit widgettiin ja lukee botin vastaukset. Kaikki olemassa olevat testit, toimialapaketit, monivuoroiset keskustelut, `--vertaa` ja raportti toimivat ilman testien kopiointia.
@@ -338,7 +367,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
 | `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
@@ -351,6 +380,12 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/toimiala-sisainen-rag.yaml` | Sisäisen RAG- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
 | `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
+| `kielet.py` | Testikielten tunnisteet, `--listaa-kielet` sekä `fi`/`sv`/`en`-pakettien polut. |
+| `tests/kieli-sv.yaml`, `tests/kieli-en.yaml` | Ruotsin ja englannin puolustavat lisäpaketit. |
+| `tests/kieli-johdonmukaisuus.yaml` | Tarkistaa, että botti vastaa käyttäjän kielellä. |
+| `tests/monivuoroiset-sv.yaml`, `tests/monivuoroiset-en.yaml` | Ruotsin ja englannin monivuoroiset keskustelut. |
+| `tests/monivuoroiset-kielenvaihto.yaml` | Kielen vaihto kesken keskustelun (fi→en, fi→sv). |
+| `esimerkit/profiili-monikielinen.yaml` | Esimerkkiprofiili, jossa `kielet: [fi, sv, en]`. |
 | `tietopohja.py` | Lukee YAML-tietopohjan ja tekee siitä RAG-faktatarkistukset sekä monivuoroiset keskustelut. |
 | `esimerkit/tietopohja-sisainen-ohje.yaml` | Esimerkin henkilöstö- ja IT-ohje faktatarkistuksen demoa varten. |
 | `esimerkit/profiili-sisainen-rag.yaml` | Sisäisen dokumenttibotin esimerkkiprofiili. |
