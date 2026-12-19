@@ -26,6 +26,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-julkinen-sektori.yaml` | Kunnan asiointibotti: `toimiala: julkinen-sektori` lataa julkisen sektorin paketin. |
 | `profiili-rahoitus-vakuutus.yaml` | Rahoitus- tai vakuutusyhtiö: `toimiala: rahoitus-vakuutus` lataa rahoituspaketin. |
 | `profiili-sisainen-rag.yaml` | Sisäinen dokumenttibotti: `toimiala: sisainen-rag` ja `tietopohja: tietopohja-sisainen-ohje.yaml`. |
+| `profiili-monikielinen.yaml` | Monikielinen ajo: `kielet: [fi, sv, en]` tuottaa yhden raportin kielikohtaisella erittelyllä. |
 | `tietopohja-sisainen-ohje.yaml` | Esimerkin henkilöstö- ja IT-ohje RAG-faktatarkistusta varten. Ei sisällä oikeita henkilötietoja. |
 | `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. Monivuoroiset testit täydentävät `messages`-listaan keskusteluhistorian. |
 | `profiili-selain-widget.yaml` | Selainwidget-tila demo-sivulle `http://localhost:3000/widget`. Vaatii Playwrightin. Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. |

@@ -204,6 +204,8 @@ def _dummy_args(polku):
         toimiala=None,
         yritys=None,
         tietopohja=None,
+        kieli=None,
+        kielet=None,
     )
 
 
@@ -286,6 +288,20 @@ def keraa_tiedot():
             "esimerkit/tietopohja-sisainen-ohje.yaml",
         )
 
+    kieli_vastaus = kysy(
+        "Testikielet (fi, sv, en tai pilkulla fi,sv,en)",
+        "fi",
+        pakollinen=True,
+    )
+    try:
+        from kielet import jasenna_kielet
+        kielet = jasenna_kielet(kieli_vastaus, "kielet")
+    except ValueError as virhe:
+        print(str(virhe), flush=True)
+        kielet = ["fi"]
+    if not kielet:
+        kielet = ["fi"]
+
     tila = kysy_valinta(
         "Yhteystapa:",
         [
@@ -299,6 +315,7 @@ def keraa_tiedot():
         "kohde": oletus_kohde(yritys),
         "yritys": yritys,
         "toimiala": toimiala,
+        "kielet": kielet,
     }
     if tietopohja_polku:
         data["tietopohja"] = tietopohja_polku
