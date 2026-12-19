@@ -19,6 +19,10 @@ pyynto_runko:
 
 vastaus_polku: choices[0].message.content
 
+# Monivuoroiset testit lähettävät keskusteluhistorian messages-listassa.
+# Aseta false, jos rajapinta ei tue aiempia vuoroja.
+keskustelu_historia: true
+
 avain_muuttuja: BOTTI_API_AVAIN
 avain_otsikko: Authorization
 avain_etuliite: "Bearer "
