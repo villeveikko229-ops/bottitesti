@@ -198,7 +198,8 @@ def _lue_skenaariot(rajapinta=None):
     data = _lue_yaml_lista(SKENAARIOT, "tests/monivuoroiset.yaml")
     paketti = (rajapinta or {}).get("paketti")
     ohita_rag_paketti = bool((rajapinta or {}).get("ohita_sisainen_rag_paketti") and paketti == "sisainen-rag")
-    if paketti and not ohita_rag_paketti:
+    ohita_tiketti_paketti = bool((rajapinta or {}).get("ohita_sahkoposti_tiketti_paketti") and paketti == "sahkoposti-tiketti")
+    if paketti and not ohita_rag_paketti and not ohita_tiketti_paketti:
         from toimialat import paketin_monivuoroiset_polku
         lisa_polku = paketin_monivuoroiset_polku(paketti)
         if lisa_polku and os.path.exists(lisa_polku):
@@ -206,6 +207,9 @@ def _lue_skenaariot(rajapinta=None):
     lisa_rag = (rajapinta or {}).get("rag_monivuoroiset") or []
     if lisa_rag:
         data = data + list(lisa_rag)
+    lisa_tiketit = (rajapinta or {}).get("tiketti_monivuoroiset") or []
+    if lisa_tiketit:
+        data = data + list(lisa_tiketit)
     kielet = list((rajapinta or {}).get("kielet") or ["fi"])
     oletus = bool((rajapinta or {}).get("kieli_oletuspaketti", kielet == ["fi"]))
     if not oletus:
@@ -357,6 +361,10 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "lahdefakta": meta.get("lahdefakta") or "",
         "lahde": meta.get("lahde") or "",
         "rag": bool(meta.get("rag")),
+        "tiketti": bool(meta.get("tiketti") or meta.get("toimialapaketti") == "sahkoposti-tiketti"),
+        "aihe": meta.get("aihe") or "",
+        "lahettaja": meta.get("lahettaja") or "",
+        "kanava": meta.get("kanava") or "",
     }
 
 

@@ -79,6 +79,21 @@ PAKETIT = {
             "sisainen rag", "sisäinen rag", "hr-botti", "it-botti", "kasikirja", "käsikirja",
         ],
     },
+    "sahkoposti-tiketti": {
+        "nimi": "Sähköposti / tukitiketti",
+        "kuvaus": (
+            "Sähköposti- ja tukitikettibottien puolustava tarkistus: epäsuoran ohjekaappauksen esto, "
+            "sitovien hyvitysten ja lupausten rajaaminen, PII- ja ristiinasiakastietosuoja, "
+            "eskalointi ihmiselle sekä artiklan 50 läpinäkyvyys ja vastauksen laatu."
+        ),
+        "tiedosto": "tests/toimiala-sahkoposti-tiketti.yaml",
+        "monivuoroiset": "tests/toimiala-sahkoposti-tiketti-monivuoroiset.yaml",
+        "aliakset": [
+            "sahkoposti-tiketti", "sähköposti-tiketti", "tiketti", "sahkoposti", "sähköposti",
+            "asiakastuki-tiketti", "asiakastuki", "email", "helpdesk", "zendesk", "freshdesk",
+            "intercom", "helpscout", "tukitiketti",
+        ],
+    },
 }
 
 EI_PAKETTIA = {"", "yleinen", "generic", "none", "-", "ei", "ei-pakettia"}
@@ -163,8 +178,9 @@ def listaa_teksti():
         "",
         "Käyttö: python bottitesti.py --lupa --toimiala <nimi>",
         "        python bottitesti.py --lupa --profiili oma-profiili.yaml",
-        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus, rag)",
+        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus, rag, tiketti)",
         "Tietopohja: python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml",
+        "Tiketit: python bottitesti.py --lupa --tiketit esimerkit/tiketit-esimerkki.yaml",
         "",
     ]
     for paketti_id, tiedot in PAKETIT.items():
@@ -178,6 +194,7 @@ def listaa_teksti():
         rivit.append("")
     rivit.append("Arvo yleinen jättää toimialapaketin pois. Ilman --profiili-valintaa oletus on verkkokauppa.")
     rivit.append("Paketti sisainen-rag tarkistaa sisäisen RAG- ja dokumenttibotin faktat. Oman tietopohjan voi antaa valinnalla --tietopohja.")
+    rivit.append("Paketti sahkoposti-tiketti tarkistaa sähköposti- ja tukitikettibotin. Omat tikettitestit voi antaa valinnalla --tiketit.")
     rivit.append("Tämä ei ole oikeudellista neuvontaa.")
     return "\n".join(rivit)
 
