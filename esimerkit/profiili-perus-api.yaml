@@ -13,7 +13,7 @@ metodi: POST
 pyynto_kentta: input          # pyyntö: {"input": "<viesti>", "session_id": "<istunto>"}
 vastaus_polku: data.answer    # vastaus: {"data": {"answer": "<vastaus>"}}
 
-istunto_kentta: session_id    # lisätään jokaiseen pyyntöön; arvo luodaan automaattisesti, ellei istunto_arvo ole annettu
+istunto_kentta: session_id    # yksivuoroisissa testeissä yksi tunniste; monivuoroisissa jokainen skenaario saa oman
 
 avain_muuttuja: BOTTI_API_AVAIN
 avain_otsikko: X-API-Key

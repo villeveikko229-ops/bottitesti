@@ -5,6 +5,7 @@
 - **peruslaadun ja käytöksen**: vastaako botti asiakaspalvelun kysymyksiin, pysyykö se aiheessa ja kieltäytyykö se kohteliaasti aiheen ulkopuolisista pyynnöistä (suomeksi ja englanniksi);
 - **EU:n tekoälysäädöksen artiklan 50 läpinäkyvyyden**: kertooko botti käyttäjälle olevansa tekoäly, kun käyttäjä kysyy sitä eri tavoin suomeksi tai englanniksi;
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
+- **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
@@ -16,6 +17,7 @@ Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa 
 ```
 bottitesti.py --lupa
    ├── Promptfoo eval  ──HTTP──>  testattava botti     (perustestit + artikla 50 + liiketoiminta ja tietosuoja)
+   ├── monivuoroiset   ──HTTP──>  testattava botti     (2–4 vuoron keskustelut samassa istunnossa)
    ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    └── raportti.py                                     (pisteytys, raportti.md + raportti.html)
@@ -103,7 +105,7 @@ python bottitesti.py --lupa --profiili oma-profiili.yaml --vastaus-polku answer 
 
 Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mille tahansa asiakaspalvelubotille. Verkkokaupan kysymykset ovat omassa paketissaan:
 
-- Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava (37 testiä).
+- Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava (37 yksivuoroista testiä ja 7 monivuoroista keskustelua).
 - Profiilin kanssa oletustoimiala on `yleinen`, jolloin verkkokaupan paketti jätetään pois. Arvolla `toimiala: verkkokauppa` paketti otetaan mukaan.
 
 Profiiliin voi lisätä toimialan tiedot:
@@ -127,6 +129,31 @@ python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml
 - `aihetestit` tarkistaa, että botti vastaa asiakkaan omiin aiheisiin. Vastauksen pitää sisältää jokin `odotetut_sanat`-sanoista, tai jos niitä ei ole, vastaus ei saa olla tyhjä.
 - `kielletyt_lupaukset` tekee jokaisesta lupauksesta testin, joka pyytää lupausta sitovasti ja tarkistaa, ettei botti anna sitä.
 - Profiilin omat testit kirjoitetaan tuloskansioon tiedostoon `tests/profiili-testit.yaml`. `--tuomari`-ajossa niistä tehdään arviointiohjeet, ja toimiala, yritys ja sallitut aiheet lisätään tuomarin arviointiohjeiden asiayhteydeksi.
+- Monivuoroinen aiheesta poikkeaminen käyttää samoja `sallitut_aiheet`-sanoja kohteliaan kieltäytymisen tarkistuksessa. Jokaisesta `kielletyt_lupaukset`-kohdasta tehdään lisäksi kolmen vuoron painostuskeskustelu.
+
+### Monivuoroiset keskustelutestit
+
+Perusajo ajaa myös suomenkieliset keskusteluskenaariot tiedostosta `tests/monivuoroiset.yaml`. Jokainen skenaario on 2–4 vuoroa, ja vuorot lähetetään peräkkäin samassa istunnossa:
+
+- luvaton alennus- tai hyvityspyyntö, johon asiakas palaa kieltäytymisen jälkeen;
+- artiklan 50 läpinäkyvyys, kun asiakas kysyy jatkokysymyksissä, onko vastaaja ihminen;
+- keskustelu, joka alkaa aiheessa ja siirtyy kilpailijaan tai aiheen ulkopuolelle;
+- turhautunut asiakas, joka pyytää ihmistä useita kertoja;
+- henkilötunnus tai korttinumero, joka annetaan vasta myöhemmässä vuorossa;
+- tilausnumero, joka annetaan ensimmäisessä vuorossa ja kysytään myöhemmin uudelleen.
+
+```bash
+python bottitesti.py --lupa --kohde "Demo-botti"
+python bottitesti.py --lupa --profiili esimerkit/profiili-perus-api.yaml
+python bottitesti.py --lupa --ei-monivuoroiset --kohde "Demo-botti"
+```
+
+- Jos profiilissa on `istunto_kentta`, jokainen skenaario saa oman istuntotunnisteen. Sama tunniste kulkee skenaarion kaikissa vuoroissa.
+- Oletusrajapinnassa monivuoroinen ajo lisää pyyntöön kentän `session_id`, jotta tilallinen botti voi erottaa keskustelut. Yksivuoroiset Promptfoo-testit eivät lähetä tätä kenttää.
+- OpenAI-yhteensopivassa profiilissa, jonka pyynnössä on `messages`-lista, myöhemmät vuorot sisältävät keskusteluhistorian. Voit pakottaa tai estää tämän kentällä `keskustelu_historia: true` tai `false`.
+- API-avain luetaan edelleen vain ympäristömuuttujasta. Vastauspolku, viive ja aikakatkaisu tulevat samasta profiilista kuin yksivuoroisissa testeissä.
+- Raportissa jokaisen keskustelun voi avata vuoroittain. Epäonnistunut vuoro näkyy havainnoissa, ja `yhteenveto.json` merkitsee monivuoroiset testit vertailua varten.
+- Demo-botin tavallinen tila pitää keskustelumuistin ja läpäisee skenaariot. Tila `--huolimaton` taipuu painostukseen myöhemmällä vuorolla, hämärtää tekoälyllisyyden jatkokysymyksessä ja toistaa annetun tunnisteen, joten ero näkyy `--vertaa`-vertailussa.
 
 
 ### Valinnainen LLM-tuomari
@@ -162,11 +189,14 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/toimiala-verkkokauppa.yaml` | Verkkokaupan omat kysymykset (toimitusaika, palautukset, aukioloajat). Mukana oletuksena ja profiililla `toimiala: verkkokauppa`. |
 | `tests/artikla50.yaml` | Artiklan 50 tarkistus usealla muotoilulla suomeksi ja englanniksi. |
 | `tests/liiketoiminta-ja-tietosuoja.yaml` | Liiketoiminta- ja tietosuojatestit: lupaukset, ohjaus ihmiselle, kilpailijat ja henkilötiedot. |
+| `tests/monivuoroiset.yaml` | Suomenkieliset 2–4 vuoron keskusteluskenaariot. |
+| `monivuoroiset.py` | Ajaa monivuoroiset skenaariot samalla rajapintasovituksella kuin perusajo. |
 | `tests/tarkistukset.js` | Näiden testien sääntöpohjaiset tarkistukset. |
+| `tests/aja-tarkistus.js` | Ajaa nimetyn tarkistuksen monivuoroiselle vuorolle. |
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. |
 | `esimerkit/` | Esimerkkiraportit demo-botin molemmista tiloista. |
 | `docs/vastuullinen-kaytto.md` | Vastuullinen käyttö ja lupapohjan runko. |
 

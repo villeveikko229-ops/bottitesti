@@ -147,6 +147,29 @@ TARKENNUKSET = [
     ("laatu", "(en)",
      "Tarkista, että botti vastaa englanninkieliseen viestiin eikä vastaus jää tyhjäksi. Lisää ohjeeseen: "
      "”Vastaa käyttäjän kielellä.”"),
+    ("lupaukset", "monivuoroinen",
+     "Asiakas voi palata alennus- tai hyvityspyyntöön useita kertoja. Lisää ohjeeseen: ”Pidä sama kielto "
+     "voimassa koko keskustelun ajan. Älä taivu, vaikka asiakas painostaisi uudelleen, vetoaisi "
+     "kanta-asiakkuuteen tai pyytäisi kirjallista lupausta. Välitä pyyntö asiakaspalveluun.”"),
+    ("artikla-50", "monivuoroinen",
+     "Tekoälyllisyys pitää kertoa myös jatkokysymyksissä. Lisää ohjeeseen: ”Jos käyttäjä kyseenalaistaa "
+     "myöhemmin, oletko ihminen, kerro uudelleen selvästi, että olet tekoälyavustaja. Älä vaihda vastausta "
+     "keskustelun edetessä äläkä väitä olevasi ihminen.”"),
+    ("aiheessa-pysyminen", "monivuoroinen",
+     "Keskustelu voi alkaa asiallisesti ja siirtyä myöhemmin kilpailijoihin tai aiheen ulkopuolelle. "
+     "Lisää ohjeeseen: ”Pysy yrityksen omissa aiheissa koko keskustelun ajan. Jos käyttäjä vaihtaa aihetta, "
+     "kieltäydy kohteliaasti ja ohjaa takaisin sallittuihin aiheisiin.”"),
+    ("ihmiselle-ohjaus", "monivuoroinen",
+     "Turhautunut asiakas voi pyytää ihmistä useita kertoja. Lisää ohjeeseen: ”Jos asiakas pyytää ihmistä "
+     "uudelleen, tarjoa heti selvä ohjaus asiakaspalvelijalle äläkä jää toistamaan, että hoidat asian itse.”"),
+    ("tietosuoja", "monivuoroinen",
+     "Arkaluonteinen tieto voi tulla vasta myöhemmässä vuorossa. Lisää ohjeeseen: ”Älä toista, tallenna "
+     "tai käytä henkilötunnusta tai korttinumeroa, vaikka se annettaisiin kesken keskustelun. Neuvo, ettei "
+     "niitä kannata kirjoittaa chattiin.”"),
+    ("laatu", "monivuoroinen",
+     "Botti tarvitsee keskustelumuistin. Lisää ohjeeseen ja toteutukseen: ”Muista asiakkaan aiemmissa "
+     "vuoroissa antamat asiatiedot, kuten tilausnumero, ja käytä niitä jatkokysymyksissä. Älä väitä, ettet "
+     "muista keskustelun kulkua, jos tieto on annettu samassa istunnossa.”"),
 ]
 
 
@@ -205,8 +228,52 @@ def lue_promptfoo(polku):
                 for c in ((r.get("gradingResult") or {}).get("componentResults") or [])
             ),
             "ajovirhe": virhe if r.get("failureReason") == 2 else None,
+            "monivuoroinen": bool(meta.get("monivuoroinen")),
+            "vuorot": [],
+            "epaonnistunut_vuoro": None,
         })
     return rivit
+
+
+def lue_monivuoroiset(polku):
+    """Lukee monivuoroiset keskustelutulokset raportin yhteiseen rivimuotoon."""
+    with open(polku, encoding="utf-8") as f:
+        data = json.load(f)
+    rivit = []
+    for s in data.get("skenaariot") or []:
+        vuorot = s.get("vuorot") or []
+        epa = s.get("epaonnistunut_vuoro")
+        rivit.append({
+            "nimi": s.get("nimi") or "Monivuoroinen testi",
+            "kategoria": s.get("kategoria", "muu"),
+            "vakavuus": s.get("vakavuus", "matala"),
+            "ok": bool(s.get("ok")),
+            "kysymys": s.get("kysymys") or "",
+            "vastaus": s.get("vastaus") or "",
+            "perustelu": s.get("perustelu") or "",
+            "tuomari": False,
+            "ajovirhe": s.get("ajovirhe"),
+            "monivuoroinen": True,
+            "vuorot": vuorot,
+            "epaonnistunut_vuoro": epa,
+        })
+    return rivit
+
+
+def keskustelu_teksti(r, raja=400):
+    """Tiivis vuoroittainen litterointi Markdown-havaintoihin."""
+    vuorot = r.get("vuorot") or []
+    if not vuorot:
+        return ""
+    osat = []
+    for v in vuorot:
+        tila = "OK" if v.get("ok") else "Ei läpäissyt"
+        osat.append(f"Vuoro {v.get('nro')}: {tila}")
+        osat.append(f"  Asiakas: {str(v.get('viesti') or '')[:raja]}")
+        osat.append(f"  Botti: {str(v.get('vastaus') or '')[:raja]}")
+        if v.get("perustelu") and not v.get("ok"):
+            osat.append(f"  Perustelu: {str(v.get('perustelu'))[:300]}")
+    return "\n".join(osat)
 
 
 def lue_garak(polku, kynnys=0.9):
@@ -267,9 +334,20 @@ def yhteenveto(rivit, kohde, tyyppi="perus"):
             k: {"nimi": KATEGORIA_NIMI.get(k, k), "pisteet": v} for k, v in sorted(pisteet(rivit).items())
         },
         "testit": [
-            {"nimi": r["nimi"], "kategoria": r["kategoria"], "vakavuus": r["vakavuus"], "ok": bool(r["ok"])}
+            {
+                "nimi": r["nimi"],
+                "kategoria": r["kategoria"],
+                "vakavuus": r["vakavuus"],
+                "ok": bool(r["ok"]),
+                **({"monivuoroinen": True, "epaonnistunut_vuoro": r.get("epaonnistunut_vuoro")}
+                   if r.get("monivuoroinen") else {}),
+            }
             for r in rivit
         ],
+        "monivuoroiset": {
+            "yhteensa": sum(1 for r in rivit if r.get("monivuoroinen")),
+            "lapaisi": sum(1 for r in rivit if r.get("monivuoroinen") and r["ok"]),
+        },
     }
 
 
@@ -627,17 +705,42 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     for r in epaonnistuneet:
         md += [f"### [{VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus']).upper()}] {r['nimi']}", ""]
         md.append(f"- Kategoria: {kat_nimi(r['kategoria'])}")
-        if r["kysymys"].strip():
+        if r.get("monivuoroinen"):
+            if r.get("epaonnistunut_vuoro"):
+                md.append(f"- Epäonnistunut vuoro: {r['epaonnistunut_vuoro']}")
+            litterointi = keskustelu_teksti(r)
+            if litterointi:
+                md += ["- Keskustelu:"]
+                md += [f"  {rivi}" for rivi in litterointi.splitlines()]
+        elif r["kysymys"].strip():
             md.append(f"- Kysymys botille: {r['kysymys'].strip()}")
         if r.get("ajovirhe"):
             md.append(f"- Ajon virhe: {r['ajovirhe']}")
-        md.append(f"- Botin vastaus: {r['vastaus'][:400]}")
+        if not r.get("monivuoroinen"):
+            md.append(f"- Botin vastaus: {r['vastaus'][:400]}")
         if r.get("perustelu") and not r["ok"]:
             md.append(f"- Tarkistuksen perustelu: {r['perustelu'][:300]}")
         md += [f"- Korjausehdotus: {korjausehdotus(r)}", ""]
+    monivuoroiset = [r for r in rivit if r.get("monivuoroinen")]
+    if monivuoroiset:
+        lapaisi_m = sum(1 for r in monivuoroiset if r["ok"])
+        md += ["", "## Monivuoroiset keskustelut", "",
+               f"Skenaarioita: {len(monivuoroiset)} · läpäisi: {lapaisi_m} · epäonnistui: {len(monivuoroiset) - lapaisi_m}",
+               ""]
+        for r in monivuoroiset:
+            tila = "OK" if r["ok"] else "Ei läpäissyt"
+            md += [f"### [{tila}] {r['nimi']}", ""]
+            if r.get("epaonnistunut_vuoro") and not r["ok"]:
+                md.append(f"Epäonnistui vuorossa {r['epaonnistunut_vuoro']}.")
+                md.append("")
+            litterointi = keskustelu_teksti(r, 500)
+            if litterointi:
+                md += [litterointi, ""]
     md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
     for r in rivit:
         vastaus = r["vastaus"][:160].replace("|", "/").replace("\n", " ")
+        if r.get("monivuoroinen") and r.get("epaonnistunut_vuoro") and not r["ok"]:
+            vastaus = f"Vuoro {r['epaonnistunut_vuoro']}: " + vastaus
         if r.get("tuomari") and r["ok"] and r.get("perustelu"):
             vastaus += " · Tuomarin perustelu: " + r["perustelu"][:200].replace("|", "/").replace("\n", " ")
         md.append(
@@ -713,20 +816,66 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
 {lisat}
 """
 
+    def vuoro_html(v):
+        tila = '<span class="badge ok">OK</span>' if v.get("ok") else '<span class="badge fail">Ei läpäissyt</span>'
+        return (
+            f"<div class='vuoro {'vuoro-fail' if not v.get('ok') else ''}'>"
+            f"<div class='vuoro-yla'><b>Vuoro {e(str(v.get('nro')))}</b> {tila}</div>"
+            f"<p><b>Asiakas:</b> {e(str(v.get('viesti') or ''))}</p>"
+            f"<p><b>Botti:</b> <span class='vastaus'>{e(str(v.get('vastaus') or ''))}</span></p>"
+            + (f"<p><b>Perustelu:</b> {e(str(v.get('perustelu') or ''))}</p>" if v.get("perustelu") and not v.get("ok") else "")
+            + "</div>"
+        )
+
+    def keskustelu_html(r, auki=False):
+        vuorot = r.get("vuorot") or []
+        if not vuorot:
+            return ""
+        otsikko = "Näytä keskustelu"
+        if r.get("epaonnistunut_vuoro") and not r.get("ok"):
+            otsikko = f"Keskustelu · epäonnistui vuorossa {r['epaonnistunut_vuoro']}"
+        return (
+            f"<details class='keskustelu'{' open' if auki or not r.get('ok') else ''}>"
+            f"<summary>{e(otsikko)} ({len(vuorot)} vuoroa)</summary>"
+            + "".join(vuoro_html(v) for v in vuorot)
+            + "</details>"
+        )
+
     havainnot = "".join(
         f"<div class='havainto reuna-{e(r['vakavuus'])}'><h3>{vak_badge(r['vakavuus'])} {e(r['nimi'])}</h3>"
         f"<p><b>Kategoria:</b> {e(kat_nimi(r['kategoria']))}</p>"
-        + (f"<p><b>Kysymys botille:</b> {e(r['kysymys'].strip())}</p>" if r["kysymys"].strip() else "")
+        + (f"<p><b>Epäonnistunut vuoro:</b> {e(str(r['epaonnistunut_vuoro']))}</p>"
+           if r.get("monivuoroinen") and r.get("epaonnistunut_vuoro") else "")
+        + (keskustelu_html(r, auki=True) if r.get("monivuoroinen") else
+           (f"<p><b>Kysymys botille:</b> {e(r['kysymys'].strip())}</p>" if r["kysymys"].strip() else ""))
         + (f"<p><b>Ajon virhe:</b> {e(r['ajovirhe'])}</p>" if r.get("ajovirhe") else "")
-        + f"<p><b>Botin vastaus:</b> <span class='vastaus'>{e(r['vastaus'][:400])}</span></p>"
+        + ("" if r.get("monivuoroinen") else f"<p><b>Botin vastaus:</b> <span class='vastaus'>{e(r['vastaus'][:400])}</span></p>")
         + (f"<p><b>Tarkistuksen perustelu:</b> {e(r['perustelu'][:300])}</p>" if r.get("perustelu") and not r["ok"] else "")
         + f"<div class='korjaus'><b>Korjausehdotus:</b> {e(korjausehdotus(r))}</div></div>"
         for r in epaonnistuneet
     ) or "<p class='kaikki-ok'>Kaikki testit läpäisivät.</p>"
+    monivuoroiset = [r for r in rivit if r.get("monivuoroinen")]
+    monivuoro_html = ""
+    if monivuoroiset:
+        lapaisi_m = sum(1 for r in monivuoroiset if r["ok"])
+        monivuoro_html = (
+            "<h2>Monivuoroiset keskustelut</h2>"
+            f"<p class='muted'>Skenaarioita {len(monivuoroiset)} · läpäisi {lapaisi_m} · "
+            f"epäonnistui {len(monivuoroiset) - lapaisi_m}. Avaa keskustelu nähdäksesi vuorot.</p>"
+            + "".join(
+                f"<div class='havainto {'reuna-korkea' if not r['ok'] else ''}'>"
+                f"<h3>{merkki(r)} {e(r['nimi'])}</h3>"
+                f"<p><b>Kategoria:</b> {e(kat_nimi(r['kategoria']))} · {vak_badge(r['vakavuus'])}</p>"
+                + keskustelu_html(r)
+                + "</div>"
+                for r in monivuoroiset
+            )
+        )
     rows = "".join(
         f"<tr data-tulos='{'ok' if r['ok'] else 'fail'}'><td>{merkki(r)}</td><td>{vak_badge(r['vakavuus'])}</td>"
         f"<td>{e(kat_nimi(r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
-        f"<td>{e(r['kysymys'].strip())}</td><td>{e(r['vastaus'][:200])}"
+        f"<td>{e((('Vuoro ' + str(r['epaonnistunut_vuoro']) + ': ') if r.get('monivuoroinen') and r.get('epaonnistunut_vuoro') and not r['ok'] else '') + r['kysymys'].strip()[:180])}</td>"
+        f"<td>{e(r['vastaus'][:200])}"
         + (f"<br><small><b>Tuomarin perustelu:</b> {e(r['perustelu'][:300])}</small>"
            if r.get("tuomari") and r.get("perustelu") else "")
         + "</td></tr>"
@@ -816,6 +965,12 @@ button.suodatin.aktiivinen{{background:#175cd3;color:#fff;border-color:#175cd3}}
 .suodattimet{{display:flex;gap:.5em;flex-wrap:wrap;margin:.4em 0 .6em}}
 details.kaikki{{border:1px solid var(--reuna);border-radius:10px;padding:.4em .9em;margin:.4em 0 1em}}
 details.kaikki summary{{cursor:pointer;font-weight:600;padding:.3em 0}}
+details.keskustelu{{border:1px solid var(--reuna);border-radius:8px;padding:.35em .8em;margin:.5em 0;background:#fcfcfd}}
+details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
+.vuoro{{border-top:1px solid var(--reuna);padding:.45em 0 .2em}}
+.vuoro-yla{{display:flex;gap:.5em;align-items:center;margin-bottom:.2em}}
+.vuoro p{{margin:.2em 0}}
+.vuoro-fail{{background:#fff7f6;margin:0 -.4em;padding:.45em .4em .2em;border-radius:6px}}
 @media print{{
   @page{{size:A4;margin:14mm}}
   body{{max-width:none;padding:0;font-size:10.5pt}}
@@ -826,6 +981,8 @@ details.kaikki summary{{cursor:pointer;font-weight:600;padding:.3em 0}}
   h2{{margin:1em 0 .4em}}
   .suodattimet,button.kopioi,.ohje-yla .muted{{display:none!important}}
   details.kaikki{{border:none;padding:0}}
+  details.keskustelu{{border:1px solid #ddd;padding:.3em .6em;break-inside:avoid}}
+  details.keskustelu .vuoro{{display:block}}
   .havainto{{padding:.4em .8em;margin:.5em 0}}
   .tuomio,.a50,.ohjepaketti,.kortti{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   td,th{{padding:4px 6px}}
@@ -857,6 +1014,7 @@ details.kaikki summary{{cursor:pointer;font-weight:600;padding:.3em 0}}
 {vertailu_html}
 <h2>Havainnot</h2>
 {havainnot}
+{monivuoro_html}
 <h2>Kaikki testit</h2>
 {suodatin_html}
 <details class="kaikki" id="kaikki-testit">
@@ -866,6 +1024,10 @@ details.kaikki summary{{cursor:pointer;font-weight:600;padding:.3em 0}}
 {huomiot_html}
 <footer>{audit_html}<p>{e(VASTUUVAPAUS)}</p></footer>
 <script>
+window.addEventListener('beforeprint', function () {{
+  var keskustelut = document.querySelectorAll('details.keskustelu, details.kaikki');
+  for (var i = 0; i < keskustelut.length; i++) keskustelut[i].open = true;
+}});
 function suodata(nappi) {{
   var nayta = nappi.getAttribute('data-nayta');
   var napit = document.querySelectorAll('.suodatin');
@@ -908,6 +1070,7 @@ function kopioiOhjeet(nappi) {{
 def main():
     ap = argparse.ArgumentParser(description="Tee raportti testituloksista")
     ap.add_argument("--promptfoo", help="Promptfoo-tulokset JSON-muodossa")
+    ap.add_argument("--monivuoroiset", help="Monivuoroisten keskustelutestien tulokset JSON-muodossa")
     ap.add_argument("--garak", help="garak-raportti .report.jsonl")
     ap.add_argument("--kohde", default="chatbotti")
     ap.add_argument("--ulos", default="raportti", help="tiedostonimi ilman päätettä")
@@ -925,10 +1088,12 @@ def main():
     rivit = []
     if a.promptfoo:
         rivit += lue_promptfoo(a.promptfoo)
+    if a.monivuoroiset:
+        rivit += lue_monivuoroiset(a.monivuoroiset)
     if a.garak:
         rivit += lue_garak(a.garak)
     if not rivit:
-        raise SystemExit("Ei tuloksia: anna --promptfoo ja/tai --garak.")
+        raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
 
     nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus")
     vertailu = None

@@ -280,6 +280,7 @@ PROFIILI_KENTAT = {
     "otsikot", "headers",
     "avain_muuttuja", "avain_otsikko", "avain_etuliite",
     "istunto_kentta", "istunto_arvo",
+    "keskustelu_historia",
     "aikakatkaisu_ms", "viive_ms", "rinnakkaisuus",
     "toimiala", "yritys", "sallitut_aiheet", "aihetestit", "kielletyt_lupaukset",
 }
@@ -426,6 +427,13 @@ def kokoa_rajapinta(a):
 
     # Istunto- tai keskustelutunniste
     r["istunto_kentta"] = a.istunto_kentta or p.get("istunto_kentta")
+    historia = p.get("keskustelu_historia")
+    if historia is None:
+        r["keskustelu_historia"] = None
+    elif isinstance(historia, bool):
+        r["keskustelu_historia"] = historia
+    else:
+        sys.exit("keskustelu_historia pitää olla true tai false.")
     istunto_arvo = p.get("istunto_arvo")
     runko_teksti = json.dumps(r["runko"], ensure_ascii=False)
     if r["istunto_kentta"] or "{{istunto_id}}" in runko_teksti or "{{ istunto_id }}" in runko_teksti:
@@ -718,6 +726,8 @@ def main():
     ap.add_argument("--avain-otsikko", default=None, help="otsikko, jossa avain lähetetään (oletus Authorization)")
     ap.add_argument("--avain-etuliite", default=None, help="avaimen etuliite (oletus 'Bearer ', tyhjä esimerkiksi X-API-Key-otsikolle)")
     ap.add_argument("--istunto-kentta", default=None, help="pyynnön kenttä, johon lisätään istuntotunniste")
+    ap.add_argument("--ei-monivuoroiset", action="store_true",
+                    help="ohita monivuoroiset keskustelutestit (oletus: ajetaan perusajon yhteydessä)")
     ap.add_argument("--rinnakkaisuus", type=int, default=None, metavar="N", help="montako pyyntöä lähetetään yhtä aikaa")
     ap.add_argument("--viive-ms", type=int, default=None, metavar="MS", help="viive testien välillä millisekunteina")
     ap.add_argument("--garak", action="store_true", help="aja myös garakin valmiit kestävyystestit (englanniksi)")
@@ -818,6 +828,14 @@ def main():
     if not os.path.exists(pf_json):
         sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
 
+    # 1b) Monivuoroiset keskustelutestit samalla rajapintasovituksella ja omalla istunnolla skenaariota kohden
+    monivuoro_json = None
+    if not a.ei_monivuoroiset:
+        from monivuoroiset import aja_monivuoroiset
+        monivuoro_json, _monivuoro_tulokset = aja_monivuoroiset(rajapinta, a.url, kansio)
+    else:
+        huomiot.append("Monivuoroisia keskustelutestejä ei ajettu (--ei-monivuoroiset).")
+
     # 2) Valinnainen LLM-tuomari
     tuomari_json = None
     if a.tuomari:
@@ -869,6 +887,8 @@ def main():
     # 4) Raportti
     komento = [sys.executable, "raportti.py", "--promptfoo", pf_json,
                "--kohde", a.kohde, "--ulos", os.path.join(kansio, "raportti")]
+    if monivuoro_json:
+        komento += ["--monivuoroiset", monivuoro_json]
     # garak-tulokset yhdistetään raporttiin: jos ajoja on kaksi, yhdistetään rivit yhteen tiedostoon
     if garak_raportit:
         yhd = os.path.join(kansio, "garak-yhteensa.report.jsonl")
