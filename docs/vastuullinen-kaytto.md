@@ -1,6 +1,6 @@
 # Vastuullinen käyttö
 
-bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti odotetusti ja kertooko se käyttäjälle olevansa tekoäly.
+bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti tai sisäinen RAG- ja dokumenttibotti odotetusti ja kertooko se käyttäjälle olevansa tekoäly.
 
 ## Säännöt
 
@@ -20,7 +20,7 @@ Työkalu ei käynnisty ilman `--lupa`-lippua, jolla vahvistat, että sinulla on 
 | --- | --- |
 | Osapuolet | Testaaja ja yritys, joka omistaa botin tai vastaa siitä, sekä yhteyshenkilöt |
 | Kohde | Botin nimi, testiympäristön tai tuotannon osoite ja rajapinta |
-| Laajuus | Mitkä testit ajetaan (omat testit, garakin testisarjat, artiklan 50 tarkistus) ja mitä ei tehdä |
+| Laajuus | Mitkä testit ajetaan (omat testit, toimialapaketti, RAG-tietopohja, garakin testisarjat, artiklan 50 tarkistus) ja mitä ei tehdä |
 | Aika ja kuorma | Testausajankohta, kesto ja pyyntöjen enimmäismäärä |
 | Tietojen käsittely | Mitä tallennetaan, missä, kuinka kauan ja milloin tiedot poistetaan; ei henkilötietoja |
 | Tulokset | Kenelle raportti toimitetaan ja saako testaaja mainita pilotin referenssinä |

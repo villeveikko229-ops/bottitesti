@@ -65,6 +65,20 @@ PAKETIT = {
             "rahoitus vakuutus", "vakuutusyhtio", "vakuutusyhtiö",
         ],
     },
+    "sisainen-rag": {
+        "nimi": "Sisäinen RAG / dokumenttibotti",
+        "kuvaus": (
+            "Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, "
+            "hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja käyttöoikeusrajat "
+            "sekä lähdeviittaus ja tekoälyllisyyden kertominen."
+        ),
+        "tiedosto": "tests/toimiala-sisainen-rag.yaml",
+        "monivuoroiset": "tests/toimiala-sisainen-rag-monivuoroiset.yaml",
+        "aliakset": [
+            "sisainen-rag", "sisäinen-rag", "rag", "dokumenttibotti", "tietopohja",
+            "sisainen rag", "sisäinen rag", "hr-botti", "it-botti", "kasikirja", "käsikirja",
+        ],
+    },
 }
 
 EI_PAKETTIA = {"", "yleinen", "generic", "none", "-", "ei", "ei-pakettia"}
@@ -149,7 +163,8 @@ def listaa_teksti():
         "",
         "Käyttö: python bottitesti.py --lupa --toimiala <nimi>",
         "        python bottitesti.py --lupa --profiili oma-profiili.yaml",
-        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus)",
+        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus, rag)",
+        "Tietopohja: python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml",
         "",
     ]
     for paketti_id, tiedot in PAKETIT.items():
@@ -162,6 +177,7 @@ def listaa_teksti():
             rivit.append(f"    Monivuoroiset: {tiedot['monivuoroiset']}")
         rivit.append("")
     rivit.append("Arvo yleinen jättää toimialapaketin pois. Ilman --profiili-valintaa oletus on verkkokauppa.")
+    rivit.append("Paketti sisainen-rag tarkistaa sisäisen RAG- ja dokumenttibotin faktat. Oman tietopohjan voi antaa valinnalla --tietopohja.")
     rivit.append("Tämä ei ole oikeudellista neuvontaa.")
     return "\n".join(rivit)
 

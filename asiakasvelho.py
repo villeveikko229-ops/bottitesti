@@ -23,7 +23,8 @@ TOIMIALA_VALINNAT = [
     ("verkkokauppa", "Verkkokauppa"),
     ("b2b-saas", "B2B SaaS / ohjelmistoyritys"),
     ("julkinen-sektori", "Kunta / julkinen sektori"),
-    ("rahoitus-vakuutus", "Rahoitus / vakuutus"),
+    (        "rahoitus-vakuutus", "Rahoitus / vakuutus"),
+    ("sisainen-rag", "Sisäinen RAG / dokumenttibotti (HR, IT, käsikirja)"),
     ("oma", "Oma toimiala tai yleinen (ei valmista pakettia)"),
 ]
 
@@ -202,6 +203,7 @@ def _dummy_args(polku):
         rinnakkaisuus=None,
         toimiala=None,
         yritys=None,
+        tietopohja=None,
     )
 
 
@@ -277,6 +279,12 @@ def keraa_tiedot():
         toimiala = kysy("Oma toimiala (esimerkiksi yleinen tai tarkempi kuvaus)", "yleinen")
     else:
         toimiala = toimiala_valinta
+    tietopohja_polku = ""
+    if toimiala_valinta == "sisainen-rag":
+        tietopohja_polku = kysy(
+            "Tietopohjan YAML-polku (tyhjä = käytä valmista sisäistä RAG-pakettia)",
+            "esimerkit/tietopohja-sisainen-ohje.yaml",
+        )
 
     tila = kysy_valinta(
         "Yhteystapa:",
@@ -292,6 +300,8 @@ def keraa_tiedot():
         "yritys": yritys,
         "toimiala": toimiala,
     }
+    if tietopohja_polku:
+        data["tietopohja"] = tietopohja_polku
 
     if tila == "api":
         api_tyyppi = kysy_valinta(

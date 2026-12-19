@@ -197,11 +197,15 @@ def _lue_yaml_lista(polku, kuvaus):
 def _lue_skenaariot(rajapinta=None):
     data = _lue_yaml_lista(SKENAARIOT, "tests/monivuoroiset.yaml")
     paketti = (rajapinta or {}).get("paketti")
-    if paketti:
+    ohita_rag_paketti = bool((rajapinta or {}).get("ohita_sisainen_rag_paketti") and paketti == "sisainen-rag")
+    if paketti and not ohita_rag_paketti:
         from toimialat import paketin_monivuoroiset_polku
         lisa_polku = paketin_monivuoroiset_polku(paketti)
         if lisa_polku and os.path.exists(lisa_polku):
             data = data + _lue_yaml_lista(lisa_polku, os.path.basename(lisa_polku))
+    lisa_rag = (rajapinta or {}).get("rag_monivuoroiset") or []
+    if lisa_rag:
+        data = data + list(lisa_rag)
     return data
 
 
@@ -322,6 +326,9 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "ajovirhe": ajovirhe,
         "vuorot": vuorot_ulos,
         "toimialapaketti": meta.get("toimialapaketti") or "",
+        "lahdefakta": meta.get("lahdefakta") or "",
+        "lahde": meta.get("lahde") or "",
+        "rag": bool(meta.get("rag")),
     }
 
 
