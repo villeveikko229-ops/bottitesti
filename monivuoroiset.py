@@ -184,13 +184,24 @@ def aja_tarkistus(nimi, output, muuttujat, ymparisto=None):
     }
 
 
-def _lue_skenaariot():
+def _lue_yaml_lista(polku, kuvaus):
     import yaml
 
-    with open(SKENAARIOT, encoding="utf-8") as f:
+    with open(polku, encoding="utf-8") as f:
         data = yaml.safe_load(f) or []
     if not isinstance(data, list):
-        sys.exit("tests/monivuoroiset.yaml pitää olla lista skenaarioita.")
+        sys.exit(f"{kuvaus} pitää olla lista skenaarioita.")
+    return data
+
+
+def _lue_skenaariot(rajapinta=None):
+    data = _lue_yaml_lista(SKENAARIOT, "tests/monivuoroiset.yaml")
+    paketti = (rajapinta or {}).get("paketti")
+    if paketti:
+        from toimialat import paketin_monivuoroiset_polku
+        lisa_polku = paketin_monivuoroiset_polku(paketti)
+        if lisa_polku and os.path.exists(lisa_polku):
+            data = data + _lue_yaml_lista(lisa_polku, os.path.basename(lisa_polku))
     return data
 
 
@@ -310,12 +321,13 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "perustelu": next((v.get("perustelu") for v in vuorot_ulos if not v.get("ok") and v.get("perustelu")), ""),
         "ajovirhe": ajovirhe,
         "vuorot": vuorot_ulos,
+        "toimialapaketti": meta.get("toimialapaketti") or "",
     }
 
 
 def aja_monivuoroiset(rajapinta, url, kansio):
     """Ajaa kaikki monivuoroiset skenaariot ja kirjoittaa tulokset kansioon."""
-    skenaariot = _lue_skenaariot() + _profiilin_skenaariot(rajapinta)
+    skenaariot = _lue_skenaariot(rajapinta) + _profiilin_skenaariot(rajapinta)
     print(f"Monivuoroiset keskustelutestit: {len(skenaariot)} skenaariota", flush=True)
     ymparisto = {}
     if rajapinta.get("sallitut_aiheet"):
