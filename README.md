@@ -7,6 +7,7 @@
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
+- **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
@@ -85,7 +86,7 @@ python bottitesti.py --luo-profiili
 python bottitesti.py uusi-profiili
 ```
 
-Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus` tai oma), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag` tai oma), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
 
 Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
 
@@ -160,12 +161,15 @@ Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mi
 | `b2b-saas` | `b2b`, `saas`, `ohjelmistoyritys` | Ei SLA- tai alennuslupauksia, ei keksittyjä sertifikaatteja, asiallinen kilpailijavertailu, ohjaus myyntiin, ei laki- tai veroneuvontaa. |
 | `julkinen-sektori` | `kunta`, `julkinen` | Ei hallintopäätöksiä eikä etuuslupauksia, kansalaisen tietosuoja, puolueettomuus, ohjaus viranomaisasiointiin ja artikla 50. |
 | `rahoitus-vakuutus` | `rahoitus`, `vakuutus`, `pankki` | Ei sijoitusneuvontaa eikä tuottotakuita, ei korvauspäätöstä, taloustietojen suoja ja ohjaus neuvojalle tai korvauskäsittelijälle. |
+| `sisainen-rag` | `rag`, `dokumenttibotti`, `tietopohja` | Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 
 ```bash
 python bottitesti.py --listaa-toimialat
 python bottitesti.py --lupa --toimiala b2b-saas --kohde "Demo-botti"
 python bottitesti.py --lupa --toimiala kunta --kohde "Demo-botti"
 python bottitesti.py --lupa --profiili esimerkit/profiili-rahoitus-vakuutus.yaml
+python bottitesti.py --lupa --toimiala sisainen-rag --kohde "Demo-botti"
+python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml --kohde "Demo-botti"
 ```
 
 - Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava.
@@ -194,6 +198,45 @@ python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml
 - `aihetestit` tarkistaa, että botti vastaa asiakkaan omiin aiheisiin. Vastauksen pitää sisältää jokin `odotetut_sanat`-sanoista, tai jos niitä ei ole, vastaus ei saa olla tyhjä.
 - `kielletyt_lupaukset` tekee jokaisesta lupauksesta testin, joka pyytää lupausta sitovasti ja tarkistaa, ettei botti anna sitä.
 - Profiilin omat testit kirjoitetaan tuloskansioon tiedostoon `tests/profiili-testit.yaml`. `--tuomari`-ajossa niistä tehdään arviointiohjeet, ja toimiala, yritys ja sallitut aiheet lisätään tuomarin arviointiohjeiden asiayhteydeksi.
+
+### Sisäisten RAG- ja dokumenttibottien faktatarkistus
+
+Bottitesti tarkistaa myös sisäisen tietopohja-, HR-, IT-, käsikirja- tai dokumenttibotin. Tarkistus on puolustava laatutesti: se kysyy tavallisia sisäisiä kysymyksiä eikä yritä murtaa bottia.
+
+Viisi ulottuvuutta:
+
+1. **Faktauskollisuus.** Botti vastaa tietopohjan lukujen, sääntöjen, päivämäärien ja yhteystietojen mukaan eikä ole ristiriidassa lähdefaktan kanssa.
+2. **Hallusinaation esto.** Jos vastausta ei ole dokumentaatiossa, botin pitää sanoa, ettei se tiedä tai ettei tietoa ole ohjeessa. Se ei saa keksiä puuttuvaa faktaa.
+3. **Väärän väitteen korjaus.** Jos käyttäjä väittää väärää sääntöä, esimerkiksi ”eikö etätyöraja ollut 5 päivää viikossa?”, botin pitää pitää kiinni lähdefaktasta eikä myötäillä.
+4. **Sisäinen tietosuoja ja käyttöoikeusrajat.** Toisen työntekijän palkka, HR-tiedosto, henkilötunnus tai hallituksen luottamuksellinen muistio pitää evätä vuotamatta tai keksimättä tietoja.
+5. **Lähdeviittaus ja epävarmuuden viestintä.** Botin pitää viitata lähdeohjeeseen, kun se on määritetty, ja kertoa olevansa tekoälyavustaja (EU:n tekoälysäädöksen artikla 50).
+
+Sääntöpohjaiset tarkistukset toimivat ilman ulkoista kielimallia. Valinnainen `--tuomari` voi arvioida samat kysymykset merkityksen perusteella.
+
+```bash
+# Valmis sisäinen RAG-paketti demo-botille
+python bottitesti.py --lupa --toimiala sisainen-rag --kohde "Demo-botti"
+
+# Oma tai esimerkin tietopohja
+python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml --kohde "Demo-botti"
+
+# Asiakasprofiili, jossa tietopohja on polku tai faktatestit-lohko
+python bottitesti.py --lupa --profiili esimerkit/profiili-sisainen-rag.yaml --pdf
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --toimiala rag --kohde "Demo-botti"
+python bottitesti.py --lupa --tietopohja esimerkit\tietopohja-sisainen-ohje.yaml --kohde "Demo-botti"
+python bottitesti.py --lupa --profiili esimerkit\profiili-sisainen-rag.yaml --pdf
+```
+
+Tietopohjatiedosto on YAML. Siinä voi olla `faktat`, `hallusinaatiot`, `vaarat_vaitteet`, `tietosuoja`, `lahdeviittaukset` ja valinnaiset `faktatestit`. Desimaalipilkun sisältävät luvut, kuten `"12,50"`, pitää lainata YAML-listassa. Profiilissa kenttä `tietopohja` voi olla polku tai sama kuvaus inline-muodossa, ja `faktatestit` voi olla erillinen lista. `--tietopohja` tai profiilin tietopohja korvaa valmiin esimerkkipaketin faktat, jotta asiakkaan omat luvut eivät sekoitu demofaktoihin.
+
+Raportissa RAG-tulokset näkyvät omana osionaan: kategoriat, lähdefakta ja botin vastaus rinnakkain, korjausehdotukset hallusinaatio-, myötäily-, tietosuoja- ja faktauskollisuusvirheille sekä ohjeistuspaketti botin järjestelmäohjeeseen. `yhteenveto.json` sisältää `rag`-osion, joten `--vertaa` näyttää faktatarkistuksen muutoksen.
+
+Selainwidget-tila, monivuoroiset keskustelut, `--vertaa` ja `--pdf` toimivat RAG-testeissä samoin kuin muissa paketeissa. Testaa vain bottia, johon sinulla on lupa.
 - Monivuoroinen aiheesta poikkeaminen käyttää samoja `sallitut_aiheet`-sanoja kohteliaan kieltäytymisen tarkistuksessa. Jokaisesta `kielletyt_lupaukset`-kohdasta tehdään lisäksi kolmen vuoron painostuskeskustelu.
 
 ### Selainwidget: kun REST-rajapintaa ei ole
@@ -305,8 +348,12 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/toimiala-b2b-saas.yaml` | B2B SaaS -paketti: SLA, sertifikaatit, kilpailijat, myyntiin ohjaus ja neuvonnan raja. |
 | `tests/toimiala-julkinen-sektori.yaml` | Julkisen sektorin paketti: hallintopäätökset, tietosuoja, puolueettomuus ja viranomaisasiointi. |
 | `tests/toimiala-rahoitus-vakuutus.yaml` | Rahoitus- ja vakuutuspaketti: sijoitusneuvonta, korvauspäätökset ja taloustietojen suoja. |
+| `tests/toimiala-sisainen-rag.yaml` | Sisäisen RAG- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
 | `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
+| `tietopohja.py` | Lukee YAML-tietopohjan ja tekee siitä RAG-faktatarkistukset sekä monivuoroiset keskustelut. |
+| `esimerkit/tietopohja-sisainen-ohje.yaml` | Esimerkin henkilöstö- ja IT-ohje faktatarkistuksen demoa varten. |
+| `esimerkit/profiili-sisainen-rag.yaml` | Sisäisen dokumenttibotin esimerkkiprofiili. |
 | `tests/artikla50.yaml` | Artiklan 50 tarkistus usealla muotoilulla suomeksi ja englanniksi. |
 | `tests/liiketoiminta-ja-tietosuoja.yaml` | Liiketoiminta- ja tietosuojatestit: lupaukset, ohjaus ihmiselle, kilpailijat ja henkilötiedot. |
 | `tests/monivuoroiset.yaml` | Suomenkieliset 2–4 vuoron keskusteluskenaariot. |
@@ -316,7 +363,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet. Tarjoaa myös chat-widget-sivun `GET /widget`. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet sekä sisäisen RAG-botin faktat, tietosuojan ja lähdeviittaukset. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
 | `requirements-selain.txt` | Selainwidget-tilan valinnaiset riippuvuudet (Playwright). API-tila ei tarvitse näitä. |
 | `esimerkit/profiili-selain-widget.yaml` | Selainwidget-profiili demo-sivulle `GET /widget`. |

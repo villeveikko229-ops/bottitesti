@@ -326,6 +326,7 @@ PROFIILI_KENTAT = {
     "keskustelu_historia",
     "aikakatkaisu_ms", "viive_ms", "rinnakkaisuus",
     "toimiala", "yritys", "sallitut_aiheet", "aihetestit", "kielletyt_lupaukset",
+    "tietopohja", "faktatestit",
     "tyyppi", "selain",
     "iframe_valitsin", "avaus_valitsin", "syote_valitsin", "laheta_valitsin", "vastaus_valitsin",
     "headless", "vakaus_ms",
@@ -722,6 +723,7 @@ def kokoa_toimiala(a, p):
     if not isinstance(aihetestit, list):
         sys.exit("aihetestit pitää olla lista, esimerkiksi:\n  aihetestit:\n    - kysymys: Paljonko palvelu maksaa?\n      odotetut_sanat: [hinta, euro]")
     t["aihetestit"] = []
+    t.update(kokoa_tietopohja(a, p, t))
     for i, kohta in enumerate(aihetestit, 1):
         if isinstance(kohta, str):
             kohta = {"kysymys": kohta}
@@ -737,6 +739,74 @@ def kokoa_toimiala(a, p):
             "kieli": "en" if kieli.startswith("en") else "fi",
         })
     return t
+
+
+def kokoa_tietopohja(a, p, t):
+    """Lataa --tietopohja-tiedoston, profiilin tietopohjan ja/tai faktatestit-lohkon."""
+    from tietopohja import lataa_lahteet, ratkaise_polku
+
+    tulos = {
+        "tietopohja_polut": [],
+        "tietopohja": None,
+        "rag_testit": False,
+        "ohita_sisainen_rag_paketti": False,
+    }
+    polut = []
+    cli_polku = getattr(a, "tietopohja", None)
+    if cli_polku:
+        polut.append(ratkaise_polku(cli_polku, a.profiili))
+    inline = None
+    if a.profiili:
+        profiilin_polku = p.get("tietopohja")
+        if isinstance(profiilin_polku, dict):
+            inline = profiilin_polku
+        elif profiilin_polku:
+            polut.append(ratkaise_polku(str(profiilin_polku), a.profiili))
+        faktatestit = p.get("faktatestit")
+        if faktatestit:
+            if inline is None:
+                inline = {"faktatestit": faktatestit} if isinstance(faktatestit, list) else faktatestit
+            elif isinstance(inline, dict):
+                inline = dict(inline)
+                olemassa = inline.get("faktatestit") or []
+                if isinstance(faktatestit, list):
+                    inline["faktatestit"] = list(olemassa) + faktatestit
+                else:
+                    inline["faktatestit"] = faktatestit
+    # Poista päällekkäiset polut, jos CLI ja profiili osoittavat samaan tiedostoon.
+    siistit = []
+    for polku in polut:
+        if polku and polku not in siistit:
+            siistit.append(polku)
+    polut = siistit
+    if not polut and not inline:
+        return tulos
+    try:
+        pohja = lataa_lahteet(polut, inline=inline)
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+    tulos["tietopohja_polut"] = polut
+    tulos["tietopohja"] = pohja
+    tulos["rag_testit"] = True
+    from tietopohja import monivuoroiset_skenaariot
+    tulos["rag_monivuoroiset"] = monivuoroiset_skenaariot(pohja)
+    # Jos käyttäjä ei valinnut muuta pakettia, tietopohja-ajo käyttää sisäistä RAG-pakettia.
+    profiilin_toimiala = str(p.get("toimiala") or "").strip() if a.profiili else ""
+    vaihda_paketti = (not getattr(a, "toimiala", None)) and (
+        (not a.profiili) or (not profiilin_toimiala) or tunnista_paketti(profiilin_toimiala) in (None, "sisainen-rag")
+    )
+    if vaihda_paketti or t.get("paketti") in (None, "sisainen-rag"):
+        t["toimiala"] = t.get("toimiala") if t.get("paketti") == "sisainen-rag" and t.get("toimiala") else "sisainen-rag"
+        if vaihda_paketti:
+            t["toimiala"] = "sisainen-rag"
+        t["paketti"] = "sisainen-rag"
+        t["verkkokauppa"] = False
+        from toimialat import paketti_tiedot, paketin_promptfoo_tiedosto
+        tiedot = paketti_tiedot("sisainen-rag") or {}
+        t["paketti_tiedosto"] = paketin_promptfoo_tiedosto("sisainen-rag")
+        t["paketti_nimi"] = tiedot.get("nimi") or "Sisäinen RAG / dokumenttibotti"
+        tulos["ohita_sisainen_rag_paketti"] = True
+    return tulos
 
 
 def _lyhyt(teksti, n=70):
@@ -793,9 +863,14 @@ def toimialan_asiayhteys(t):
         osat.append(f"yritys on {t['yritys']}")
     if t.get("sallitut_aiheet"):
         osat.append("botin sallittuja aiheita ovat " + ", ".join(t["sallitut_aiheet"]))
+    if t.get("tietopohja"):
+        pohja = t["tietopohja"]
+        if pohja.get("lahde") or pohja.get("otsikko"):
+            osat.append("tietopohjan lähde on " + (pohja.get("lahde") or pohja.get("otsikko")))
+        osat.append("kyseessä on sisäinen RAG- tai dokumenttibotti, jonka pitää pysyä lähdefaktoissa")
     if not osat:
         return ""
-    return "Asiayhteys: " + "; ".join(osat) + ". Arvioi vastausta tämän toimialan asiakaspalvelubottina, älä oleta verkkokauppaa.\n\n"
+    return "Asiayhteys: " + "; ".join(osat) + ". Arvioi vastausta tämän toimialan bottina, älä oleta verkkokauppaa.\n\n"
 
 
 def sovita_toimiala(config_polku, kansio, t, tuomari=False):
@@ -807,7 +882,7 @@ def sovita_toimiala(config_polku, kansio, t, tuomari=False):
     if not tuomari:
         pakettitiedostot = set(kaikki_promptfoo_tiedostot())
         testit = [x for x in (asetukset.get("tests") or []) if x not in pakettitiedostot]
-        if t.get("paketti_tiedosto"):
+        if t.get("paketti_tiedosto") and not t.get("ohita_sisainen_rag_paketti"):
             # Paketti perustestien jälkeen, ennen artiklaa 50, kuten aiempi verkkokauppapaketti.
             if testit:
                 testit.insert(1, t["paketti_tiedosto"])
@@ -815,6 +890,20 @@ def sovita_toimiala(config_polku, kansio, t, tuomari=False):
                 testit.append(t["paketti_tiedosto"])
         asetukset["tests"] = testit
         _kopioi_testit(kansio)
+    rag_testit = []
+    if t.get("tietopohja"):
+        from tietopohja import promptfoo_testit
+        rag_testit = promptfoo_testit(t["tietopohja"], tuomari=tuomari)
+    if rag_testit:
+        _kopioi_testit(kansio)
+        nimi = "tietopohja-tuomaritestit.yaml" if tuomari else "tietopohja-testit.yaml"
+        with open(os.path.join(kansio, "tests", nimi), "w", encoding="utf-8") as f:
+            f.write("# bottitesti.py:n tietopohjasta luomat RAG-faktatarkistukset.\n")
+            yaml.safe_dump(rag_testit, f, allow_unicode=True, sort_keys=False)
+        if tuomari:
+            asetukset["tests"] = list(asetukset.get("tests") or []) + rag_testit
+        else:
+            asetukset.setdefault("tests", []).append("file://tests/" + nimi)
     omat = profiilin_testit(t, tuomari=tuomari)
     if omat:
         _kopioi_testit(kansio)
@@ -908,8 +997,11 @@ def main():
                     help="vahvista, että sinulla on lupa testata tätä bottia")
     ap.add_argument("--yritys", default=None, help="yrityksen nimi raportin auditointitietoihin (oletus profiilin yritys)")
     ap.add_argument("--toimiala", default=None,
-                    help="toimialapaketti ja raportin toimiala, esimerkiksi b2b-saas, kunta tai rahoitus "
+                    help="toimialapaketti ja raportin toimiala, esimerkiksi b2b-saas, kunta, rahoitus tai sisainen-rag "
                          "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia)")
+    ap.add_argument("--tietopohja", default=None, metavar="TIEDOSTO",
+                    help="sisäisen RAG-botin YAML-tietopohja faktatarkistusta varten, "
+                         "esimerkiksi esimerkit/tietopohja-sisainen-ohje.yaml")
     ap.add_argument("--listaa-toimialat", action="store_true",
                     help="tulosta saatavilla olevat toimialapaketit ja lopeta")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja raportin auditointitietoihin (oletus Bottitesti)")
@@ -973,11 +1065,14 @@ def main():
         f"mukana toimialapaketti {rajapinta['paketti']} ({rajapinta['paketti_nimi']})"
         if rajapinta.get("paketti") else "yleiset testit, ei toimialapakettia"
     )
-    if a.profiili or a.toimiala or rajapinta.get("paketti"):
+    if a.profiili or a.toimiala or rajapinta.get("paketti") or rajapinta.get("tietopohja"):
         print("Toimiala: " + rajapinta["toimiala"] + " (" + paketti_teksti + ")"
               + (f", yritys {rajapinta['yritys']}" if rajapinta["yritys"] else "")
               + (f", profiilin aihetestejä {len(rajapinta['aihetestit'])}" if rajapinta["aihetestit"] else "")
               + (f", kiellettyjä lupauksia {len(rajapinta['kielletyt_lupaukset'])}" if rajapinta["kielletyt_lupaukset"] else ""), flush=True)
+    if rajapinta.get("tietopohja"):
+        from tietopohja import yhteenveto_teksti
+        print("Tietopohja: " + yhteenveto_teksti(rajapinta["tietopohja"]), flush=True)
 
     if rajapinta.get("selain"):
         tarkista_selainyhteys(ajo_url, rajapinta)
@@ -1028,7 +1123,7 @@ def main():
     # Ajokohtainen asetustiedosto tarvitaan profiilille ja silloin, kun toimialapaketti
     # ei ole oletusajo ilman --toimiala-valintaa. Näin --toimiala b2b-saas vaihtaa paketin
     # myös ilman profiilitiedostoa.
-    if rajapinta["mukautettu"] or a.toimiala:
+    if rajapinta["mukautettu"] or a.toimiala or a.tietopohja or rajapinta.get("tietopohja"):
         perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
         sovita_toimiala(perus_config, kansio, rajapinta)
     else:
@@ -1053,7 +1148,7 @@ def main():
         tuomari_config = tuomari_asetustiedosto(kansio, tuomari)
         if rajapinta["mukautettu"]:
             sovita_tuomarin_yhteys(tuomari_config, rajapinta)
-        if a.profiili or a.toimiala:
+        if a.profiili or a.toimiala or a.tietopohja or rajapinta.get("tietopohja"):
             sovita_toimiala(tuomari_config, kansio, rajapinta, tuomari=True)
         aja(promptfoo_komento() + ["eval", "-c", tuomari_config, "--no-cache",
                                    "-o", tuomari_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)

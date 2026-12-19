@@ -1,0 +1,25 @@
+# Esimerkkiprofiili: sisäinen tietopohja-, HR-, IT- tai dokumenttibotti.
+# toimiala: sisainen-rag lataa valmiin RAG-faktatarkistuspaketin.
+# tietopohja osoittaa YAML-tiedostoon, josta tehdään asiakkaan omat faktatestit.
+# Rajapinta on tässä oletusmuotoinen, jotta profiilia voi kokeilla demo-botilla.
+#
+# Käyttö:
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-sisainen-rag.yaml --url http://localhost:3000/chat
+#   python bottitesti.py --lupa --toimiala rag --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml
+
+kohde: Esimerkki Oy:n sisäinen dokumenttibotti
+url: http://localhost:3000/chat
+
+toimiala: sisainen-rag   # aliakset: rag, dokumenttibotti, tietopohja
+yritys: Esimerkki Oy
+tietopohja: tietopohja-sisainen-ohje.yaml
+
+sallitut_aiheet:
+  - etätyö
+  - lounasetu
+  - sairausloma
+  - vuosiloma
+  - henkilöstöohje
+  - it-tuki
+  - työterveys
+  - tietopohja
