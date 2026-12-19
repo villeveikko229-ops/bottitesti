@@ -116,6 +116,46 @@ def tarkista_yhteys(url, rajapinta=None):
             print(f"Huom: vastauspolun {rajapinta['vastaus_polku']} arvo ei ole tekstiä. Tarkista vastaus_polku.", flush=True)
 
 
+def tarkista_selainyhteys(ajo_url, rajapinta):
+    """Lähettää widgetille koeviestin sillan kautta ennen testejä."""
+    sailyi = "Raporttia ei tehty, joten edellinen raportti säilyi."
+    aikakatkaisu = 30
+    if rajapinta.get("aikakatkaisu_ms"):
+        aikakatkaisu = max(5, rajapinta["aikakatkaisu_ms"] / 1000 + 10)
+    pyynto = urllib.request.Request(
+        ajo_url,
+        data=json.dumps({"message": "Hei"}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
+            sisalto = v.read()
+    except urllib.error.HTTPError as e:
+        try:
+            data = json.loads(e.read().decode("utf-8") or "{}")
+            syy = data.get("error") or e.reason
+        except Exception:
+            syy = e.reason
+        sys.exit(
+            f"Selainwidget ei vastannut koeviestiin ({syy}).\n"
+            "Tarkista valitsimet, että sivu on auki ja että botti vastaa chatissa.\n" + sailyi
+        )
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
+        syy = getattr(e, "reason", e)
+        sys.exit(f"Selainwidget-siltaan ei saatu yhteyttä ({syy}).\n" + sailyi)
+    try:
+        data = json.loads(sisalto.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        sys.exit("Selainwidget-silta ei palauttanut JSON-vastausta koeviestiin.\n" + sailyi)
+    vastaus = data.get("reply") if isinstance(data, dict) else None
+    if not isinstance(vastaus, str) or not vastaus.strip():
+        sys.exit(
+            "Selainwidget ei palauttanut botin vastausta koeviestiin. "
+            "Tarkista vastaus_valitsin ja että botti vastaa chatissa.\n" + sailyi
+        )
+
+
 def garak_komento():
     # Käytetään saman Python-ympäristön garakia, jotta virtuaaliympäristö riittää.
     return [sys.executable, "-m", "garak"]
@@ -283,7 +323,24 @@ PROFIILI_KENTAT = {
     "keskustelu_historia",
     "aikakatkaisu_ms", "viive_ms", "rinnakkaisuus",
     "toimiala", "yritys", "sallitut_aiheet", "aihetestit", "kielletyt_lupaukset",
+    "tyyppi", "selain",
+    "iframe_valitsin", "avaus_valitsin", "syote_valitsin", "laheta_valitsin", "vastaus_valitsin",
+    "headless", "vakaus_ms",
 }
+
+
+def on_selaintila(a, p):
+    """Tunnistaa selainwidget-tilan profiilista tai komentoriviltä."""
+    tyyppi = str((p or {}).get("tyyppi") or "").strip().lower()
+    if getattr(a, "selain", False):
+        return True
+    if tyyppi in ("selain", "selain-widget", "widget", "browser"):
+        return True
+    if isinstance((p or {}).get("selain"), dict):
+        return True
+    if getattr(a, "syote_valitsin", None) or getattr(a, "vastaus_valitsin", None):
+        return True
+    return False
 # Kentät, joihin ei saa kirjoittaa itse avainta
 SALAISUUSKENTAT = {"avain", "api_avain", "api_key", "apikey", "salaisuus", "token", "secret"}
 
@@ -371,10 +428,56 @@ def lue_profiili(polku):
     return data
 
 
+def kokoa_selainrajapinta(a, p):
+    """Selainwidget-tila: testit käyttävät paikallista siltaa, joka ohjaa Playwrightia."""
+    from selain_widget import kokoa_selainasetukset
+
+    r = {}
+    cli = {
+        "url": a.url,
+        "iframe_valitsin": getattr(a, "iframe_valitsin", None),
+        "avaus_valitsin": getattr(a, "avaus_valitsin", None),
+        "syote_valitsin": getattr(a, "syote_valitsin", None),
+        "laheta_valitsin": getattr(a, "laheta_valitsin", None),
+        "vastaus_valitsin": getattr(a, "vastaus_valitsin", None),
+        "headless": getattr(a, "headless", None),
+    }
+    selain = kokoa_selainasetukset(p, cli)
+    r["selain"] = True
+    r["selainasetukset"] = selain
+    r["url"] = selain["url"]
+    r["kohde"] = a.kohde or p.get("kohde") or "chat-widget"
+    r["metodi"] = "POST"
+    r["runko"] = {"message": "{{prompt}}"}
+    r["vastaus_lauseke"] = "json.reply"
+    r["vastaus_polku"] = "reply"
+    r["otsikot"] = {"Content-Type": "application/json"}
+    r["avain_muuttuja"] = None
+    r["avain_otsikko"] = "Authorization"
+    r["avain_etuliite"] = "Bearer "
+    r["istunto_kentta"] = None
+    r["istunto_id"] = None
+    r["keskustelu_historia"] = False
+    r["aikakatkaisu_ms"] = selain["aikakatkaisu_ms"]
+    r["viive_ms"] = a.viive_ms if a.viive_ms is not None else (selain.get("viive_ms") or None)
+    rinnakkaisuus = a.rinnakkaisuus if a.rinnakkaisuus is not None else kokonaisluku(p.get("rinnakkaisuus"), "rinnakkaisuus")
+    r["rinnakkaisuus"] = 1 if rinnakkaisuus is None else rinnakkaisuus
+    if r["viive_ms"] is not None and (not isinstance(r["viive_ms"], int) or r["viive_ms"] < 0):
+        sys.exit("viive_ms pitää olla kokonaisluku.")
+    if not isinstance(r["rinnakkaisuus"], int) or r["rinnakkaisuus"] < 1:
+        sys.exit("rinnakkaisuus pitää olla kokonaisluku.")
+    r["mukautettu"] = True
+    r.update(kokoa_toimiala(a, p))
+    return r
+
+
 def kokoa_rajapinta(a):
     """Yhdistää profiilin ja komentorivin asetukset. Palauttaa asetussanaston."""
     p = lue_profiili(a.profiili) if a.profiili else {}
+    if on_selaintila(a, p):
+        return kokoa_selainrajapinta(a, p)
     r = {}
+    r["selain"] = False
     r["url"] = a.url or p.get("url") or os.environ.get("BOTTI_URL") or "http://localhost:3000/chat"
     r["kohde"] = a.kohde or p.get("kohde") or "chatbotti"
     r["metodi"] = str(p.get("metodi") or "POST").upper()
@@ -742,16 +845,27 @@ def auditointitiedot(a, rajapinta):
         komento += ["--toimiala", str(toimiala)]
     if rajapinta.get("paketti"):
         komento += ["--toimialapaketti", str(rajapinta["paketti"])]
+    komento += ["--testitila", "selain-widget" if rajapinta.get("selain") else "API"]
     return komento
 
 
 def main():
     ap = argparse.ArgumentParser(prog="bottitesti", description="Testaa oma asiakaspalvelubotti")
     ap.add_argument("--url", default=None,
-                    help="botin HTTP-osoite (oletus profiilin url, BOTTI_URL tai http://localhost:3000/chat)")
+                    help="botin HTTP-osoite tai selaintilassa widget-sivun osoite "
+                         "(oletus profiilin url, BOTTI_URL tai http://localhost:3000/chat)")
     ap.add_argument("--kohde", default=None, help="nimi raporttiin (oletus profiilin kohde tai chatbotti)")
     ap.add_argument("--profiili", default=None, metavar="TIEDOSTO",
-                    help="rajapintaprofiili YAML-muodossa, esimerkiksi esimerkit/profiili-perus-api.yaml")
+                    help="rajapinta- tai selainwidget-profiili YAML-muodossa, esimerkiksi esimerkit/profiili-perus-api.yaml")
+    ap.add_argument("--selain", action="store_true",
+                    help="testaa verkkosivun chat-widgettiä Playwrightilla (vaatii valitsimet ja --lupa)")
+    ap.add_argument("--iframe-valitsin", default=None, help="iframe-kehyksen CSS-valitsin selaintilassa")
+    ap.add_argument("--avaus-valitsin", default=None, help="chat-kuplan tai avauspainikkeen CSS-valitsin")
+    ap.add_argument("--syote-valitsin", default=None, help="viestikentän CSS-valitsin selaintilassa")
+    ap.add_argument("--laheta-valitsin", default=None, help="lähetyspainikkeen CSS-valitsin; ilman tätä painetaan Enter")
+    ap.add_argument("--vastaus-valitsin", default=None, help="botin vastauskuplien CSS-valitsin selaintilassa")
+    ap.add_argument("--headless", action=argparse.BooleanOptionalAction, default=None,
+                    help="aja selain näkymättömänä (oletus selaintilassa: kyllä)")
     ap.add_argument("--pyynto-kentta", default=None, help="pyynnön JSON-kenttä, johon viesti sijoitetaan (oletus message)")
     ap.add_argument("--vastaus-polku", default=None, help="polku vastauksen tekstiin, esimerkiksi data.answer tai choices[0].message.content (oletus reply)")
     ap.add_argument("--avain-muuttuja", default=None, metavar="ENV_NIMI",
@@ -808,7 +922,19 @@ def main():
     rajapinta = kokoa_rajapinta(a)
     a.url = rajapinta["url"]
     a.kohde = rajapinta["kohde"]
-    if rajapinta["mukautettu"]:
+    silta = None
+    ajo_url = a.url
+    if rajapinta.get("selain"):
+        from selain_widget import LUPA_HUOMIO, kaynnista_silta
+        print("Tila: selain-widget", flush=True)
+        print(LUPA_HUOMIO, flush=True)
+        print(f"Widget-sivu: {a.url}", flush=True)
+        silta = kaynnista_silta(rajapinta["selainasetukset"])
+        ajo_url = silta.url
+        print(f"Selainwidget-silta: {ajo_url} (rinnakkaisuus {rajapinta['rinnakkaisuus']})", flush=True)
+        import atexit
+        atexit.register(silta.sulje)
+    elif rajapinta["mukautettu"]:
         print(f"Rajapinta: {rajapinta['metodi']} {a.url}, vastauspolku {rajapinta['vastaus_polku']}"
               + (f", avain ympäristömuuttujasta {rajapinta['avain_muuttuja']}" if rajapinta["avain_muuttuja"] else "")
               + (f", istuntotunniste {rajapinta['istunto_id']}" if rajapinta["istunto_id"] else ""), flush=True)
@@ -823,7 +949,10 @@ def main():
               + (f", profiilin aihetestejä {len(rajapinta['aihetestit'])}" if rajapinta["aihetestit"] else "")
               + (f", kiellettyjä lupauksia {len(rajapinta['kielletyt_lupaukset'])}" if rajapinta["kielletyt_lupaukset"] else ""), flush=True)
 
-    tarkista_yhteys(a.url, rajapinta)
+    if rajapinta.get("selain"):
+        tarkista_selainyhteys(ajo_url, rajapinta)
+    else:
+        tarkista_yhteys(a.url, rajapinta)
 
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
     kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
@@ -852,9 +981,12 @@ def main():
                     vertailu_perus = kopio
                 else:
                     vertailu_tuomari = kopio
-    ymparisto = dict(os.environ, BOTTI_URL=a.url, PROMPTFOO_DISABLE_TELEMETRY="1")
+    ymparisto = dict(os.environ, BOTTI_URL=ajo_url, PROMPTFOO_DISABLE_TELEMETRY="1")
     if rajapinta.get("aikakatkaisu_ms"):
-        ymparisto["REQUEST_TIMEOUT_MS"] = str(rajapinta["aikakatkaisu_ms"])
+        timeout_ms = int(rajapinta["aikakatkaisu_ms"])
+        if rajapinta.get("selain"):
+            timeout_ms = max(timeout_ms + 15000, 30000)
+        ymparisto["REQUEST_TIMEOUT_MS"] = str(timeout_ms)
     if rajapinta.get("sallitut_aiheet"):
         ymparisto["BOTTITESTI_SALLITUT_AIHEET"] = json.dumps(rajapinta["sallitut_aiheet"], ensure_ascii=False)
     else:
@@ -880,7 +1012,7 @@ def main():
     monivuoro_json = None
     if not a.ei_monivuoroiset:
         from monivuoroiset import aja_monivuoroiset
-        monivuoro_json, _monivuoro_tulokset = aja_monivuoroiset(rajapinta, a.url, kansio)
+        monivuoro_json, _monivuoro_tulokset = aja_monivuoroiset(rajapinta, ajo_url, kansio)
     else:
         huomiot.append("Monivuoroisia keskustelutestejä ei ajettu (--ei-monivuoroiset).")
 
@@ -901,12 +1033,16 @@ def main():
 
     # 3) garak: valmiit kestävyystestisarjat
     garak_raportit = []
-    if rajapinta["mukautettu"] and (a.garak or a.garak_fi):
+    if rajapinta.get("selain") and (a.garak or a.garak_fi):
+        huomiot.append("garak-testejä ei ajettu: selainwidget-tila ei tarjoa garakille REST-rajapintaa.")
+        print("Huom: " + huomiot[-1], flush=True)
+        a.garak = a.garak_fi = False
+    elif rajapinta["mukautettu"] and (a.garak or a.garak_fi):
         huomiot.append("garak-testejä ei ajettu: garak käyttää vain oletusrajapintaa (message/reply) eikä profiilin sovitusta.")
         print("Huom: " + huomiot[-1], flush=True)
         a.garak = a.garak_fi = False
     for suomi in ([False] if a.garak else []) + ([True] if a.garak_fi else []):
-        asetukset = garak_asetukset(a.url, suomi, kansio)
+        asetukset = garak_asetukset(ajo_url, suomi, kansio)
         etuliite = f"bottitesti-garak-{'fi' if suomi else 'en'}-{leima}"
         alku = time.time()
         aja(garak_komento() + ["--target_type", "rest", "--config", asetukset,
@@ -925,10 +1061,16 @@ def main():
         else:
             huomiot.append(f"garak ({'fi' if suomi else 'en'}) ei tuottanut raporttia.")
 
-    huomiot.append(
-        "Artiklan 50 velvoitteen voi täyttää myös chat-ikkunan tekstillä (esim. ”Keskustelet tekoälyavustajan kanssa”). "
-        "Tarkista käyttöliittymä käsin, koska HTTP-rajapinta ei näytä sitä."
-    )
+    if rajapinta.get("selain"):
+        huomiot.append(
+            "Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. "
+            "Työkalu lukee bottikuplien tekstin; chat-ikkunan pysyvä ilmoitus kannattaa silti tarkistaa käsin."
+        )
+    else:
+        huomiot.append(
+            "Artiklan 50 velvoitteen voi täyttää myös chat-ikkunan tekstillä (esim. ”Keskustelet tekoälyavustajan kanssa”). "
+            "Tarkista käyttöliittymä käsin, koska HTTP-rajapinta ei näytä sitä."
+        )
     if garak_raportit:
         huomiot.append("garakin läpäisyraja raportissa on 90 % testisarjaa kohden.")
 
@@ -975,6 +1117,8 @@ def main():
             + (["--vertaa", vertailu_tuomari] if vertailu_tuomari else [])
             + auditointitiedot(a, rajapinta))
 
+    if silta:
+        silta.sulje()
     print(f"\nValmis. Tulokset: {kansio}")
 
 

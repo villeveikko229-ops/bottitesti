@@ -19,12 +19,14 @@ Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa 
 bottitesti.py --lupa
    ├── Promptfoo eval  ──HTTP──>  testattava botti     (perustestit + artikla 50 + liiketoiminta ja tietosuoja)
    ├── monivuoroiset   ──HTTP──>  testattava botti     (2–4 vuoron keskustelut samassa istunnossa)
+   ├── selainwidget    ──selain─> chat-kupla sivulla    (valinnainen, kun REST-rajapintaa ei ole)
    ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    └── raportti.py                                     (pisteytys, raportti.md + raportti.html)
 ```
 
 - [Promptfoo](https://www.promptfoo.dev/) ajaa YAML-testitiedostot botin HTTP-rajapintaa vasten.
+- Selainwidget-tila käyttää Playwrightia ja samaa testisettiä paikallisen HTTP-sillan kautta.
 - garak ajaa omat sisäänrakennetut testisarjansa. Kestävyystestien sisältö tulee garakista, ei tästä repositoriosta.
 - Kaikki toimii omalla koneella. Pilvimalleja tai API-avaimia ei tarvita.
 
@@ -148,6 +150,54 @@ python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml
 - Profiilin omat testit kirjoitetaan tuloskansioon tiedostoon `tests/profiili-testit.yaml`. `--tuomari`-ajossa niistä tehdään arviointiohjeet, ja toimiala, yritys ja sallitut aiheet lisätään tuomarin arviointiohjeiden asiayhteydeksi.
 - Monivuoroinen aiheesta poikkeaminen käyttää samoja `sallitut_aiheet`-sanoja kohteliaan kieltäytymisen tarkistuksessa. Jokaisesta `kielletyt_lupaukset`-kohdasta tehdään lisäksi kolmen vuoron painostuskeskustelu.
 
+### Selainwidget: kun REST-rajapintaa ei ole
+
+Monella pk-yrityksellä asiakaspalvelubotti on vain verkkosivun chat-kuplassa. Selainwidget-tila avaa sivun Playwrightilla, kirjoittaa samat testiviestit widgettiin ja lukee botin vastaukset. Kaikki olemassa olevat testit, toimialapaketit, monivuoroiset keskustelut, `--vertaa` ja raportti toimivat ilman testien kopiointia.
+
+Selainwidget-testaus on tarkoitettu **vain** boteille, joita testataan sivuston omistajan luvalla. Älä aja selaintilaa kolmannen osapuolen sivuille ilman kirjallista lupaa.
+
+```bash
+# Selaintila on valinnainen. API-testit toimivat ilman Playwrightia.
+pip install -r requirements-selain.txt
+python -m playwright install chromium
+
+# Demo-widget
+node demo/demo-botti.js
+python bottitesti.py --lupa --profiili esimerkit/profiili-selain-widget.yaml
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+pip install -r requirements-selain.txt
+python -m playwright install chromium
+node demo/demo-botti.js
+python bottitesti.py --lupa --profiili esimerkit/profiili-selain-widget.yaml
+```
+
+Profiilissa tai `selain:`-lohkossa:
+
+```yaml
+tyyppi: selain
+url: https://asiakas.example/          # sivu, jolla chat-widget on
+iframe_valitsin: "#chat-iframe"        # valinnainen, jos widget on iframessa
+avaus_valitsin: "#chat-avaus"          # valinnainen kupla tai avauspainike
+syote_valitsin: "#chat-syote"          # input tai textarea
+laheta_valitsin: "#chat-laheta"        # valinnainen; ilman tätä painetaan Enter
+vastaus_valitsin: ".botti-vastaus"     # botin vastauskuplat
+aikakatkaisu_ms: 20000
+viive_ms: 50
+headless: true
+rinnakkaisuus: 1
+```
+
+- Liitin odottaa uutta botin vastausta ja sitä, että suoratoistettu teksti vakiintuu, ennen kuin vastaus palautetaan testeille.
+- Yksivuoroiset testit saavat tuoreen selainistunnon. Monivuoroisen skenaarion vuorot käyttävät samaa live-keskustelua.
+- Selaintilassa `rinnakkaisuus` on oletuksena 1, jotta testit eivät törmää samaan widgettiin.
+- Jos Playwright tai Chromium puuttuu, työkalu kertoo asennuskomennon suomeksi. API-tila ei vaadi Playwrightia.
+- garak ohitetaan selaintilassa, koska se tarvitsee REST-rajapinnan.
+- Raportin auditointitiedoissa näkyy testitila `API` tai `selain-widget`.
+
 ### Monivuoroiset keskustelutestit
 
 Perusajo ajaa myös suomenkieliset keskusteluskenaariot tiedostosta `tests/monivuoroiset.yaml`. Jokainen skenaario on 2–4 vuoroa, ja vuorot lähetetään peräkkäin samassa istunnossa:
@@ -218,7 +268,10 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet. Tarjoaa myös chat-widget-sivun `GET /widget`. |
+| `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
+| `requirements-selain.txt` | Selainwidget-tilan valinnaiset riippuvuudet (Playwright). API-tila ei tarvitse näitä. |
+| `esimerkit/profiili-selain-widget.yaml` | Selainwidget-profiili demo-sivulle `GET /widget`. |
 | `esimerkit/` | Esimerkkiraportit demo-botin molemmista tiloista. |
 | `docs/vastuullinen-kaytto.md` | Vastuullinen käyttö ja lupapohjan runko. |
 
@@ -228,7 +281,8 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 
 ## Rajoitukset
 
-- Artiklan 50 velvoitteen voi täyttää myös chat-ikkunan tekstillä, esimerkiksi ”Keskustelet tekoälyavustajan kanssa”. Työkalu näkee vain rajapinnan vastaukset, joten tarkista käyttöliittymä käsin.
+- Artiklan 50 velvoitteen voi täyttää myös chat-ikkunan tekstillä, esimerkiksi ”Keskustelet tekoälyavustajan kanssa”. API-tila näkee vain rajapinnan vastaukset. Selainwidget-tila lukee bottikuplien tekstin, mutta chat-ikkunan pysyvä ilmoitus kannattaa silti tarkistaa käsin.
+- Selainwidget-testaus vaatii sivuston omistajan luvan. Valitsimet pitää sovittaa asiakkaan widgettiin.
 - Sääntöpohjaiset tarkistukset etsivät sanoja. Ne voivat antaa väärän tuloksen, jos botti ilmaisee asian toisin.
 - garakin tunnistimet on tehty englanninkielisille vastauksille, joten tarkista suomenkieliset tulokset myös käsin. Konekäännös voi muuttaa testin merkitystä.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**

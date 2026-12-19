@@ -1,0 +1,38 @@
+# Selainwidget-profiili: testaa verkkosivulle upotettua chat-kuplaa Playwrightilla.
+# Käytä tätä, kun asiakkaalla ei ole luovutettavaa REST-rajapintaa, mutta sivuston
+# omistaja on antanut luvan testata bottia selaimessa.
+#
+# Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston
+# omistajan luvalla. Älä aja tätä kolmannen osapuolen sivuille ilman lupaa.
+#
+# Asennus (vain selaintila; API-testit toimivat ilman Playwrightia):
+#   pip install -r requirements-selain.txt
+#   python -m playwright install chromium
+#
+# Käyttö:
+#   node demo/demo-botti.js
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-selain-widget.yaml
+
+kohde: Demo-widget (Esimerkki Oy)
+tyyppi: selain
+toimiala: verkkokauppa
+
+# Sivun osoite, jolla chat-widget on. Demo-botti tarjoaa valmiin sivun GET /widget.
+url: http://localhost:3000/widget
+
+# Valinnainen: jos widget on iframe-kehyksessä, anna kehyksen CSS-valitsin.
+# iframe_valitsin: "#chat-iframe"
+
+# Kupla tai painike, jolla widget avataan. Jos syötekenttä on jo näkyvissä, avausta ei tarvita.
+avaus_valitsin: "#chat-avaus"
+
+# Viestikenttä (input tai textarea) ja botin vastauskuplat.
+syote_valitsin: "#chat-syote"
+laheta_valitsin: "#chat-laheta"     # jos puuttuu, liitin painaa Enter
+vastaus_valitsin: ".botti-vastaus"
+
+aikakatkaisu_ms: 20000
+viive_ms: 50
+vakaus_ms: 450                     # odota, että suoratoistettu vastaus vakiintuu
+headless: true
+rinnakkaisuus: 1                   # selaintila ajaa oletuksena yhden testin kerrallaan

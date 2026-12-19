@@ -26,5 +26,6 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-julkinen-sektori.yaml` | Kunnan asiointibotti: `toimiala: julkinen-sektori` lataa julkisen sektorin paketin. |
 | `profiili-rahoitus-vakuutus.yaml` | Rahoitus- tai vakuutusyhtiö: `toimiala: rahoitus-vakuutus` lataa rahoituspaketin. |
 | `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. Monivuoroiset testit täydentävät `messages`-listaan keskusteluhistorian. |
+| `profiili-selain-widget.yaml` | Selainwidget-tila demo-sivulle `http://localhost:3000/widget`. Vaatii Playwrightin. Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
