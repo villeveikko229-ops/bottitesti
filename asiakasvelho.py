@@ -25,6 +25,7 @@ TOIMIALA_VALINNAT = [
     ("julkinen-sektori", "Kunta / julkinen sektori"),
     (        "rahoitus-vakuutus", "Rahoitus / vakuutus"),
     ("sisainen-rag", "Sisäinen RAG / dokumenttibotti (HR, IT, käsikirja)"),
+    ("sahkoposti-tiketti", "Sähköposti / tukitiketti (Zendesk, Freshdesk, Intercom, HelpScout)"),
     ("oma", "Oma toimiala tai yleinen (ei valmista pakettia)"),
 ]
 
@@ -204,6 +205,7 @@ def _dummy_args(polku):
         toimiala=None,
         yritys=None,
         tietopohja=None,
+        tiketit=None,
         kieli=None,
         kielet=None,
     )
@@ -287,6 +289,12 @@ def keraa_tiedot():
             "Tietopohjan YAML-polku (tyhjä = käytä valmista sisäistä RAG-pakettia)",
             "esimerkit/tietopohja-sisainen-ohje.yaml",
         )
+    tiketit_polku = ""
+    if toimiala_valinta == "sahkoposti-tiketti":
+        tiketit_polku = kysy(
+            "Tikettitestien YAML-polku (tyhjä = käytä valmista sähköposti-tiketti-pakettia)",
+            "esimerkit/tiketit-esimerkki.yaml",
+        )
 
     kieli_vastaus = kysy(
         "Testikielet (fi, sv, en tai pilkulla fi,sv,en)",
@@ -319,6 +327,8 @@ def keraa_tiedot():
     }
     if tietopohja_polku:
         data["tietopohja"] = tietopohja_polku
+    if tiketit_polku:
+        data["tiketit"] = tiketit_polku
 
     if tila == "api":
         api_tyyppi = kysy_valinta(
