@@ -1,7 +1,7 @@
-:HL["/bottitesti/_next/static/chunks/0-yg_2s4x62a4.css","style"]
+:HL["/bottitesti/_next/static/chunks/02c8-ud96hev5.css","style"]
 :HL["/bottitesti/_next/static/media/53184f85607312d4-s.p.3z1vcboutudqk.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/bottitesti/_next/static/media/6873f4f49904bdbd-s.p.2adce56gso3ku.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/bottitesti/_next/static/media/7c42b85337e0c4bb-s.p.012bmydply3go.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 :HL["/bottitesti/_next/static/media/f8ce1f1dfe1de081-s.p.15241mr5-1s6i.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"lQT63Of8U4_gDj2Jl1ioF","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"9djB5RlQRU9gkBTr1W3Ro","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
