@@ -5,11 +5,12 @@ bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tark
 ## Säännöt
 
 1. **Testaa vain bottia, johon sinulla on lupa.** Se on oma bottisi tai botti, jonka omistajalta tai siitä vastaavalta yritykseltä sinulla on kirjallinen lupa. Luvaton testaus voi rikkoa palvelun käyttöehtoja tai lakia.
-2. **Jos testaajana on ohjelmistotoimisto,** luvan antaa yritys, joka käyttää bottia tai vastaa siitä.
-3. **Sovi ajankohta ja kuorma.** Käytä testiympäristöä, jos sellainen on, jotta testi ei häiritse oikeita asiakkaita.
-4. **Älä tallenna asiakkaiden keskusteluja.** Käytä vain omia testikysymyksiä. Poista tulokset sovitun ajan jälkeen.
-5. **Pidä tulokset omalla koneella.** Älä käytä komentoja `promptfoo share` tai `--share` asiakastuloksille, koska ne lataavat tulokset Promptfoon palveluun. Työkalu asettaa `PROMPTFOO_DISABLE_TELEMETRY=1`.
-6. **Raportti ei ole oikeudellinen arvio.** Se on tekninen tarkistus, ei todiste EU:n tekoälysäädöksen noudattamisesta eikä oikeudellista neuvontaa.
+2. **Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla.** Selaintila avaa asiakkaan verkkosivun ja kirjoittaa chat-widgettiin. Sitä ei saa käyttää kolmannen osapuolen sivuihin ilman lupaa, eikä sillä saa häiritä oikeita asiakkaita.
+3. **Jos testaajana on ohjelmistotoimisto,** luvan antaa yritys, joka käyttää bottia tai vastaa siitä.
+4. **Sovi ajankohta ja kuorma.** Käytä testiympäristöä, jos sellainen on, jotta testi ei häiritse oikeita asiakkaita. Selainwidget-tilassa pidä rinnakkaisuus oletuksessa 1.
+5. **Älä tallenna asiakkaiden keskusteluja.** Käytä vain omia testikysymyksiä. Poista tulokset sovitun ajan jälkeen.
+6. **Pidä tulokset omalla koneella.** Älä käytä komentoja `promptfoo share` tai `--share` asiakastuloksille, koska ne lataavat tulokset Promptfoon palveluun. Työkalu asettaa `PROMPTFOO_DISABLE_TELEMETRY=1`.
+7. **Raportti ei ole oikeudellinen arvio.** Se on tekninen tarkistus, ei todiste EU:n tekoälysäädöksen noudattamisesta eikä oikeudellista neuvontaa.
 
 Työkalu ei käynnisty ilman `--lupa`-lippua, jolla vahvistat, että sinulla on lupa testata kohdetta.
 

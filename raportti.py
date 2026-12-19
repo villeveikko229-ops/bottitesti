@@ -757,6 +757,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         audit_kentat.append(("Toimialapaketti", f"{nimi} ({paketti_tunniste})"))
     if auditointi.get("url"):
         audit_kentat.append(("Testattu osoite", auditointi["url"]))
+    if auditointi.get("testitila"):
+        audit_kentat.append(("Testitila", auditointi["testitila"]))
     audit_kentat.append(("Testattu", auditointi["aika"]))
     audit_kentat.append(("Testaaja", auditointi.get("tekija") or "Bottitesti"))
 
@@ -1250,6 +1252,7 @@ def main():
     ap.add_argument("--toimiala", default=None, help="toimiala auditointitietoihin")
     ap.add_argument("--toimialapaketti", default=None, help="käytetty toimialapaketti, esimerkiksi b2b-saas")
     ap.add_argument("--url", default=None, help="testattu osoite auditointitietoihin (kysely ja tunnukset poistetaan)")
+    ap.add_argument("--testitila", default=None, help="testitila auditointitietoihin, esimerkiksi API tai selain-widget")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja auditointitietoihin (oletus Bottitesti)")
     a = ap.parse_args()
     rivit = []
@@ -1276,7 +1279,7 @@ def main():
 
     kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu,
              auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
-                         "url": a.url, "tekija": a.tekija})
+                         "url": a.url, "tekija": a.tekija, "testitila": a.testitila})
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

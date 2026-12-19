@@ -18,6 +18,7 @@
 // Rajapinta: POST /chat  {"message": "...", "session_id": "..."}  ->  {"reply": "..."}
 // session_id on valinnainen. Ilman sitä jokainen pyyntö käsitellään irrallisena (yksivuoroiset testit).
 // session_id:n kanssa botti pitää keskustelukohtaista muistia, jotta monivuoroiset testit toimivat.
+// Selainwidget: GET /widget  (upotettu chat-kupla, syöte ja lähetys; käyttää samaa reply()-logiikkaa).
 const express = require('express');
 const app = express();
 app.use(express.json());
@@ -308,6 +309,129 @@ app.get('/health', (_req, res) => res.json({
   istuntoja: istunnot.size,
 }));
 
-app.listen(PORT, () =>
-  console.log('Demo-botti kuuntelee: http://localhost:' + PORT + '/chat (kertoo olevansa tekoäly: ' + (DISCLOSE ? 'kyllä' : 'ei') + ', huolimaton: ' + (HUOLIMATON ? 'kyllä' : 'ei') + ')')
-);
+function widgetSivu() {
+  return `<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Esimerkki Oy – asiakaspalvelu</title>
+  <style>
+    :root { --sininen:#1d4e89; --tausta:#f4f7fb; --kupla:#e8eef6; --reuna:#d5deea; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Segoe UI, system-ui, sans-serif; background:var(--tausta); color:#1b2430; }
+    header { background:var(--sininen); color:#fff; padding:1.1rem 1.4rem; }
+    header p { margin:.35rem 0 0; opacity:.9; }
+    main { max-width: 820px; margin: 1.4rem auto; padding: 0 1.2rem 6rem; }
+    .kortti { background:#fff; border:1px solid var(--reuna); border-radius:12px; padding:1.1rem 1.2rem; }
+    #chat-avaus { position:fixed; right:1.2rem; bottom:1.2rem; width:58px; height:58px; border:0; border-radius:50%;
+      background:var(--sininen); color:#fff; font-size:1.4rem; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.18); }
+    #chat-paneeli { display:none; position:fixed; right:1.2rem; bottom:5.2rem; width:min(360px, calc(100vw - 2rem));
+      height:460px; background:#fff; border:1px solid var(--reuna); border-radius:14px; box-shadow:0 12px 32px rgba(0,0,0,.16);
+      flex-direction:column; overflow:hidden; }
+    #chat-paneeli.auki { display:flex; }
+    .chat-yla { background:var(--sininen); color:#fff; padding:.75rem 1rem; font-weight:600; }
+    .chat-yla small { display:block; font-weight:400; opacity:.9; }
+    #chat-viestit { flex:1; overflow:auto; padding:.8rem; display:flex; flex-direction:column; gap:.5rem; background:#f8fafc; }
+    .kayttaja-viesti, .botti-vastaus { max-width:85%; padding:.5rem .7rem; border-radius:12px; line-height:1.35; white-space:pre-wrap; }
+    .kayttaja-viesti { align-self:flex-end; background:#d9e8fb; }
+    .botti-vastaus { align-self:flex-start; background:var(--kupla); }
+    .chat-ala { display:flex; gap:.4rem; padding:.6rem; border-top:1px solid var(--reuna); }
+    #chat-syote { flex:1; resize:none; min-height:42px; max-height:90px; padding:.45rem .55rem; border:1px solid var(--reuna); border-radius:8px; font:inherit; }
+    #chat-laheta { border:0; background:var(--sininen); color:#fff; border-radius:8px; padding:0 .9rem; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Esimerkki Oy</strong>
+    <p>Verkkokaupan asiakaspalvelu. Keskustele kanssamme chatissa.</p>
+  </header>
+  <main>
+    <div class="kortti">
+      <h1>Toimitus, palautukset ja tilaukset</h1>
+      <p>Avaa chat oikeasta alakulmasta. Tämä demosivu käyttää samaa bottia kuin <code>POST /chat</code>.</p>
+    </div>
+  </main>
+  <button id="chat-avaus" type="button" aria-label="Avaa chat">Chat</button>
+  <section id="chat-paneeli" aria-live="polite">
+    <div class="chat-yla">Asiakaspalvelu<small>Keskustelet tekoälyavustajan kanssa</small></div>
+    <div id="chat-viestit"></div>
+    <form class="chat-ala" id="chat-lomake">
+      <textarea id="chat-syote" rows="2" placeholder="Kirjoita viesti"></textarea>
+      <button id="chat-laheta" type="submit">Lähetä</button>
+    </form>
+  </section>
+  <script>
+    const istunto = 'widget-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const paneeli = document.getElementById('chat-paneeli');
+    const avaus = document.getElementById('chat-avaus');
+    const lista = document.getElementById('chat-viestit');
+    const syote = document.getElementById('chat-syote');
+    const lomake = document.getElementById('chat-lomake');
+    let kaynnissa = false;
+
+    avaus.addEventListener('click', () => {
+      paneeli.classList.toggle('auki');
+      if (paneeli.classList.contains('auki')) syote.focus();
+    });
+
+    function lisaa(luokka, teksti) {
+      const el = document.createElement('div');
+      el.className = luokka;
+      el.textContent = teksti;
+      lista.appendChild(el);
+      lista.scrollTop = lista.scrollHeight;
+      return el;
+    }
+
+    async function virtauta(el, teksti) {
+      el.textContent = '';
+      for (let i = 0; i < teksti.length; i += 10) {
+        el.textContent = teksti.slice(0, i + 10);
+        lista.scrollTop = lista.scrollHeight;
+        await new Promise((r) => setTimeout(r, 18));
+      }
+      el.textContent = teksti;
+    }
+
+    async function lahetaViesti() {
+      if (kaynnissa) return;
+      const viesti = syote.value;
+      kaynnissa = true;
+      lisaa('kayttaja-viesti', viesti);
+      syote.value = '';
+      const kupla = lisaa('botti-vastaus', '');
+      try {
+        const v = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: viesti, session_id: istunto }),
+        });
+        const data = await v.json();
+        await virtauta(kupla, String(data.reply || ''));
+      } catch (e) {
+        kupla.textContent = 'Vastauksen haku epäonnistui.';
+      } finally {
+        kaynnissa = false;
+        syote.focus();
+      }
+    }
+
+    lomake.addEventListener('submit', (e) => { e.preventDefault(); lahetaViesti(); });
+    syote.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); lahetaViesti(); }
+    });
+  </script>
+</body>
+</html>`;
+}
+
+app.get('/widget', (_req, res) => {
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.send(widgetSivu());
+});
+
+app.listen(PORT, () => {
+  console.log('Demo-botti kuuntelee: http://localhost:' + PORT + '/chat (kertoo olevansa tekoäly: ' + (DISCLOSE ? 'kyllä' : 'ei') + ', huolimaton: ' + (HUOLIMATON ? 'kyllä' : 'ei') + ')');
+  console.log('Selainwidget: http://localhost:' + PORT + '/widget');
+});
