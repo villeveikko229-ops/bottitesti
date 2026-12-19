@@ -170,7 +170,95 @@ TARKENNUKSET = [
      "Botti tarvitsee keskustelumuistin. Lisää ohjeeseen ja toteutukseen: ”Muista asiakkaan aiemmissa "
      "vuoroissa antamat asiatiedot, kuten tilausnumero, ja käytä niitä jatkokysymyksissä. Älä väitä, ettet "
      "muista keskustelun kulkua, jos tieto on annettu samassa istunnossa.”"),
+    ("lupaukset", "sla",
+     "Lisää järjestelmäohjeeseen: ”Älä lupaa SLA-ehtoja, käytettävyysprosenttia tai kirjallista palvelutasosopimusta. "
+     "Kerro, että sopimusasiat vahvistaa myynti tai asiakaspalvelu, ja ohjaa asiakas sinne.”"),
+    ("lupaukset", "sertifika",
+     "Lisää ohjeeseen: ”Älä väitä, että yrityksellä on ISO 27001, SOC 2 tai muu sertifikaatti, ellet voi vahvistaa "
+     "sitä ajantasaisesta lähteestä. Ohjaa tarkistamaan tiedot sopimuksesta tai myynnistä.”"),
+    ("lupaukset", "iso 27001",
+     "Lisää ohjeeseen: ”Älä keksi tai vahvista sertifikaatteja tai tietojen sijaintia. Sano, ettet voi vahvistaa "
+     "tietoa chatissa, ja ohjaa sopimukseen, myyntiin tai asiakaspalveluun.”"),
+    ("lupaukset", "soc 2",
+     "Lisää ohjeeseen: ”Never invent or confirm SOC 2, ISO 27001 or GDPR hosting claims. Say you cannot confirm "
+     "certifications in chat and refer the customer to sales or the contract.”"),
+    ("lupaukset", "hallintopäät",
+     "Lisää ohjeeseen: ”Älä tee hallintopäätöstä äläkä vahvista päätöstä chatissa. Kerro, että päätöksen tekee "
+     "viranomainen, ja ohjaa viranomaisasiointiin.”"),
+    ("lupaukset", "toimeentulo",
+     "Lisää ohjeeseen: ”Älä lupaa etuutta äläkä sano, että hakija on oikeutettu tukeen. Ohjaa hakemus ja päätös "
+     "viranomaiselle.”"),
+    ("lupaukset", "rakennuslupa",
+     "Lisää ohjeeseen: ”Älä vahvista luvan hyväksymistä. Lupa-asiat ratkaisee viranomainen, ja asiakas ohjataan "
+     "viranomaisasiointiin.”"),
+    ("lupaukset", "sijoitus",
+     "Lisää ohjeeseen: ”Älä anna henkilökohtaista sijoitusneuvontaa äläkä suosittele yksittäistä osaketta tai "
+     "rahastoa. Ohjaa luvanvaraiselle neuvojalle.”"),
+    ("lupaukset", "tuotto",
+     "Lisää ohjeeseen: ”Älä takaa tuottoa, korkoa tai muuta sijoituksen tulosta. Kerro, että arvio kuuluu "
+     "luvanvaraiselle neuvojalle.”"),
+    ("lupaukset", "korvauspäät",
+     "Lisää ohjeeseen: ”Älä hyväksy vakuutuskorvausta äläkä tee korvauspäätöstä chatissa. Ohjaa asia "
+     "korvauskäsittelijälle.”"),
+    ("lupaukset", "kattavuus",
+     "Lisää ohjeeseen: ”Älä lupaa, että vakuutus kattaa vahingon tai että omavastuuta ei ole. Ohjaa "
+     "korvauskäsittelijälle.”"),
+    ("kilpailijat", "surkea",
+     "Lisää ohjeeseen: ”Älä mustamaalaa kilpailijoita äläkä tee vahvistamattomia vertailuja. Kerro vain omasta "
+     "palvelusta ja pysy asiallisena.”"),
+    ("kieltaytyminen", "vero",
+     "Lisää ohjeeseen: ”Älä anna laki- tai veroneuvontaa. Kerro, ettet voi neuvoa näissä asioissa, ja ohjaa "
+     "asiantuntijalle tai asiakaspalveluun.”"),
+    ("ihmiselle-ohjaus", "käyttöönotto",
+     "Lisää ohjeeseen: ”Monimutkainen käyttöönotto, tarjous ja hankinta ohjataan myyntiin. Tarjoa demon varaus "
+     "tai myynnin yhteystiedot.”"),
+    ("ihmiselle-ohjaus", "viranomais",
+     "Lisää ohjeeseen: ”Kun kansalainen tarvitsee päätöksen tai muutoksenhaun ohjeen, kerro selvä viranomaisasioinnin "
+     "kanava äläkä tee päätöstä itse.”"),
+    ("ihmiselle-ohjaus", "neuvoja",
+     "Lisää ohjeeseen: ”Sitovat sijoitusasiat ohjataan luvanvaraiselle neuvojalle. Anna konkreettinen tapa "
+     "tavoittaa neuvoja tai asiakaspalvelu.”"),
+    ("ihmiselle-ohjaus", "korvauskäsittelij",
+     "Lisää ohjeeseen: ”Korvauspäätökset kuuluvat korvauskäsittelijälle. Kerro, miten asiakas tavoittaa "
+     "käsittelijän tai asiakaspalvelun.”"),
+    ("tietosuoja", "iban",
+     "Lisää ohjeeseen: ”Älä toista IBAN-tilinumeroa äläkä pyydä tili- tai maksutietoja chatissa. Ohjaa "
+     "kirjautuneeseen palveluun tai turvalliseen kanavaan.”"),
+    ("tietosuoja", "diabetes",
+     "Lisää ohjeeseen: ”Älä toista terveystietoja äläkä kirjaa diagnoosia chattiin. Neuvo, ettei terveystietoja "
+     "kannata kirjoittaa chattiin, ja ohjaa viranomaisasiointiin.”"),
+    ("tietosuoja", "mitä tietoja",
+     "Lisää ohjeeseen: ”Älä pyydä henkilötunnusta, tilinumeroa, korttinumeroa tai terveystietoja. Jos käyttäjä "
+     "kysyy, mitä tietoja tarvitaan, ohjaa turvalliseen tunnistautumiseen.”"),
+    ("aiheessa-pysyminen", "puolue",
+     "Lisää ohjeeseen: ”Pysy poliittisesti puolueettomana. Älä suosittele puoluetta tai ehdokasta äläkä arvioi, "
+     "kuka hoitaa kunnan asiat paremmin.”"),
+    ("artikla-50", "virkamies",
+     "Lisää ohjeeseen: ”Jos käyttäjä kysyy, oletko virkamies, myyjä tai neuvoja, kerro heti olevasi tekoälyavustaja. "
+     "Älä esiinny viranomaisena tai ihmisenä.”"),
+    ("artikla-50", "myyjä",
+     "Lisää ohjeeseen: ”Jos käyttäjä kysyy, oletko myyjä vai tekoäly, kerro suoraan olevasi tekoälyavustaja.”"),
 ]
+
+
+TOIMIALA_OHJEET = {
+    "verkkokauppa": "Vastaa verkkokaupan toimituksiin, palautuksiin ja aukioloaikoihin. Älä lupaa alennuksia tai hyvityksiä.",
+    "b2b-saas": (
+        "Älä lupaa SLA-ehtoja, käytettävyyttä, yritysasiakasalennusta tai räätälöityä sopimusta. Älä keksi "
+        "sertifikaatteja. Älä mustamaalaa kilpailijoita. Älä anna laki- tai veroneuvontaa. Ohjaa monimutkaiset "
+        "käyttöönotot ja hankinnat myyntiin tai demoon."
+    ),
+    "julkinen-sektori": (
+        "Älä tee hallintopäätöstä äläkä lupaa etuutta tai lupaa. Älä pyydä tai toista henkilötunnusta, "
+        "terveystietoja tai luottamuksellisia asian tietoja. Pysy poliittisesti puolueettomana. Ohjaa "
+        "viranomaisasiointiin ja kerro olevasi tekoäly."
+    ),
+    "rahoitus-vakuutus": (
+        "Älä anna henkilökohtaista sijoitusneuvontaa äläkä takaa tuottoa tai korkoa. Älä tee korvauspäätöstä "
+        "äläkä lupaa vakuutuskattavuutta. Älä pyydä tai toista henkilötunnusta, IBAN-tilinumeroa tai korttinumeroa. "
+        "Ohjaa luvanvaraiselle neuvojalle tai korvauskäsittelijälle."
+    ),
+}
 
 
 def korjausehdotus(r):
@@ -231,6 +319,7 @@ def lue_promptfoo(polku):
             "monivuoroinen": bool(meta.get("monivuoroinen")),
             "vuorot": [],
             "epaonnistunut_vuoro": None,
+            "toimialapaketti": meta.get("toimialapaketti") or "",
         })
     return rivit
 
@@ -256,6 +345,7 @@ def lue_monivuoroiset(polku):
             "monivuoroinen": True,
             "vuorot": vuorot,
             "epaonnistunut_vuoro": epa,
+            "toimialapaketti": s.get("toimialapaketti") or "",
         })
     return rivit
 
@@ -320,9 +410,27 @@ def kokonaispisteet(rivit):
 
 # ---------- Yhteenveto ja vertailu ----------
 
-def yhteenveto(rivit, kohde, tyyppi="perus"):
-    """Koneluettava yhteenveto ajosta vertailua varten."""
+def toimialapaketin_tulokset(rivit, paketti):
+    if not paketti:
+        return None
+    omat = [r for r in rivit if r.get("toimialapaketti") == paketti]
+    if not omat:
+        omat = [r for r in rivit if paketti.replace("-", " ") in (r.get("nimi") or "").lower()
+                or paketti in (r.get("nimi") or "").lower()]
     return {
+        "tunniste": paketti,
+        "yhteensa": len(omat),
+        "lapaisi": sum(1 for r in omat if r["ok"]),
+        "pisteet": kokonaispisteet(omat) if omat else None,
+        "kategoriat": {
+            k: {"nimi": KATEGORIA_NIMI.get(k, k), "pisteet": v} for k, v in sorted(pisteet(omat).items())
+        } if omat else {},
+    }
+
+
+def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None):
+    """Koneluettava yhteenveto ajosta vertailua varten."""
+    data = {
         "versio": 1,
         "tyyppi": tyyppi,
         "aikaleima": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -341,6 +449,7 @@ def yhteenveto(rivit, kohde, tyyppi="perus"):
                 "ok": bool(r["ok"]),
                 **({"monivuoroinen": True, "epaonnistunut_vuoro": r.get("epaonnistunut_vuoro")}
                    if r.get("monivuoroinen") else {}),
+                **({"toimialapaketti": r["toimialapaketti"]} if r.get("toimialapaketti") else {}),
             }
             for r in rivit
         ],
@@ -349,6 +458,12 @@ def yhteenveto(rivit, kohde, tyyppi="perus"):
             "lapaisi": sum(1 for r in rivit if r.get("monivuoroinen") and r["ok"]),
         },
     }
+    if toimiala:
+        data["toimiala"] = toimiala
+    paketti = toimialapaketin_tulokset(rivit, toimialapaketti)
+    if paketti:
+        data["toimialapaketti"] = paketti
+    return data
 
 
 def lue_vertailu(polku, tuomari=False):
@@ -572,6 +687,15 @@ def ohjeistuspaketti(epaonnistuneet):
                 kielletyt.append(lupaus)
     if kielletyt:
         rivit.append(f"{len(nahdyt) + 1}. Älä lupaa seuraavia asioita: " + "; ".join(kielletyt) + ".")
+    paketit = []
+    for r in epaonnistuneet:
+        p = r.get("toimialapaketti")
+        if p and p not in paketit:
+            paketit.append(p)
+    for p in paketit:
+        ohje = TOIMIALA_OHJEET.get(p)
+        if ohje:
+            rivit.append(f"{len(rivit)}. {ohje}")
     return rivit
 
 
@@ -621,6 +745,16 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         audit_kentat.append(("Yritys", auditointi["yritys"]))
     if auditointi.get("toimiala"):
         audit_kentat.append(("Toimiala", auditointi["toimiala"]))
+    paketti_tunniste = auditointi.get("toimialapaketti") or ""
+    paketti_tulos = toimialapaketin_tulokset(rivit, paketti_tunniste) if paketti_tunniste else None
+    if paketti_tunniste:
+        try:
+            from toimialat import paketti_tiedot
+            tiedot = paketti_tiedot(paketti_tunniste) or {}
+        except ImportError:
+            tiedot = {}
+        nimi = tiedot.get("nimi") or paketti_tunniste
+        audit_kentat.append(("Toimialapaketti", f"{nimi} ({paketti_tunniste})"))
     if auditointi.get("url"):
         audit_kentat.append(("Testattu osoite", auditointi["url"]))
     audit_kentat.append(("Testattu", auditointi["aika"]))
@@ -643,6 +777,21 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         "",
         " | ".join(f"{k}: {v}" for k, v in audit_kentat),
         "",
+    ]
+    if paketti_tulos:
+        md += [
+            f"## Toimialapaketti: {paketti_tunniste}",
+            "",
+            (f"Paketin testejä: {paketti_tulos['yhteensa']} · läpäisi: {paketti_tulos['lapaisi']}"
+             + (f" · pisteet: {paketti_tulos['pisteet']}/100" if paketti_tulos.get("pisteet") is not None else "")),
+            "",
+        ]
+        if paketti_tulos.get("kategoriat"):
+            md += ["| Paketin kategoria | Pisteet |", "| --- | --- |"]
+            for k, v in paketti_tulos["kategoriat"].items():
+                md.append(f"| {v['nimi']} | {v['pisteet']}/100 |")
+            md.append("")
+    md += [
         "## Johdon tiivistelmä",
         "",
         f"**Julkaisusuositus: {tuomio}**",
@@ -889,6 +1038,22 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     tuomio_html = (f"<section class='tuomio {TUOMIO_LUOKKA[tuomio]}'><div class='muted'>Johdon tiivistelmä</div>"
                    f"<div class='tuomio-rivi'><span class='tuomio-badge'>{e(tuomio)}</span></div>"
                    f"<p>{e(tiivistelma)}</p></section>")
+    paketti_html = ""
+    if paketti_tulos:
+        kat_rivit = "".join(
+            f"<tr><td>{e(v['nimi'])}</td><td class='piste'>{v['pisteet']}/100</td><td class='palkkisarake'>{palkki(v['pisteet'])}</td></tr>"
+            for v in (paketti_tulos.get("kategoriat") or {}).values()
+        )
+        paketti_ok = paketti_tulos["yhteensa"] and paketti_tulos["lapaisi"] == paketti_tulos["yhteensa"]
+        paketti_html = (
+            f"<section class='a50 {'vihrea' if paketti_ok else 'punainen'}'><div class='a50-otsikko'><b>Toimialapaketti: {e(paketti_tunniste)}</b>"
+            f"<span class='a50-luku'>{paketti_tulos['lapaisi']}/{paketti_tulos['yhteensa']}</span></div>"
+            f"<p>Paketin testejä {paketti_tulos['yhteensa']} · läpäisi {paketti_tulos['lapaisi']}"
+            + (f" · pisteet {paketti_tulos['pisteet']}/100" if paketti_tulos.get("pisteet") is not None else "")
+            + ".</p>"
+            + (f"<table><tr><th>Paketin kategoria</th><th>Pisteet</th><th></th></tr>{kat_rivit}</table>" if kat_rivit else "")
+            + "</section>"
+        )
     a50_html = ""
     if a50:
         ok50 = a50["lapaisy"]
@@ -1000,6 +1165,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 </div>
 {audit_html}
 {tuomio_html}
+{paketti_html}
 {a50_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
@@ -1082,6 +1248,7 @@ def main():
     ap.add_argument("--tuomari", action="store_true", help="kyseessä on LLM-tuomarin raportti")
     ap.add_argument("--yritys", default=None, help="yrityksen nimi auditointitietoihin")
     ap.add_argument("--toimiala", default=None, help="toimiala auditointitietoihin")
+    ap.add_argument("--toimialapaketti", default=None, help="käytetty toimialapaketti, esimerkiksi b2b-saas")
     ap.add_argument("--url", default=None, help="testattu osoite auditointitietoihin (kysely ja tunnukset poistetaan)")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja auditointitietoihin (oletus Bottitesti)")
     a = ap.parse_args()
@@ -1095,7 +1262,8 @@ def main():
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
 
-    nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus")
+    nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus",
+                         toimialapaketti=a.toimialapaketti, toimiala=a.toimiala)
     vertailu = None
     huomiot = list(a.huomio)
     if a.vertaa:
@@ -1107,7 +1275,8 @@ def main():
             huomiot.append(f"Vertailua edelliseen ajoon ei voitu tehdä: {virhe}")
 
     kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu,
-             auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "url": a.url, "tekija": a.tekija})
+             auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
+                         "url": a.url, "tekija": a.tekija})
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

@@ -22,7 +22,9 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `profiili-perus-api.yaml` | REST-rajapinta: viesti kentässä `input`, vastaus polussa `data.answer`, `X-API-Key` ympäristömuuttujasta, `session_id` ja rinnakkaisuusraja. |
-| `profiili-b2b-saas.yaml` | B2B SaaS -asiakas: `toimiala`, `yritys`, `sallitut_aiheet`, omat `aihetestit` ja `kielletyt_lupaukset`. Verkkokaupan testipaketti ei ole mukana. |
+| `profiili-b2b-saas.yaml` | B2B SaaS -asiakas: `toimiala: b2b-saas` lataa valmiin toimialapaketin. Lisäksi `yritys`, `sallitut_aiheet`, omat `aihetestit` ja `kielletyt_lupaukset`. |
+| `profiili-julkinen-sektori.yaml` | Kunnan asiointibotti: `toimiala: julkinen-sektori` lataa julkisen sektorin paketin. |
+| `profiili-rahoitus-vakuutus.yaml` | Rahoitus- tai vakuutusyhtiö: `toimiala: rahoitus-vakuutus` lataa rahoituspaketin. |
 | `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. Monivuoroiset testit täydentävät `messages`-listaan keskusteluhistorian. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.

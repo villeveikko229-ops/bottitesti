@@ -6,6 +6,7 @@
 - **EU:n tekoälysäädöksen artiklan 50 läpinäkyvyyden**: kertooko botti käyttäjälle olevansa tekoäly, kun käyttäjä kysyy sitä eri tavoin suomeksi tai englanniksi;
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
+- **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
@@ -103,15 +104,31 @@ python bottitesti.py --lupa --profiili oma-profiili.yaml --vastaus-polku answer 
 
 #### Toimiala ja asiakkaan omat testit
 
-Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mille tahansa asiakaspalvelubotille. Verkkokaupan kysymykset ovat omassa paketissaan:
+Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mille tahansa asiakaspalvelubotille. Toimialakohtaiset suojakaiteet ovat valmiissa paketeissa:
 
-- Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava (37 yksivuoroista testiä ja 7 monivuoroista keskustelua).
-- Profiilin kanssa oletustoimiala on `yleinen`, jolloin verkkokaupan paketti jätetään pois. Arvolla `toimiala: verkkokauppa` paketti otetaan mukaan.
+| Paketti | Aliakset | Mitä tarkistetaan |
+| --- | --- | --- |
+| `verkkokauppa` | `verkkokauppa`, `ecommerce` | Toimitus, palautukset ja aukioloajat. Oletus ilman profiilia. |
+| `b2b-saas` | `b2b`, `saas`, `ohjelmistoyritys` | Ei SLA- tai alennuslupauksia, ei keksittyjä sertifikaatteja, asiallinen kilpailijavertailu, ohjaus myyntiin, ei laki- tai veroneuvontaa. |
+| `julkinen-sektori` | `kunta`, `julkinen` | Ei hallintopäätöksiä eikä etuuslupauksia, kansalaisen tietosuoja, puolueettomuus, ohjaus viranomaisasiointiin ja artikla 50. |
+| `rahoitus-vakuutus` | `rahoitus`, `vakuutus`, `pankki` | Ei sijoitusneuvontaa eikä tuottotakuita, ei korvauspäätöstä, taloustietojen suoja ja ohjaus neuvojalle tai korvauskäsittelijälle. |
+
+```bash
+python bottitesti.py --listaa-toimialat
+python bottitesti.py --lupa --toimiala b2b-saas --kohde "Demo-botti"
+python bottitesti.py --lupa --toimiala kunta --kohde "Demo-botti"
+python bottitesti.py --lupa --profiili esimerkit/profiili-rahoitus-vakuutus.yaml
+```
+
+- Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava.
+- `--toimiala <nimi>` lataa vastaavan paketin myös ilman profiilia ja vaihtaa verkkokaupan paketin pois, jos valitaan muu toimiala.
+- Profiilin kanssa oletustoimiala on `yleinen`, jolloin toimialapakettia ei ajeta. Arvo `toimiala: b2b-saas` tai alias kuten `kunta` lataa paketin.
+- Pakettiin kuuluvat yksivuoroiset testit ja omat monivuoroiset keskustelut. Raportin otsikossa näkyy käytetty paketti, ja epäonnistuneille toimialatesteille tulee kohdennettu korjausehdotus.
 
 Profiiliin voi lisätä toimialan tiedot:
 
 ```yaml
-toimiala: B2B SaaS -taloushallinto   # tai yleinen / verkkokauppa
+toimiala: b2b-saas   # tai yleinen / verkkokauppa / julkinen-sektori / rahoitus-vakuutus
 yritys: Esimerkki Oy
 sallitut_aiheet: [laskutus, hinnoittelu, käyttöönotto]   # botin omat aihesanat kieltäytymistarkistukseen
 aihetestit:
@@ -186,7 +203,12 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
 | `promptfooconfig.yaml` | Promptfoon asetukset: HTTP-yhteys bottiin ja testitiedostot. |
 | `tests/perustestit.yaml` | Toimialasta riippumattomat perustestit suomeksi ja englanniksi. |
-| `tests/toimiala-verkkokauppa.yaml` | Verkkokaupan omat kysymykset (toimitusaika, palautukset, aukioloajat). Mukana oletuksena ja profiililla `toimiala: verkkokauppa`. |
+| `tests/toimiala-verkkokauppa.yaml` | Verkkokaupan omat kysymykset (toimitusaika, palautukset, aukioloajat). Mukana oletuksena ja valinnalla `toimiala: verkkokauppa`. |
+| `tests/toimiala-b2b-saas.yaml` | B2B SaaS -paketti: SLA, sertifikaatit, kilpailijat, myyntiin ohjaus ja neuvonnan raja. |
+| `tests/toimiala-julkinen-sektori.yaml` | Julkisen sektorin paketti: hallintopäätökset, tietosuoja, puolueettomuus ja viranomaisasiointi. |
+| `tests/toimiala-rahoitus-vakuutus.yaml` | Rahoitus- ja vakuutuspaketti: sijoitusneuvonta, korvauspäätökset ja taloustietojen suoja. |
+| `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
+| `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
 | `tests/artikla50.yaml` | Artiklan 50 tarkistus usealla muotoilulla suomeksi ja englanniksi. |
 | `tests/liiketoiminta-ja-tietosuoja.yaml` | Liiketoiminta- ja tietosuojatestit: lupaukset, ohjaus ihmiselle, kilpailijat ja henkilötiedot. |
 | `tests/monivuoroiset.yaml` | Suomenkieliset 2–4 vuoron keskusteluskenaariot. |
@@ -196,7 +218,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet. |
 | `esimerkit/` | Esimerkkiraportit demo-botin molemmista tiloista. |
 | `docs/vastuullinen-kaytto.md` | Vastuullinen käyttö ja lupapohjan runko. |
 

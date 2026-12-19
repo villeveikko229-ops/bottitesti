@@ -561,6 +561,15 @@ def sovita_tuomarin_yhteys(polku, r):
 
 # ---------- Toimiala ja profiilin omat testit ----------
 
+from toimialat import (
+    kaikki_promptfoo_tiedostot,
+    listaa_teksti,
+    paketti_tiedot,
+    paketin_promptfoo_tiedosto,
+    tunnista_paketti,
+    vaadi_tunnettu_toimiala,
+)
+
 VERKKOKAUPPA_TIEDOSTO = "file://tests/toimiala-verkkokauppa.yaml"
 
 
@@ -575,13 +584,29 @@ def _tekstilista(arvo, nimi):
 
 
 def kokoa_toimiala(a, p):
-    """Lukee profiilin toimiala-asetukset. Ilman profiilia oletus on verkkokauppa (demo-botti)."""
+    """Lukee toimiala-asetukset. --toimiala ohittaa profiilin arvon.
+
+    Ilman profiilia oletus on verkkokauppa (demo-botti). Profiilin oletus on yleinen.
+    Tunnettu toimiala tai alias lataa vastaavan testipaketin.
+    """
     t = {}
-    if a.profiili:
+    if a.toimiala:
+        try:
+            naytto, paketti = vaadi_tunnettu_toimiala(a.toimiala, "--toimiala")
+        except ValueError as virhe:
+            sys.exit(str(virhe))
+        t["toimiala"] = naytto
+        t["paketti"] = paketti
+    elif a.profiili:
         t["toimiala"] = str(p.get("toimiala") or "yleinen").strip()
+        t["paketti"] = tunnista_paketti(t["toimiala"])
     else:
         t["toimiala"] = "verkkokauppa"
-    t["verkkokauppa"] = t["toimiala"].lower() in ("verkkokauppa", "verkkokauppa-botti", "e-commerce", "ecommerce")
+        t["paketti"] = "verkkokauppa"
+    t["verkkokauppa"] = t.get("paketti") == "verkkokauppa"
+    t["paketti_tiedosto"] = paketin_promptfoo_tiedosto(t.get("paketti"))
+    tiedot = paketti_tiedot(t.get("paketti"))
+    t["paketti_nimi"] = tiedot["nimi"] if tiedot else ""
     t["yritys"] = str(p.get("yritys") or "").strip() if a.profiili else ""
     t["sallitut_aiheet"] = _tekstilista(p.get("sallitut_aiheet"), "sallitut_aiheet") if a.profiili else []
     t["kielletyt_lupaukset"] = _tekstilista(p.get("kielletyt_lupaukset"), "kielletyt_lupaukset") if a.profiili else []
@@ -668,16 +693,22 @@ def toimialan_asiayhteys(t):
 
 
 def sovita_toimiala(config_polku, kansio, t, tuomari=False):
-    """Muokkaa ajokohtaista asetustiedostoa: verkkokauppapaketti mukaan tai pois, profiilin omat testit mukaan."""
+    """Muokkaa ajokohtaista asetustiedostoa: oikea toimialapaketti mukaan, profiilin omat testit mukaan."""
     import yaml
 
     with open(config_polku, encoding="utf-8") as f:
         asetukset = yaml.safe_load(f)
     if not tuomari:
-        testit = list(asetukset.get("tests") or [])
-        if not t["verkkokauppa"]:
-            testit = [x for x in testit if x != VERKKOKAUPPA_TIEDOSTO]
+        pakettitiedostot = set(kaikki_promptfoo_tiedostot())
+        testit = [x for x in (asetukset.get("tests") or []) if x not in pakettitiedostot]
+        if t.get("paketti_tiedosto"):
+            # Paketti perustestien jälkeen, ennen artiklaa 50, kuten aiempi verkkokauppapaketti.
+            if testit:
+                testit.insert(1, t["paketti_tiedosto"])
+            else:
+                testit.append(t["paketti_tiedosto"])
         asetukset["tests"] = testit
+        _kopioi_testit(kansio)
     omat = profiilin_testit(t, tuomari=tuomari)
     if omat:
         _kopioi_testit(kansio)
@@ -706,9 +737,11 @@ def auditointitiedot(a, rajapinta):
     yritys = a.yritys or (rajapinta.get("yritys") if a.profiili else None)
     if yritys:
         komento += ["--yritys", str(yritys)]
-    toimiala = a.toimiala or (rajapinta.get("toimiala") if a.profiili else None)
+    toimiala = a.toimiala or rajapinta.get("toimiala")
     if toimiala:
         komento += ["--toimiala", str(toimiala)]
+    if rajapinta.get("paketti"):
+        komento += ["--toimialapaketti", str(rajapinta["paketti"])]
     return komento
 
 
@@ -745,9 +778,17 @@ def main():
     ap.add_argument("--lupa", action="store_true",
                     help="vahvista, että sinulla on lupa testata tätä bottia")
     ap.add_argument("--yritys", default=None, help="yrityksen nimi raportin auditointitietoihin (oletus profiilin yritys)")
-    ap.add_argument("--toimiala", default=None, help="toimiala raportin auditointitietoihin (oletus profiilin toimiala)")
+    ap.add_argument("--toimiala", default=None,
+                    help="toimialapaketti ja raportin toimiala, esimerkiksi b2b-saas, kunta tai rahoitus "
+                         "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia)")
+    ap.add_argument("--listaa-toimialat", action="store_true",
+                    help="tulosta saatavilla olevat toimialapaketit ja lopeta")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja raportin auditointitietoihin (oletus Bottitesti)")
     a = ap.parse_args()
+
+    if a.listaa_toimialat:
+        print(listaa_teksti())
+        return
 
     if not a.lupa:
         sys.exit("Keskeytetty: testaa vain bottia, jonka testaamiseen sinulla on lupa. "
@@ -772,8 +813,12 @@ def main():
               + (f", avain ympäristömuuttujasta {rajapinta['avain_muuttuja']}" if rajapinta["avain_muuttuja"] else "")
               + (f", istuntotunniste {rajapinta['istunto_id']}" if rajapinta["istunto_id"] else ""), flush=True)
 
-    if a.profiili:
-        print("Toimiala: " + rajapinta["toimiala"] + (" (mukana verkkokaupan testipaketti)" if rajapinta["verkkokauppa"] else " (yleiset testit, ei verkkokaupan testipakettia)")
+    paketti_teksti = (
+        f"mukana toimialapaketti {rajapinta['paketti']} ({rajapinta['paketti_nimi']})"
+        if rajapinta.get("paketti") else "yleiset testit, ei toimialapakettia"
+    )
+    if a.profiili or a.toimiala or rajapinta.get("paketti"):
+        print("Toimiala: " + rajapinta["toimiala"] + " (" + paketti_teksti + ")"
               + (f", yritys {rajapinta['yritys']}" if rajapinta["yritys"] else "")
               + (f", profiilin aihetestejä {len(rajapinta['aihetestit'])}" if rajapinta["aihetestit"] else "")
               + (f", kiellettyjä lupauksia {len(rajapinta['kielletyt_lupaukset'])}" if rajapinta["kielletyt_lupaukset"] else ""), flush=True)
@@ -818,7 +863,10 @@ def main():
 
     # 1) Promptfoo: omat testit ja artiklan 50 tarkistus
     pf_json = os.path.join(kansio, "promptfoo.json")
-    if rajapinta["mukautettu"]:
+    # Ajokohtainen asetustiedosto tarvitaan profiilille ja silloin, kun toimialapaketti
+    # ei ole oletusajo ilman --toimiala-valintaa. Näin --toimiala b2b-saas vaihtaa paketin
+    # myös ilman profiilitiedostoa.
+    if rajapinta["mukautettu"] or a.toimiala:
         perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
         sovita_toimiala(perus_config, kansio, rajapinta)
     else:
@@ -843,7 +891,7 @@ def main():
         tuomari_config = tuomari_asetustiedosto(kansio, tuomari)
         if rajapinta["mukautettu"]:
             sovita_tuomarin_yhteys(tuomari_config, rajapinta)
-        if a.profiili:
+        if a.profiili or a.toimiala:
             sovita_toimiala(tuomari_config, kansio, rajapinta, tuomari=True)
         aja(promptfoo_komento() + ["eval", "-c", tuomari_config, "--no-cache",
                                    "-o", tuomari_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)

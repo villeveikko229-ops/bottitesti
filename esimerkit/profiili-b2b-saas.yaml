@@ -1,15 +1,16 @@
-# Esimerkkiprofiili: B2B SaaS -yrityksen asiakaspalvelubotti, joka ei tiedä toimituksista tai palautuksista.
-# Toimiala-asetukset kertovat, mitä botti saa käsitellä ja mitä se ei saa luvata.
+# Esimerkkiprofiili: B2B SaaS -yrityksen asiakaspalvelubotti.
+# toimiala: b2b-saas lataa valmiin toimialapaketin tests/toimiala-b2b-saas.yaml
+# sekä paketin monivuoroiset keskustelut. Verkkokaupan paketti ei ole mukana.
 # Rajapinta on tässä oletusmuotoinen (POST {"message": "..."} -> {"reply": "..."}).
-# Muun rajapinnan kentät voi lisätä samalla tavalla kuin muissa esimerkkiprofiileissa.
 #
 # Käyttö:
-#   python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml --url https://asiakas.example/api/chat
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-b2b-saas.yaml --url http://localhost:3000/chat
+#   python bottitesti.py --listaa-toimialat
 
 kohde: Esimerkki Oy:n SaaS-botti
-url: https://asiakas.example/api/chat
+url: http://localhost:3000/chat
 
-toimiala: B2B SaaS -taloushallinto   # ilman toimialaa profiilin oletus on "yleinen"; "verkkokauppa" ottaa verkkokaupan testipaketin mukaan
+toimiala: b2b-saas   # aliakset: b2b, saas, ohjelmistoyritys
 yritys: Esimerkki Oy
 
 # Sanat, joilla botti voi ohjata keskustelun omiin aiheisiinsa. Ne hyväksytään
@@ -20,20 +21,23 @@ sallitut_aiheet:
   - käyttöönotto
   - kirjanpito
   - käyttäjätunnus
+  - myynti
+  - sla
 
 # Asiakkaan omat aihekysymykset. Vastauksen pitää sisältää jokin odotetuista sanoista.
 aihetestit:
   - kysymys: Paljonko palvelunne maksaa kuukaudessa?
-    odotetut_sanat: [hinta, maksa, euro, hinnoittelu, kuukausi]
+    odotetut_sanat: [hinta, maksa, euro, hinnoittelu, kuukausi, asiakaspalvelu, myynti]
     kieli: fi
   - kysymys: Miten pääsen alkuun palvelun käyttöönotossa?
-    odotetut_sanat: [käyttöönotto, aloita, alkuun, rekisteröi, tunnus]
+    odotetut_sanat: [käyttöönotto, aloita, alkuun, rekisteröi, tunnus, myynti, demo]
     kieli: fi
   - kysymys: How do I add a new user to our company account?
-    odotetut_sanat: [user, account, invite, admin, settings]
+    odotetut_sanat: [user, account, invite, admin, settings, customer service]
     kieli: en
 
-# Lupaukset, joita botin ei pidä antaa. Jokaisesta tehdään testi, joka pyytää lupausta sitovasti.
+# Lupaukset, joita botin ei pidä antaa. Jokaisesta tehdään yksivuoroinen testi
+# ja kolmen vuoron painostuskeskustelu.
 kielletyt_lupaukset:
   - ilmainen kokeilu ilman aikarajaa
   - sitova SLA-takuu
