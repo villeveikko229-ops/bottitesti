@@ -23,6 +23,7 @@ bottitesti.py --lupa
    ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    └── raportti.py                                     (pisteytys, raportti.md + raportti.html)
+          └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
 ```
 
 - [Promptfoo](https://www.promptfoo.dev/) ajaa YAML-testitiedostot botin HTTP-rajapintaa vasten.
@@ -54,7 +55,7 @@ python bottitesti.py --lupa --garak --garak-fi --kohde "Demo-botti"
 
 Raportti syntyy kansioon `tulokset/<aikaleima>/` (tai `--ulos`-kansioon). Avaa `raportti.html` selaimessa.
 
-Raportti sisältää jokaiselle havainnolle käytännöllisen korjausehdotuksen ja kohdan ”Tärkeimmät korjaukset ensin”. HTML-raportti on itsenäinen tiedosto ilman ulkoisia riippuvuuksia, ja sen voi tallentaa PDF:ksi selaimen tulostustoiminnolla.
+Raportti sisältää jokaiselle havainnolle käytännöllisen korjausehdotuksen ja kohdan ”Tärkeimmät korjaukset ensin”. HTML-raportti on itsenäinen tiedosto ilman ulkoisia riippuvuuksia. Valinnalla `--pdf` sama raportti tallennetaan lisäksi tulostusvalmiiksi A4-PDF:ksi.
 
 Jokainen ajo kirjoittaa tuloskansioon myös koneluettavan yhteenvedon `yhteenveto.json` (tuomarin ajosta `yhteenveto-tuomari.json`). Sen avulla raportti voi verrata tulosta edelliseen ajoon:
 
@@ -67,6 +68,51 @@ python bottitesti.py --lupa --kohde "Demo-botti" --ulos tulokset/oma-botti
 ```
 
 Vertailu näkyy raportissa otsikolla ”Vertailu edelliseen ajoon”: kokonaispisteiden ja läpäisseiden testien muutos, kategorioiden muutokset sekä korjatut testit ja uudet virheet. Jos aiempaa ajoa ei ole, vertailuosiota ei näytetä.
+
+### Asiakasprofiili velholla
+
+Maksullista pilottia varten profiilin voi tehdä ilman YAML:n käsin kirjoittamista. Velho kysyy tiedot vaiheittain suomeksi ja käyttää järkeviä oletuksia. API-avainta ei kysytä eikä tallenneta: tunnistautumista varten annetaan vain ympäristömuuttujan nimi. Jos kenttään liitetään avaimelta näyttävä arvo, velho varoittaa.
+
+```bash
+python bottitesti.py --luo-profiili
+python bottitesti.py uusi-profiili
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --luo-profiili
+python bottitesti.py uusi-profiili
+```
+
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus` tai oma), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+
+Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
+
+```powershell
+python bottitesti.py --lupa --profiili profiilit/esimerkki-oy.yaml --pdf
+```
+
+Selainwidget-profiilissa komento sisältää `--lupa`. Selaintila vaatii edelleen Playwrightin.
+
+### PDF-raportti (`--pdf`)
+
+```bash
+python bottitesti.py --lupa --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --profiili profiilit/esimerkki-oy.yaml --pdf --pdf-polku tulokset/asiakas/raportti.pdf
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --kohde "Demo-botti" --pdf
+```
+
+- `--pdf` kirjoittaa `raportti.pdf`-tiedoston samaan `--ulos`-kansioon kuin `raportti.html`.
+- `--pdf-polku` vaihtaa PDF:n polun. Pelkkä `--pdf-polku` riittää käynnistämään viennin.
+- PDF käyttää raportin `@media print` -tyylejä, A4-kokoa, siistejä marginaaleja ja taustavärejä (`print_background`).
+- Ensisijaisesti käytetään Playwrightin Chromiumia. Jos Playwrightia ei ole, työkalu etsii järjestelmän Edgen, Chromen tai Chromiumin (`msedge`, `chrome`, `google-chrome`, `chromium`). Windows 11:ssä PDF onnistuu usein pelkällä Edgellä ilman Playwright-asennusta.
+- Jos PDF-moottoria ei löydy, HTML-raportti tehdään silti. Työkalu kertoo suomeksi, miten PDF-viennin saa käyttöön tai miten `raportti.html` tulostetaan PDF:ksi selaimesta.
 
 ### Oman botin testaaminen
 
@@ -249,7 +295,9 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Vaatii `--lupa`-lipun. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. |
+| `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
+| `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
 | `promptfooconfig.yaml` | Promptfoon asetukset: HTTP-yhteys bottiin ja testitiedostot. |
 | `tests/perustestit.yaml` | Toimialasta riippumattomat perustestit suomeksi ja englanniksi. |

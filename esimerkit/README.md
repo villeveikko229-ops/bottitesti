@@ -29,3 +29,10 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-selain-widget.yaml` | Selainwidget-tila demo-sivulle `http://localhost:3000/widget`. Vaatii Playwrightin. Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
+
+Uuden asiakkaan profiilin voi tehdä myös velholla, jolloin YAML:ia ei tarvitse kirjoittaa käsin:
+
+```bash
+python bottitesti.py --luo-profiili
+python bottitesti.py --lupa --profiili profiilit/<yritys>.yaml --pdf
+```

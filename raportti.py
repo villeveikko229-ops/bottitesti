@@ -1140,6 +1140,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 .vuoro-fail{{background:#fff7f6;margin:0 -.4em;padding:.45em .4em .2em;border-radius:6px}}
 @media print{{
   @page{{size:A4;margin:14mm}}
+  html,body,*{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   body{{max-width:none;padding:0;font-size:10.5pt}}
   .kortti,.havainto,.korjaus,th,.badge,.palkki,.taytto{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   h2{{break-after:avoid}} .havainto,.kortti,tr,ol.top li{{break-inside:avoid}}
@@ -1150,6 +1151,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
   details.kaikki{{border:none;padding:0}}
   details.keskustelu{{border:1px solid #ddd;padding:.3em .6em;break-inside:avoid}}
   details.keskustelu .vuoro{{display:block}}
+  details > *:not(summary){{display:block!important}}
   .havainto{{padding:.4em .8em;margin:.5em 0}}
   .tuomio,.a50,.ohjepaketti,.kortti{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   td,th{{padding:4px 6px}}
