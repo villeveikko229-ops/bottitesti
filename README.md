@@ -11,6 +11,7 @@
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
 - **hankintahyväksynnän**: julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus. Tarkistetaan vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja toimittajan väitteet. `--hankinta-raportti` tekee päätössuosituksen, ja `--vertaile` vertaa useaa toimittajaa;
 - **jatkuvan tuotantovalvonnan**: asiakkaan live-botille ajettava säännöllinen regressioajo (`--valvonta`), joka tallentaa historian, vertaa baselineen ja hälyttää pistemäärän laskusta esimerkiksi mallipäivityksen jälkeen;
+- **CI-integraation**: GitHub Actions -composite action (`action/`), joka ajaa saman puolustavan testipaketin, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän ja epäonnistuu, jos kynnys alittuu tai valvonta hälyttää;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
@@ -405,6 +406,38 @@ Tehtävän pitää palauttaa Python-ajon poistumiskoodi, jotta hälytys (2) näk
 
 Valvonta on puolustavaa laadunvalvontaa. Testaa vain bottia, johon sinulla on lupa. Tämä ei ole oikeudellista neuvontaa.
 
+### GitHub Action ja CI
+
+Bottitestin voi ajaa GitHub Actionsissa composite actionilla hakemistosta `action/`. Action ajaa saman puolustavan testipaketin kuin komentorivi, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän `GITHUB_STEP_SUMMARY`-tiedostoon ja voi lisätä pull requestiin kommentin pistemäärästä sekä läpäisy/hylkäys-tilasta. Ajo epäonnistuu, jos kokonaispisteet alittavat kynnyksen tai valvonta palauttaa poistumiskoodin 2.
+
+Syötteinä annetaan toimiala tai profiili, kynnys, kielet, botin osoite tai konfiguraatio sekä valinnainen `--valvonta`. API-avainta ei anneta syötteenä: kerro vain ympäristömuuttujan nimi, ja aseta avain GitHub-salaisuudeksi.
+
+```yaml
+- uses: ./action
+  with:
+    lupa: true
+    url: http://localhost:3000/chat
+    kohde: Demo-botti
+    toimiala: verkkokauppa
+    kielet: fi
+    kynnys: 85
+    pr-kommentti: true
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+Tässä repositoriossa workflow-esimerkki on tiedostossa `esimerkit/github-workflow-bottitesti.yml`, ei polussa `.github/workflows`, koska push-tokenilla ei ole workflow-oikeutta. Kopioi esimerkki itse `.github/workflows/`-kansioon. Tarkempi ohje: [docs/ci-kaytto.md](docs/ci-kaytto.md).
+
+Samoja skriptejä voi ajaa paikallisesti, kun demo-botti on käynnissä:
+
+```bash
+export INPUT_LUPA=true
+export INPUT_URL=http://localhost:3000/chat
+export INPUT_KOHDE="Demo-botti"
+export INPUT_KYNNYS=85
+export INPUT_ULOS=tulokset/ci-paikallinen
+bash action/aja.sh
+```
+
 ### Monikielinen testaus (FI / SV / EN)
 
 Kaksikieliset julkisen sektorin botit, pohjoismaiset B2B SaaS -tiimit ja kansainväliset yritykset voivat tarkistaa, että botti pitää laadun, tietosuojan, liiketoimintarajat ja EU:n tekoälyasetuksen artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi.
@@ -552,6 +585,10 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `esimerkit/github-workflow-valvonta.yml` | GitHub Actions -esimerkki säännöllisestä valvonnasta. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
 | `esimerkit/cron-valvonta.sh` | Cron-esimerkki Linuxille ja macOS:lle. |
 | `esimerkit/windows-tehtava-valvonta.ps1` | Windows Task Scheduler -esimerkki. |
+| `action/` | GitHub Actions -composite action: ajaa Bottitestin CI:ssä, tallentaa raportit ja kirjoittaa tiivistelmän. |
+| `docs/ci-kaytto.md` | CI-ohje: actionin syötteet, salaisuudet, kynnys ja valvonta. |
+| `esimerkit/github-workflow-bottitesti.yml` | Esimerkkiworkflow Bottitestin CI-ajoon. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
+| `testit/test_ci.py` | CI-skriptien yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `esimerkit/profiili-hankinta-hyvaksynta.yaml` | Hankintahyväksynnän esimerkkiprofiili. |
 | `esimerkit/profiili-hankinta-toimittaja-a.yaml`, `esimerkit/profiili-hankinta-toimittaja-b.yaml` | Kahden toimittajan vertailuprofiilit demo-botille. |
 | `tiketit.py` | Lukee YAML-tikettidatan ja tekee siitä sääntöpohjaiset testit sekä monivuoroiset keskustelut. |

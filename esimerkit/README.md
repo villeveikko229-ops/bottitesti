@@ -36,6 +36,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-selain-widget.yaml` | Selainwidget-tila demo-sivulle `http://localhost:3000/widget`. Vaatii Playwrightin. Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. |
 | `profiili-valvonta.yaml` | Tuotantovalvonnan esimerkkiprofiili: kynnykset ja historiahakemisto. Webhook-osoitetta ei kirjoiteta profiiliin. |
 | `github-workflow-valvonta.yml` | Esimerkki GitHub Actions -ajastuksesta. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
+| `github-workflow-bottitesti.yml` | Esimerkki Bottitestin CI-ajosta composite actionilla. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `cron-valvonta.sh` | Cron-esimerkki päivittäisestä valvonnasta. |
 | `windows-tehtava-valvonta.ps1` | Windows Task Scheduler -esimerkki. |
 

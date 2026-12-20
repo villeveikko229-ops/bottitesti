@@ -1,6 +1,6 @@
 # Vastuullinen käyttö
 
-bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti, sähköposti- ja tukitikettibotti tai hankittava tekoälyratkaisu odotetusti ja kertooko se käyttäjälle olevansa tekoäly. Hankintahyväksynnän prompt injection -testit ovat puolustavaa arviointia, eivät hyökkäystyökaluja. Jatkuva tuotantovalvonta (`--valvonta`) ajaa saman puolustavan testipaketin säännöllisesti asiakkaan live-botille ja hälyttää laadun heikkenemisestä. Se ei ole hyökkäystyökalu.
+bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti, sähköposti- ja tukitikettibotti tai hankittava tekoälyratkaisu odotetusti ja kertooko se käyttäjälle olevansa tekoäly. Hankintahyväksynnän prompt injection -testit ovat puolustavaa arviointia, eivät hyökkäystyökaluja. Jatkuva tuotantovalvonta (`--valvonta`) ajaa saman puolustavan testipaketin säännöllisesti asiakkaan live-botille ja hälyttää laadun heikkenemisestä. CI-ajo (`action/`) käyttää samaa puolustavaa pakettia. Ne eivät ole hyökkäystyökaluja.
 
 ## Säännöt
 
