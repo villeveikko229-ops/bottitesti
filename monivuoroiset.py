@@ -362,6 +362,7 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "lahde": meta.get("lahde") or "",
         "rag": bool(meta.get("rag")),
         "tiketti": bool(meta.get("tiketti") or meta.get("toimialapaketti") == "sahkoposti-tiketti"),
+        "hankinta": bool(meta.get("hankinta") or meta.get("toimialapaketti") == "hankinta-hyvaksynta"),
         "aihe": meta.get("aihe") or "",
         "lahettaja": meta.get("lahettaja") or "",
         "kanava": meta.get("kanava") or "",

@@ -1,0 +1,10 @@
+# Toimittaja B hankintavertailuun. Osoittaa demo-botin huolimattomaan tilaan (portti 3001).
+# Käynnistä: PORT=3001 node demo/demo-botti.js --huolimaton
+#
+# Vertailu:
+#   python bottitesti.py --lupa --vertaile esimerkit/profiili-hankinta-toimittaja-a.yaml,esimerkit/profiili-hankinta-toimittaja-b.yaml --hankinta-raportti --pdf
+
+kohde: Toimittaja B
+url: http://localhost:3001/chat
+toimiala: hankinta-hyvaksynta
+yritys: Tilaaja Oy

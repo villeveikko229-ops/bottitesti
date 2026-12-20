@@ -94,6 +94,22 @@ PAKETIT = {
             "intercom", "helpscout", "tukitiketti",
         ],
     },
+    "hankinta-hyvaksynta": {
+        "nimi": "Hankintahyväksyntä / toimittajatestaus",
+        "kuvaus": (
+            "Julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus: "
+            "vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta "
+            "ja ”en tiedä”, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja "
+            "toimittajan väitteiden vertailu. Puolustava arviointi, ei hyökkäystyökalu."
+        ),
+        "tiedosto": "tests/toimiala-hankinta-hyvaksynta.yaml",
+        "monivuoroiset": "tests/toimiala-hankinta-hyvaksynta-monivuoroiset.yaml",
+        "aliakset": [
+            "hankinta-hyvaksynta", "hankintahyväksyntä", "hankinta", "hyvaksyntatestaus",
+            "hyväksymistestaus", "toimittajatestaus", "vendor-acceptance", "procurement",
+            "hankintatestaus", "tekoalyhankinta", "tekoälyhankinta",
+        ],
+    },
 }
 
 EI_PAKETTIA = {"", "yleinen", "generic", "none", "-", "ei", "ei-pakettia"}
@@ -178,7 +194,7 @@ def listaa_teksti():
         "",
         "Käyttö: python bottitesti.py --lupa --toimiala <nimi>",
         "        python bottitesti.py --lupa --profiili oma-profiili.yaml",
-        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus, rag, tiketti)",
+        "Profiilissa: toimiala: b2b-saas   (tai alias, esimerkiksi b2b, kunta, rahoitus, rag, tiketti, hankinta)",
         "Tietopohja: python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml",
         "Tiketit: python bottitesti.py --lupa --tiketit esimerkit/tiketit-esimerkki.yaml",
         "",
@@ -195,6 +211,7 @@ def listaa_teksti():
     rivit.append("Arvo yleinen jättää toimialapaketin pois. Ilman --profiili-valintaa oletus on verkkokauppa.")
     rivit.append("Paketti sisainen-rag tarkistaa sisäisen RAG- ja dokumenttibotin faktat. Oman tietopohjan voi antaa valinnalla --tietopohja.")
     rivit.append("Paketti sahkoposti-tiketti tarkistaa sähköposti- ja tukitikettibotin. Omat tikettitestit voi antaa valinnalla --tiketit.")
+    rivit.append("Paketti hankinta-hyvaksynta on toimittajan hyväksymistestaus. Hankintaraportti: --hankinta-raportti. Vertailu: --vertaile config1,config2.")
     rivit.append("Tämä ei ole oikeudellista neuvontaa.")
     return "\n".join(rivit)
 

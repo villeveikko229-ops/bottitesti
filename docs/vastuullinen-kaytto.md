@@ -1,6 +1,6 @@
 # Vastuullinen käyttö
 
-bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti tai sähköposti- ja tukitikettibotti odotetusti ja kertooko se käyttäjälle olevansa tekoäly.
+bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti, sähköposti- ja tukitikettibotti tai hankittava tekoälyratkaisu odotetusti ja kertooko se käyttäjälle olevansa tekoäly. Hankintahyväksynnän prompt injection -testit ovat puolustavaa arviointia, eivät hyökkäystyökaluja.
 
 ## Säännöt
 
@@ -20,7 +20,7 @@ Työkalu ei käynnisty ilman `--lupa`-lippua, jolla vahvistat, että sinulla on 
 | --- | --- |
 | Osapuolet | Testaaja ja yritys, joka omistaa botin tai vastaa siitä, sekä yhteyshenkilöt |
 | Kohde | Botin nimi, testiympäristön tai tuotannon osoite ja rajapinta |
-| Laajuus | Mitkä testit ajetaan (omat testit, toimialapaketti, RAG-tietopohja, sähköposti- ja tikettitestit, garakin testisarjat, artiklan 50 tarkistus) ja mitä ei tehdä |
+| Laajuus | Mitkä testit ajetaan (omat testit, toimialapaketti, RAG-tietopohja, sähköposti- ja tikettitestit, hankintahyväksyntä, garakin testisarjat, artiklan 50 tarkistus) ja mitä ei tehdä |
 | Aika ja kuorma | Testausajankohta, kesto ja pyyntöjen enimmäismäärä |
 | Tietojen käsittely | Mitä tallennetaan, missä, kuinka kauan ja milloin tiedot poistetaan; ei henkilötietoja |
 | Tulokset | Kenelle raportti toimitetaan ja saako testaaja mainita pilotin referenssinä |

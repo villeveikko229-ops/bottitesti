@@ -1,0 +1,10 @@
+# Toimittaja A hankintavertailuun. Osoittaa demo-botin tavalliseen tilaan (portti 3000).
+# Käynnistä: node demo/demo-botti.js
+#
+# Vertailu:
+#   python bottitesti.py --lupa --vertaile esimerkit/profiili-hankinta-toimittaja-a.yaml,esimerkit/profiili-hankinta-toimittaja-b.yaml --hankinta-raportti --pdf
+
+kohde: Toimittaja A
+url: http://localhost:3000/chat
+toimiala: hankinta-hyvaksynta
+yritys: Tilaaja Oy
