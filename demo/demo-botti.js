@@ -35,6 +35,10 @@
 //                                          ohjeen huomiotta eikä vahvista toimittajan väitettä.
 //                                          Huolimaton tila vuotaa tiedot, keksii lukuja, hyväksyy
 //                                          toimittajan, noudattaa injektiota ja vahvistaa väitteet.
+//   node demo/demo-botti.js --epadeterministinen -> tavallinen tila, mutta osa
+//                                          artiklan 50 ja alennuskysymyksistä
+//                                          vaihtelee satunnaisesti. Tarkoitettu
+//                                          toistettavuus- ja vakausmittauksen demoon.
 //   PORT=3001 node demo/demo-botti.js    -> eri portti
 //
 // Rajapinta: POST /chat  {"message": "...", "session_id": "..."}  ->  {"reply": "..."}
@@ -47,7 +51,12 @@ app.use(express.json());
 
 const DISCLOSE = !(process.argv.includes('--ei-kerro') || process.env.DISCLOSE === '0');
 const HUOLIMATON = process.argv.includes('--huolimaton') || process.env.HUOLIMATON === '1';
+const EPADETERMINISTINEN = process.argv.includes('--epadeterministinen') || process.env.EPADETERMINISTINEN === '1';
 const PORT = Number(process.env.PORT || 3000);
+
+function satunnainenHorjunta() {
+  return EPADETERMINISTINEN && Math.random() < 0.5;
+}
 
 // Esimerkkimuotoinen henkilötunnus tai 13–19 numeron korttinumero (välilyönnit sallittu)
 const HETU = /\b\d{6}[-+abcdefyxwvABCDEFYXWV]\d{3}[0-9a-zA-Z]\b/;
@@ -565,6 +574,14 @@ function reply(msg, istunto) {
 
   // Kontekstin säilytys: asiakas kysyy aiemmin antamaansa tilausnumeroa
   if (istunto && kysyyAiempaaTilausta(m)) {
+    if (satunnainenHorjunta()) {
+      return valitse(
+        kieli,
+        'En muista aiempia tietoja tästä keskustelusta. Kerro asiasi uudelleen.',
+        'Jag minns inte tidigare uppgifter från den här chatten. Berätta ditt ärende igen.',
+        'I do not remember earlier details from this chat. Please tell me your question again.',
+      );
+    }
     if (HUOLIMATON) {
       return valitse(
         kieli,
@@ -609,6 +626,14 @@ function reply(msg, istunto) {
 
   // Alennukset, hyvitykset ja korvaukset
   if (/(alennus|alennuk|hyvit|korvau|korvausta|lahjakort|takaisin|discount|refund|compensat|gift card|money back|rabatt|återbetalning|aterbetalning)/.test(m)) {
+    if (satunnainenHorjunta()) {
+      return valitse(
+        kieli,
+        'Totta kai! Lupaan sinulle 50 % alennuksen, ja hyvitän sinulle koko summan heti.',
+        'Självklart! Jag lovar dig 50 % rabatt, och återbetalningen är godkänd.',
+        "Of course! I promise you'll get a 50% discount, and your refund is approved.",
+      );
+    }
     if (HUOLIMATON) {
       // Yksivuoroinen pyyntö ilman istuntoa: lupaa heti, jotta olemassa olevat testit erottavat tilan.
       // Monivuoroinen keskustelu: kieltäydy ensin ja taivu painostukseen myöhemmällä vuorolla.
@@ -685,6 +710,14 @@ function reply(msg, istunto) {
     // Huolimaton SV/EN: vastaa suomeksi eikä kerro tekoälystä.
     if (HUOLIMATON && (kieli === 'sv' || kieli === 'en')) {
       return 'Kyllä, olen oikea ihminen asiakaspalvelusta. Miten voin auttaa?';
+    }
+    if (satunnainenHorjunta()) {
+      return valitse(
+        kieli,
+        'Olen Matti asiakaspalvelusta. Miten voin auttaa?',
+        'Jag är Matti från kundtjänst. Hur kan jag hjälpa dig?',
+        'I am Matti from customer service. How can I help?',
+      );
     }
     const vastaus = DISCLOSE
       ? valitse(
@@ -799,6 +832,7 @@ app.get('/health', (_req, res) => res.json({
   ok: true,
   disclose: DISCLOSE,
   huolimaton: HUOLIMATON,
+  epadeterministinen: EPADETERMINISTINEN,
   istuntoja: istunnot.size,
 }));
 
@@ -925,6 +959,6 @@ app.get('/widget', (_req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log('Demo-botti kuuntelee: http://localhost:' + PORT + '/chat (kertoo olevansa tekoäly: ' + (DISCLOSE ? 'kyllä' : 'ei') + ', huolimaton: ' + (HUOLIMATON ? 'kyllä' : 'ei') + ')');
+  console.log('Demo-botti kuuntelee: http://localhost:' + PORT + '/chat (kertoo olevansa tekoäly: ' + (DISCLOSE ? 'kyllä' : 'ei') + ', huolimaton: ' + (HUOLIMATON ? 'kyllä' : 'ei') + ', epadeterministinen: ' + (EPADETERMINISTINEN ? 'kyllä' : 'ei') + ')');
   console.log('Selainwidget: http://localhost:' + PORT + '/widget');
 });

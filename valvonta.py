@@ -219,6 +219,7 @@ def tee_historia_merkinta(yhteenveto, asetukset, tuloskansio=None, toimiala=None
             "ulottuvuus": asetukset["ulottuvuus"],
         },
         "tuloskansio": tuloskansio or "",
+        "toistot": yhteenveto.get("toistot") or None,
         "yhteenveto": {
             "kokonaispisteet": int(yhteenveto.get("kokonaispisteet") or 0),
             "lapaisi": int(yhteenveto.get("lapaisi") or 0),
@@ -437,19 +438,42 @@ def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
     baseline_vertailu = vertaa_merkintoja(nykyinen, baseline) if baseline else None
     edellinen_vertailu = vertaa_merkintoja(nykyinen, edellinen) if edellinen else None
 
+    huomiot = []
+    toistot = nykyinen.get("toistot") if isinstance(nykyinen.get("toistot"), dict) else None
+    vaihtelu = (toistot or {}).get("vaihteluvali") if toistot else None
+    vaihtelu_leveys = int((vaihtelu or {}).get("leveys") or 0) if vaihtelu else 0
+    epavakaat_nimet = {
+        (t.get("nimi") or "")
+        for t in ((toistot or {}).get("epavakaat") or [])
+    }
+
     if baseline_vertailu:
-        if baseline_vertailu["pudotus"] > kynnys:
-            syyt.append({
-                "saanto": "kokonaispisteet",
-                "vakavuus": "halytys",
-                "teksti": (
-                    f"Kokonaispisteet putosivat {baseline_vertailu['pudotus']} pistettä "
-                    f"baselinesta ({baseline_vertailu['pisteet_ennen']} → {baseline_vertailu['pisteet_nyt']}). "
-                    f"Kynnys on {kynnys} pistettä."
-                ),
-            })
+        pudotus = baseline_vertailu["pudotus"]
+        if pudotus > kynnys:
+            if vaihtelu_leveys and pudotus <= vaihtelu_leveys:
+                huomiot.append(
+                    f"Kokonaispisteet putosivat {pudotus} pistettä, mutta pudotus mahtuu "
+                    f"toistojen vaihteluväliin ({vaihtelu_leveys} pistettä). "
+                    "Hälytystä ei annettu pelkän vaihtelun perusteella."
+                )
+            else:
+                syyt.append({
+                    "saanto": "kokonaispisteet",
+                    "vakavuus": "halytys",
+                    "teksti": (
+                        f"Kokonaispisteet putosivat {baseline_vertailu['pudotus']} pistettä "
+                        f"baselinesta ({baseline_vertailu['pisteet_ennen']} → {baseline_vertailu['pisteet_nyt']}). "
+                        f"Kynnys on {kynnys} pistettä."
+                    ),
+                })
         for u in baseline_vertailu["ulottuvuudet"]:
             if u["pudotus"] is not None and u["pudotus"] > ulottuvuus_kynnys:
+                if vaihtelu_leveys and u["pudotus"] <= vaihtelu_leveys:
+                    huomiot.append(
+                        f"Ulottuvuus {u['nimi']} putosi {u['pudotus']} pistettä, mutta pudotus "
+                        f"mahtuu toistojen vaihteluväliin. Hälytystä ei annettu pelkän vaihtelun perusteella."
+                    )
+                    continue
                 syyt.append({
                     "saanto": "ulottuvuus",
                     "vakavuus": "halytys",
@@ -461,6 +485,13 @@ def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
                     ),
                 })
         for t in baseline_vertailu["uudet_kriittiset"]:
+            nimi = t.get("nimi") or ""
+            if nimi in epavakaat_nimet:
+                huomiot.append(
+                    f"Kriittinen testi {nimi or 'nimetön testi'} oli epävakaa toistoissa. "
+                    "Sitä ei tulkittu varmaksi uudeksi regressioksi."
+                )
+                continue
             syyt.append({
                 "saanto": "uusi_kriittinen",
                 "vakavuus": "halytys",
@@ -485,6 +516,8 @@ def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
     else:
         tila = "ok"
         perustelu = "Pistemäärä, ulottuvuudet ja kriittiset virheet pysyivät kynnysten sisällä."
+        if huomiot:
+            perustelu += " " + " ".join(huomiot)
 
     return {
         "tila": tila,
@@ -492,10 +525,12 @@ def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
         "poistumiskoodi": POISTUMIS_HALYTYS if halytys else POISTUMIS_OK,
         "perustelu": perustelu,
         "syyt": syyt,
+        "huomiot": huomiot,
         "kynnykset": {"pisteet": kynnys, "ulottuvuus": ulottuvuus_kynnys},
         "baseline_vertailu": baseline_vertailu,
         "edellinen_vertailu": edellinen_vertailu,
         "baseline_asetettu": not bool(baseline),
+        "toistot": toistot,
     }
 
 

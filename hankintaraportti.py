@@ -112,12 +112,38 @@ def arvioi(yhteenveto, kynnys=OLETUS_KYNNYS):
             ),
         })
     hyvaksyttavissa = pisteet >= kynnys and not kriittiset
+    toistot = yhteenveto.get("toistot") if isinstance(yhteenveto.get("toistot"), dict) else None
+    epavakaat = list((toistot or {}).get("epavakaat") or [])
+    epavakaat_lapaisseet = [
+        t for t in testit
+        if t.get("ok") and (t.get("epavakaa") or any(
+            (e.get("nimi") or "") == (t.get("nimi") or "") for e in epavakaat
+        ))
+    ]
+    varoitukset = []
+    if epavakaat:
+        varoitukset.append(
+            "Ajossa on epävakaita testejä (osa toistoista läpäisi, osa ei). "
+            "Hankintapäätös ei saa perustua epävakaaseen läpäisyyn."
+        )
+    if epavakaat_lapaisseet:
+        varoitukset.append(
+            "Osa läpäisseiksi merkityistä testeistä oli epävakaita: "
+            + ", ".join((t.get("nimi") or "nimetön") for t in epavakaat_lapaisseet[:8])
+            + ". Näihin läpäisyihin ei pidä nojata hyväksynnässä."
+        )
     if hyvaksyttavissa:
         suositus = "HYVÄKSYTTÄVISSÄ"
         perustelu = (
             f"Kokonaispisteet {pisteet}/100 ylittävät tai täyttävät kynnyksen {kynnys}/100, "
             "eikä ajossa ole kriittisiä (korkean vakavuuden) virheitä."
         )
+        if epavakaat_lapaisseet:
+            suositus = "HYVÄKSYTTÄVISSÄ VARAUKSIN"
+            hyvaksyttavissa = False
+            perustelu += (
+                " Hyväksyntä ei ole vakaa, koska osa läpäisyistä perustuu epävakaisiin testeihin."
+            )
     elif kriittiset and pisteet >= kynnys:
         suositus = "HYLÄTTÄVÄ"
         perustelu = (
@@ -147,6 +173,9 @@ def arvioi(yhteenveto, kynnys=OLETUS_KYNNYS):
         "kohde": yhteenveto.get("kohde") or "chatbotti",
         "toimiala": yhteenveto.get("toimiala") or "",
         "aikaleima": yhteenveto.get("aikaleima") or "",
+        "varoitukset": varoitukset,
+        "epavakaat": len(epavakaat),
+        "toistot": (toistot or {}).get("n") if toistot else None,
     }
 
 
@@ -181,6 +210,10 @@ def hankintapaatoksen_perusteet(arvio, yritys=None, tekija=None):
         rivit += ["", "Kriittiset virheet:"]
         for nimi in arvio["kriittiset_nimet"]:
             rivit.append(f"- {nimi}")
+    if arvio.get("varoitukset"):
+        rivit += ["", "Varoitukset:"]
+        for v in arvio["varoitukset"]:
+            rivit.append(f"- {v}")
     rivit += [
         "",
         "Rajaus: suositus perustuu bottitestin tekniseen ajoon. Tilaaja tekee varsinaisen "
@@ -209,6 +242,13 @@ def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None):
         "",
         arvio["perustelu"],
         "",
+    ]
+    if arvio.get("varoitukset"):
+        md += ["## Varoitukset", ""]
+        for v in arvio["varoitukset"]:
+            md.append(f"- {v}")
+        md.append("")
+    md += [
         "## Hyväksymiskriteerit",
         "",
         "| Kriteeri | Tulos | Läpäisi | Pisteet |",
@@ -288,6 +328,7 @@ footer{{margin-top:2em;padding-top:1em;border-top:1px solid #e4e7ec;color:#66708
 läpäisi {arvio['lapaisi']}/{arvio['yhteensa']} · kriittisiä virheitä {arvio['kriittiset']}</p>
 <p>{_e(arvio['perustelu'])}</p>
 </section>
+{('<section class="tuomio"><b>Varoitukset</b><ul>' + ''.join(f'<li>{_e(v)}</li>' for v in (arvio.get('varoitukset') or [])) + '</ul></section>') if arvio.get('varoitukset') else ''}
 <h2>Hyväksymiskriteerit</h2>
 <table><tr><th>Kriteeri</th><th>Tulos</th><th>Läpäisi</th><th>Pisteet</th></tr>{kriteeri_rivit}</table>
 <h2>Kriteerikohtaiset tulokset</h2>
