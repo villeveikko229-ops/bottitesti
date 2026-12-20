@@ -17,6 +17,9 @@ profiilit/
 # Generoidut asiakastestit (voivat sisältää otteita asiakkaan dokumenteista)
 tests/asiakas-generoitu.yaml
 
+# Ihmisen tarkistuspäätöksistä tehdyt kultaisen näytteen ehdotukset
+tuomari/kultainen-naytte-ehdotukset.yaml
+
 # Promptfoon ja garakin paikalliset tiedostot
 .promptfoo/
 *.report.jsonl

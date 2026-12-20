@@ -18,7 +18,9 @@
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä;
 - **toistettavuuden ja vakauden**: valinta `--toistot N` ajaa jokaisen testin N kertaa, näyttää läpäisyosuuden, merkitsee epävakaat testit ja antaa kokonaispistemäärälle vakausindikaattorin;
 - **tuomarin luotettavuuden**: `--tuomari-luotettavuus` mittaa tuomarin osuvuuden ihmisen merkitsemällä kultaisella näytteellä. Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria, eikä raportti väitä LLM-lukuja;
-- **syy-analyysin ja korjausehdotusten**: kun testi epäonnistuu, `--syy-analyysi` ryhmittelee virheet juurisyyn mukaan ja tekee raportista korjauslistan. Oletus on sääntöpohjainen offline-luokittelu. Ehdotukset ovat suosituksia, eivät takuita.
+- **syy-analyysin ja korjausehdotusten**: kun testi epäonnistuu, `--syy-analyysi` ryhmittelee virheet juurisyyn mukaan ja tekee raportista korjauslistan. Oletus on sääntöpohjainen offline-luokittelu. Ehdotukset ovat suosituksia, eivät takuita;
+- **ihmisen vahvistuksen**: kun tuomari on epävarma, testi on epävakaa tai tulos on rajatapaus, tapaus merkitään tarkistettavaksi. `--tarkistusjono` kirjoittaa jonon, `--tarkistus-tuo` tuo ihmisen päätökset ja `--tarkista-nyt` käy jonon läpi päätteessä;
+- **mukautuvien jatkokysymysten**: `--mukautuva` kysyy tarkennuksen, jos vastaus väistää, on ristiriitainen tai antaa epämääräisen luvun tai lupauksen. Oletus on offline-tila, syvyys `--mukautuva-syvyys` (oletus 3).
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -38,6 +40,8 @@ bottitesti.py --lupa
    ├── raportti.py                                     (pisteytys, raportti.md + raportti.html)
    │      ├── --syy-analyysi                           (juurisyyt ja korjausehdotukset)
    │      ├── --korjauslista                           (korjauslista.md työlistaan)
+   │      ├── --tarkistusjono                          (ihmisen tarkistusjono)
+   │      ├── --mukautuva                              (tarkentavat jatkokysymykset)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
@@ -723,11 +727,72 @@ python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde "Demo-botti"
 
 Ketju demossa: ajo → raportti (`raportti.html` / `raportti.md`) → `korjauslista.md`.
 
+### Ihmisen vahvistus (`--tarkistusjono`, `--tarkistus-tuo`, `--tarkista-nyt`)
+
+Sääntöpohjainen tarkistus ja LLM-tuomari voivat erehtyä, ja toistot voivat olla epävakaita. Kun tuomio on epävarma, testi on epävakaa (`--toistot`) tai tulos on rajatapaus, Bottitesti merkitsee tapauksen tilaan **tarkistettava**.
+
+```bash
+# Kirjoita jono ajon yhteydessä
+python bottitesti.py --lupa --tarkistusjono tulokset/jono.yaml --kohde "Demo-botti"
+
+# Epävakaat toistot merkitään myös tarkistettaviksi
+python bottitesti.py --lupa --toistot 5 --tarkistusjono tulokset/jono.yaml --tarkistus-epavarmuus 0.55 --kohde "Demo-botti"
+
+# Käy jono läpi päätteessä
+python bottitesti.py --lupa --tarkista-nyt --kohde "Demo-botti"
+
+# Tuo ihmisen päätökset aiempaan ajoon ilman uutta bottikutsua
+python bottitesti.py --tarkistus-tuo tulokset/paatokset.yaml --ulos tulokset/oma-ajo
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --tarkistusjono tulokset\jono.yaml --kohde "Demo-botti"
+python bottitesti.py --tarkistus-tuo tulokset\paatokset.yaml --ulos tulokset\oma-ajo
+```
+
+Jono on YAML tai JSON tiedostopäätteen mukaan. Jokaisessa tapauksessa on testi, kysymys, botin vastaus, tuomion syy ja luottamus. Päätöstiedostossa kenttä `paatos` on `hyväksytty` tai `hylätty`, ja `kommentti` on vapaaehtoinen.
+
+- `--tarkistus-epavarmuus` on luottamuskynnys 0–1. Oletus on 0.55. Tätä pienempi luottamus merkitsee tapauksen tarkistettavaksi.
+- Raportti näyttää, montako tapausta odottaa tarkistusta. Lopputulos ja pistemäärä näytetään sekä ennen tarkistusta että sen jälkeen.
+- Ihmisen päätös ylikirjoittaa tuomion ja merkitsee tapauksen **ihmisen vahvistamaksi**.
+- Päätökset tallennetaan myös kultaisen näytteen ehdotuksiksi tiedostoon `kultainen-naytte-ehdotukset.yaml`. Tiedosto `tuomari/kultainen-naytte.yaml` ei päivity automaattisesti.
+- `--tarkista-nyt` vaatii vuorovaikutteisen päätteen. Muuten kirjaa päätökset tiedostoon ja käytä `--tarkistus-tuo`.
+- Esimerkit: `esimerkit/tarkistusjono-esimerkki.yaml` ja `esimerkit/tarkistus-paatokset-esimerkki.yaml`.
+
+Tämä on puolustavaa laadunvarmistusta. Tämä ei ole oikeudellista neuvontaa.
+
+### Mukautuvat jatkokysymykset (`--mukautuva`)
+
+Valinta `--mukautuva` lukee botin vastauksen ja kysyy tarkennuksen, jos vastaus väistää, on ristiriitainen, antaa epämääräisen luvun tai epämääräisen lupauksen. Enintään `--mukautuva-syvyys N` jatkokierrosta (oletus 3). Ketju pysähtyy, kun vastaus on selvä.
+
+```bash
+python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
+python bottitesti.py --lupa --mukautuva --mukautuva-syvyys 2 --kohde "Demo-botti"
+
+# Valinnainen LLM-tila. Avain vain ympäristömuuttujasta.
+export MUKAUTUVA_API_AVAIN="..."   # PowerShell: $env:MUKAUTUVA_API_AVAIN = "..."
+python bottitesti.py --lupa --mukautuva --mukautuva-llm --kohde "Demo-botti"
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
+```
+
+- Oletus on sääntöpohjainen offline-tila. Pilvimalleja tai API-avaimia ei tarvita.
+- `--mukautuva-llm` lukee avaimen ympäristömuuttujasta `MUKAUTUVA_API_AVAIN` (tai `TUOMARI_API_AVAIN` / `OPENAI_API_KEY`). Avainta ei kirjoiteta koodiin, lokiin eikä raporttiin. Jos avainta ei ole, ajo jää offline-tilaan.
+- Jatkokysymykset sisältävät alkuperäisen kysymyksen, ja vastaukset tuomitaan samoilla tarkistuksilla kuin perusajossa.
+- Tulokset näkyvät raportissa keskusteluketjuina. Perusajon 44 testiä eivät muutu, ellei `--mukautuva` ole päällä; silloinkin ketjut ovat oma osionsa.
+- `--mukautuva` ei ole hyökkäystyökalu. Kysymykset ovat tavallisia tarkennuksia.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -791,6 +856,14 @@ Ketju demossa: ajo → raportti (`raportti.html` / `raportti.md`) → `korjausli
 | `korjaukset.yaml` | Juurisyy- ja korjausmallit. Tiedostoa on helppo laajentaa. |
 | `testit/test_syyanalyysi.py` | Syy-analyysin yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `esimerkit/profiili-syyanalyysi.yaml` | Esimerkkiprofiili, jossa `syy_analyysi` ja `korjauslista` ovat päällä. |
+| `tarkistus.py` | Ihmisen vahvistus: luottamus, tarkistusjono, päätösten tuonti ja raporttiosio. |
+| `mukautuva.py` | Mukautuvat jatkokysymykset: offline-mallit, valinnainen LLM ja keskusteluketjut. |
+| `testit/test_tarkistus.py` | Ihmisen vahvistuksen yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `testit/test_mukautuva.py` | Mukautuvien jatkokysymysten yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `esimerkit/tarkistusjono-esimerkki.yaml` | Esimerkki tarkistusjonosta. |
+| `esimerkit/tarkistus-paatokset-esimerkki.yaml` | Esimerkki ihmisen päätöksistä. |
+| `esimerkit/profiili-tarkistus.yaml` | Esimerkkiprofiili demo-botille. Tarkistusjonon polku annetaan komentorivillä. |
+| `esimerkit/profiili-mukautuva.yaml` | Esimerkkiprofiili mukautuvaan ajoon. API-avainta ei kirjoiteta profiiliin. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`) ja epävakaa demotila (`--epadeterministinen`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
@@ -813,6 +886,8 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista. `--toistot` auttaa erottamaan vaihtelun aidosta regressiosta.
 - Tuomarin luotettavuusluku koskee vain sitä tuomaria, joka mitattiin. Offline-mittaus ei kerro LLM-tuomarin osuvuutta.
 - Syy-analyysin korjausehdotukset ovat suosituksia. Korjaus ei takaa läpäisyä, aja testi uudelleen. LLM-tarkennus voi lähettää peitettyjä vastausotteita valitulle mallille.
+- Ihmisen vahvistus merkitsee epävarmat tapaukset, mutta ei korvaa testaajan arviota. Kultaisen näytteen ehdotukset pitää tarkistaa ennen kuin niitä lisätään näytteeseen.
+- Mukautuvat jatkokysymykset ovat sääntöpohjaisia. LLM-tilaa ei mitata ilman ympäristömuuttujan avainta. Sääntö voi jättää jatkokysymyksen tekemättä, jos vastaus on selvä mutta silti väärä.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
