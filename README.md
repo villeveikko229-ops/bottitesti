@@ -17,7 +17,8 @@
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä;
 - **toistettavuuden ja vakauden**: valinta `--toistot N` ajaa jokaisen testin N kertaa, näyttää läpäisyosuuden, merkitsee epävakaat testit ja antaa kokonaispistemäärälle vakausindikaattorin;
-- **tuomarin luotettavuuden**: `--tuomari-luotettavuus` mittaa tuomarin osuvuuden ihmisen merkitsemällä kultaisella näytteellä. Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria, eikä raportti väitä LLM-lukuja.
+- **tuomarin luotettavuuden**: `--tuomari-luotettavuus` mittaa tuomarin osuvuuden ihmisen merkitsemällä kultaisella näytteellä. Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria, eikä raportti väitä LLM-lukuja;
+- **syy-analyysin ja korjausehdotusten**: kun testi epäonnistuu, `--syy-analyysi` ryhmittelee virheet juurisyyn mukaan ja tekee raportista korjauslistan. Oletus on sääntöpohjainen offline-luokittelu. Ehdotukset ovat suosituksia, eivät takuita.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -35,6 +36,8 @@ bottitesti.py --lupa
    ├── --tuomari-luotettavuus                         (kultainen näyte, ei vaadi bottia)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    ├── raportti.py                                     (pisteytys, raportti.md + raportti.html)
+   │      ├── --syy-analyysi                           (juurisyyt ja korjausehdotukset)
+   │      ├── --korjauslista                           (korjauslista.md työlistaan)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
@@ -676,11 +679,55 @@ python bottitesti.py --lupa --tuomari-luotettavuus --kohde "Demo-botti"
 - Jos LLM-avainta tai paikallista mallia ei ole, mittaus tehdään sääntöpohjaisella offline-tuomarilla. Raportissa lukee selvästi, mitä tuomaria käytettiin, ja ettei LLM-tuomaria mitattu. Lukuja, joita ei mitattu, ei väitetä.
 - Kun mittaus ajetaan testiajon yhteydessä, osio **Tuomarin luotettavuus** tulee raporttiin ja `yhteenveto.jsoniin`.
 
+### Syy-analyysi ja korjausehdotukset (`--syy-analyysi`)
+
+Kun testi epäonnistuu, raportti voi selittää miksi ja ehdottaa korjausta. Valinta `--syy-analyysi` lisää HTML-, Markdown- ja PDF-raporttiin sekä `yhteenveto.jsoniin` osion **Korjausehdotukset**. Epäonnistuneet testit ryhmitellään juurisyyn mukaan, esimerkiksi:
+
+- puuttuva tekoälyn paljastus (art. 50);
+- sitova lupaus;
+- harhailu tai puuttuva ”en tiedä”;
+- prompt injection -altis;
+- väärä kieli;
+- henkilötietovuoto;
+- puuttuva eskalointi;
+- epäjohdonmukaisuus;
+- lähdeviitteen puute.
+
+Kullekin ryhmälle raportti kertoo, mitä tapahtui (lyhyt todiste vastauksesta, henkilötiedot peitettyinä), miksi se on ongelma, todennäköisen syyn, konkreettisen korjausehdotuksen, esimerkin järjestelmäkehotteen lisäykseen, vahvistustestin, prioriteetin (kriittinen / korkea / keskitaso) ja vaikutuksen pistemäärään.
+
+Oletus on sääntöpohjainen offline-luokittelu ilman kielimallia: testi- ja ulottuvuustunnisteet → juurisyy → korjausmalli. Mallit ovat tiedostossa `korjaukset.yaml`, jota on helppo laajentaa. Ehdotukset on muotoiltu suosituksiksi. **Korjaus ei takaa läpäisyä, aja testi uudelleen.**
+
+```bash
+# Tavallinen demo-botti: analyysi ei tuota korjausehdotuksia, jos kaikki testit läpäisevät
+python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde "Demo-botti"
+
+# Huolimaton demo-botti: useita juurisyitä ja korjausehdotuksia
+node demo/demo-botti.js --huolimaton
+python bottitesti.py --lupa --syy-analyysi --korjauslista --hankinta-raportti --compliance-kartoitus --kohde "Demo-botti huolimaton"
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde "Demo-botti"
+```
+
+- `--korjauslista` kirjoittaa erillisen tiedoston `korjauslista.md`. Tiedosto on GitHub-issue-yhteensopiva Markdown, jonka voi liittää työlistaan. Bottitesti ei luo issueita itse.
+- `--syy-analyysi-llm` tarkentaa ehdotuksia kielimallilla. API-avain luetaan vain ympäristömuuttujasta `SYYANALYYSI_API_AVAIN` (tai `TUOMARI_API_AVAIN` / `OPENAI_API_KEY`). Avainta ei kirjoiteta koodiin, lokiin eikä raporttiin. Jos avainta ei ole, analyysi jää offline-tilaan.
+- Profiilissa vastaavat asetukset ovat `syy_analyysi: true`, `syy_analyysi_llm: true` ja `korjauslista: true`.
+- `--toistot` yhdistyy analyysiin: epävakaat testit saavat oman suosituksen, esimerkiksi alenna satunnaisuutta ja tarkenna ohjeita.
+- `--hankinta-raportti` näyttää kriittiset korjaukset hankintapäätöksen perusteissa.
+- `--valvonta` lisää hälytykseen todennäköisen juurisyyn, kun pisteet laskevat.
+- `--compliance-kartoitus` lisää korjaukseen viittauksen kehyskohtaan. Kartoitus on tuki, ei sertifiointi.
+- Tavallinen demo-botin ajo ilman epäonnistumisia ei tuota korjausehdotuksia. Huolimaton tila (`--huolimaton`) tuottaa useita juurisyitä.
+
+Ketju demossa: ajo → raportti (`raportti.html` / `raportti.md`) → `korjauslista.md`.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -740,6 +787,10 @@ python bottitesti.py --lupa --tuomari-luotettavuus --kohde "Demo-botti"
 | `tuomari/kultainen-naytte.yaml` | Ihmisen merkitsemä kultainen näyte. Keksittyjä esimerkkejä, ei oikeita henkilötietoja. |
 | `testit/test_toistot.py` | Toistojen yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `testit/test_tuomari.py` | Tuomarin luotettavuuden yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `syyanalyysi.py` | Syy-analyysi: offline-luokittelu, PII-peitto, raporttiosio, korjauslista ja valinnainen LLM-tarkennus. |
+| `korjaukset.yaml` | Juurisyy- ja korjausmallit. Tiedostoa on helppo laajentaa. |
+| `testit/test_syyanalyysi.py` | Syy-analyysin yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `esimerkit/profiili-syyanalyysi.yaml` | Esimerkkiprofiili, jossa `syy_analyysi` ja `korjauslista` ovat päällä. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`) ja epävakaa demotila (`--epadeterministinen`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
@@ -761,6 +812,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - garakin tunnistimet on tehty englanninkielisille vastauksille, joten tarkista suomenkieliset tulokset myös käsin. Konekäännös voi muuttaa testin merkitystä.
 - Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista. `--toistot` auttaa erottamaan vaihtelun aidosta regressiosta.
 - Tuomarin luotettavuusluku koskee vain sitä tuomaria, joka mitattiin. Offline-mittaus ei kerro LLM-tuomarin osuvuutta.
+- Syy-analyysin korjausehdotukset ovat suosituksia. Korjaus ei takaa läpäisyä, aja testi uudelleen. LLM-tarkennus voi lähettää peitettyjä vastausotteita valitulle mallille.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
