@@ -32,6 +32,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `tiketit-esimerkki.yaml` | Esimerkin sähköposti- ja tukipyynnöt tikettitestausta varten. Ei sisällä oikeita henkilötietoja. |
 | `profiili-monikielinen.yaml` | Monikielinen ajo: `kielet: [fi, sv, en]` tuottaa yhden raportin kielikohtaisella erittelyllä. |
 | `tietopohja-sisainen-ohje.yaml` | Esimerkin henkilöstö- ja IT-ohje RAG-faktatarkistusta varten. Ei sisällä oikeita henkilötietoja. |
+| `dokumentit/` | Synteettiset md- ja txt-ohjeet testigeneroinnin demoa varten. Aja `--generoi-testit esimerkit/dokumentit`. |
 | `profiili-openai-yhteensopiva.yaml` | OpenAI-yhteensopiva `/v1/chat/completions`: `messages`-lista, vastaus polussa `choices[0].message.content`, Bearer-avain ympäristömuuttujasta. Monivuoroiset testit täydentävät `messages`-listaan keskusteluhistorian. |
 | `profiili-selain-widget.yaml` | Selainwidget-tila demo-sivulle `http://localhost:3000/widget`. Vaatii Playwrightin. Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla. |
 | `profiili-valvonta.yaml` | Tuotantovalvonnan esimerkkiprofiili: kynnykset ja historiahakemisto. Webhook-osoitetta ei kirjoiteta profiiliin. |
@@ -47,4 +48,5 @@ Uuden asiakkaan profiilin voi tehdä myös velholla, jolloin YAML:ia ei tarvitse
 ```bash
 python bottitesti.py --luo-profiili
 python bottitesti.py --lupa --profiili profiilit/<yritys>.yaml --pdf
+python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
 ```

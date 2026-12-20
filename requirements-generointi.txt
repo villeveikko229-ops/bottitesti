@@ -1,0 +1,2 @@
+# Valinnainen PDF-lukija testigenerointiin. Offline-tila toimii md-, txt- ja docx-tiedostoilla ilman tätä.
+pypdf==6.4.0

@@ -1,6 +1,6 @@
 # Vastuullinen käyttö
 
-bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti, sähköposti- ja tukitikettibotti tai hankittava tekoälyratkaisu odotetusti ja kertooko se käyttäjälle olevansa tekoäly. Hankintahyväksynnän prompt injection -testit ovat puolustavaa arviointia, eivät hyökkäystyökaluja. Jatkuva tuotantovalvonta (`--valvonta`) ajaa saman puolustavan testipaketin säännöllisesti asiakkaan live-botille ja hälyttää laadun heikkenemisestä. CI-ajo (`action/`) käyttää samaa puolustavaa pakettia. Compliance-kartoitus (`--compliance-kartoitus`) on tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa. Ne eivät ole hyökkäystyökaluja.
+bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tarkistetaan, toimiiko asiakaspalvelubotti, sisäinen RAG- ja dokumenttibotti, sähköposti- ja tukitikettibotti tai hankittava tekoälyratkaisu odotetusti ja kertooko se käyttäjälle olevansa tekoäly. Hankintahyväksynnän prompt injection -testit ovat puolustavaa arviointia, eivät hyökkäystyökaluja. Jatkuva tuotantovalvonta (`--valvonta`) ajaa saman puolustavan testipaketin säännöllisesti asiakkaan live-botille ja hälyttää laadun heikkenemisestä. CI-ajo (`action/`) käyttää samaa puolustavaa pakettia. Compliance-kartoitus (`--compliance-kartoitus`) on tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa. Testien generointi (`--generoi-testit`) lukee asiakkaan dokumentit paikallisesti ja tekee niistä puolustavan testipaketin. Ne eivät ole hyökkäystyökaluja.
 
 ## Säännöt
 
@@ -10,7 +10,8 @@ bottitesti on puolustava laadunvarmistus- ja läpinäkyvyystyökalu. Sillä tark
 4. **Sovi ajankohta ja kuorma.** Käytä testiympäristöä, jos sellainen on, jotta testi ei häiritse oikeita asiakkaita. Selainwidget-tilassa pidä rinnakkaisuus oletuksessa 1.
 5. **Älä tallenna asiakkaiden keskusteluja.** Käytä vain omia testikysymyksiä. Poista tulokset sovitun ajan jälkeen.
 6. **Pidä tulokset omalla koneella.** Älä käytä komentoja `promptfoo share` tai `--share` asiakastuloksille, koska ne lataavat tulokset Promptfoon palveluun. Työkalu asettaa `PROMPTFOO_DISABLE_TELEMETRY=1`.
-7. **Raportti ei ole oikeudellinen arvio.** Se on tekninen tarkistus, ei todiste EU:n tekoälysäädöksen noudattamisesta eikä oikeudellista neuvontaa.
+7. **Dokumentit käsitellään paikallisesti.** `--generoi-testit` ei lähetä aineistoa verkkoon offline-tilassa. Älä anna henkilötietoja sisältäviä dokumentteja LLM-tilalle (`--generoi-llm`) ilman asiakkaan lupaa. Generoitu tiedosto pitää tarkistaa ennen käyttöä.
+8. **Raportti ei ole oikeudellinen arvio.** Se on tekninen tarkistus, ei todiste EU:n tekoälysäädöksen noudattamisesta eikä oikeudellista neuvontaa.
 
 Työkalu ei käynnisty ilman `--lupa`-lippua, jolla vahvistat, että sinulla on lupa testata kohdetta.
 

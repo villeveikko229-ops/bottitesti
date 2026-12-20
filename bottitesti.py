@@ -15,6 +15,7 @@ Esimerkkejä:
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
   python bottitesti.py --valvonta-raportti
   python bottitesti.py --lupa --compliance-kartoitus --kohde "Demo-botti"
+  python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1265,7 +1266,8 @@ def main():
             "Tuotantovalvonta:      python bottitesti.py --lupa --valvonta --profiili asiakas.yaml\n"
             "Valvonnan trendi:      python bottitesti.py --valvonta-raportti\n"
             "Compliance-kartoitus:  python bottitesti.py --lupa --compliance-kartoitus --pdf\n"
-            "Velho, --listaa-toimialat, --listaa-kielet ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Testien generointi:    python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1358,6 +1360,12 @@ def main():
     ap.add_argument("--compliance-kartoitus", action="store_true",
                     help="kartoita testitulokset kehyksiin EU AI Act art. 50, OWASP Top 10 for LLM Applications, "
                          "ISO/IEC 42001 ja NIST AI RMF (tuki kartoituksille, ei sertifiointi)")
+    ap.add_argument("--generoi-testit", default=None, metavar="KANSIO-TAI-TIEDOSTO",
+                    help="generoi Bottitestin YAML-testipaketti asiakkaan dokumenteista "
+                         "(md, txt, pdf, docx). Ei vaadi --lupa-lippua eikä lähetä dataa verkkoon offline-tilassa")
+    ap.add_argument("--generoi-llm", action="store_true",
+                    help="täydennä generointia valinnaisella LLM:llä. API-avain vain ympäristömuuttujasta "
+                         "GENEROINTI_API_AVAIN. Älä käytä henkilötietoja sisältäviin dokumentteihin ilman lupaa")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1375,8 +1383,15 @@ def main():
         from asiakasvelho import aja_velho
         aja_velho()
         return
+    if a.generoi_testit or a.komento in ("generoi-testit",):
+        from generointi import aja_generointi
+        lahde = a.generoi_testit
+        if not lahde:
+            sys.exit("Anna dokumenttikansio tai tiedosto: --generoi-testit KANSIO_TAI_TIEDOSTO")
+        aja_generointi(lahde, ulos=a.ulos, llm=bool(a.generoi_llm))
+        return
     if a.komento:
-        sys.exit(f"Tuntematon komento: {a.komento}. Käytä --luo-profiili tai uusi-profiili, tai katso --help.")
+        sys.exit(f"Tuntematon komento: {a.komento}. Käytä --luo-profiili, uusi-profiili tai --generoi-testit, tai katso --help.")
 
     if a.valvonta_aseta_baseline:
         a.valvonta = True

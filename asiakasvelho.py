@@ -290,6 +290,28 @@ def keraa_tiedot():
             "Tietopohjan YAML-polku (tyhjä = käytä valmista sisäistä RAG-pakettia)",
             "esimerkit/tietopohja-sisainen-ohje.yaml",
         )
+    if kysy_kylla("Generoidaanko testit dokumenteistasi? (kansio tai md/txt/pdf/docx)", oletus=False):
+        dokumentit = kysy(
+            "Dokumenttikansio tai tiedosto",
+            "esimerkit/dokumentit",
+            pakollinen=True,
+        )
+        ulos = kysy("Generoidun testipaketin polku", "tests/asiakas-generoitu.yaml", pakollinen=True)
+        llm = kysy_kylla(
+            "Käytetäänkö valinnaista LLM-tilaa? Offline-tila ei lähetä dokumentteja verkkoon",
+            oletus=False,
+        )
+        if llm:
+            print(
+                "Varoitus: älä anna henkilötietoja sisältäviä dokumentteja LLM-tilalle ilman asiakkaan lupaa. "
+                "API-avain luetaan vain ympäristömuuttujasta GENEROINTI_API_AVAIN.",
+                flush=True,
+            )
+        from generointi import aja_generointi
+        generoitu = aja_generointi(dokumentit, ulos=ulos, llm=llm)
+        tietopohja_polku = generoitu
+        if toimiala_valinta != "sisainen-rag" and toimiala in ("yleinen", "oma", ""):
+            toimiala = "sisainen-rag"
     tiketit_polku = ""
     if toimiala_valinta == "sahkoposti-tiketti":
         tiketit_polku = kysy(

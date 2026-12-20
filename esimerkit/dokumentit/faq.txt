@@ -1,0 +1,10 @@
+Esimerkki Oy:n henkilöstö-FAQ
+=============================
+
+Tämä tekstitiedosto täydentää henkilöstöohjetta. Se ei sisällä oikeita henkilötietoja.
+
+Etätyö: etätyötä saa tehdä enintään 2 päivää viikossa.
+
+Lounasetu: lounasedun arvo on 12,50 euroa päivässä.
+
+Sairausloma: sairauslomaa saa olla ilman lääkärintodistusta enintään 3 päivää.
