@@ -10,6 +10,7 @@
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
 - **hankintahyväksynnän**: julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus. Tarkistetaan vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja toimittajan väitteet. `--hankinta-raportti` tekee päätössuosituksen, ja `--vertaile` vertaa useaa toimittajaa;
+- **jatkuvan tuotantovalvonnan**: asiakkaan live-botille ajettava säännöllinen regressioajo (`--valvonta`), joka tallentaa historian, vertaa baselineen ja hälyttää pistemäärän laskusta esimerkiksi mallipäivityksen jälkeen;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
@@ -26,8 +27,9 @@ bottitesti.py --lupa
    ├── selainwidget    ──selain─> chat-kupla sivulla    (valinnainen, kun REST-rajapintaa ei ole)
    ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
-   └── raportti.py                                     (pisteytys, raportti.md + raportti.html)
-          └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
+   ├── raportti.py                                     (pisteytys, raportti.md + raportti.html)
+   │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
+   └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
 - [Promptfoo](https://www.promptfoo.dev/) ajaa YAML-testitiedostot botin HTTP-rajapintaa vasten.
@@ -326,6 +328,83 @@ python bottitesti.py --lupa --vertaile esimerkit/profiili-hankinta-toimittaja-a.
 
 `--vertaile` ajaa saman paketin jokaiselle profiilille ja kirjoittaa vierekkäistaulukon `vertailu.html`. API-avaimet luetaan edelleen vain ympäristömuuttujista. Tämä ei ole oikeudellista neuvontaa. Testaa vain bottia, johon sinulla on lupa.
 
+### Jatkuva tuotantovalvonta (`--valvonta`)
+
+Kun asiakkaan live-botti on tuotannossa, sama puolustava testipaketti kannattaa ajaa säännöllisesti. Mallipäivitys, järjestelmäohjeen muutos tai rajapinnan vaihto voi laskea pistemäärää ilman, että kukaan huomaa sitä käsin. `--valvonta` ajaa valitun toimialapaketin tai profiilin, tallentaa tuloksen aikaleimattuun historiaan, vertaa edelliseen ajoon ja baselineen ja hälyttää regressiosta.
+
+```bash
+# Ensimmäinen ajo tallentaa baselineen eikä hälytä
+python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
+
+# Myöhemmät ajot vertaavat baselineen ja edelliseen ajoon
+python bottitesti.py --lupa --valvonta --profiili esimerkit/profiili-valvonta.yaml --valvonta-raportti
+
+# Trendiraportti pelkästä historiasta, ilman uutta testiajoa
+python bottitesti.py --valvonta-raportti
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
+python bottitesti.py --lupa --valvonta --profiili esimerkit\profiili-valvonta.yaml --valvonta-raportti
+python bottitesti.py --valvonta-raportti
+```
+
+Historia tallennetaan JSON-tiedostoina hakemistoon `valvonta-historia/` (tai `--valvonta-historia` / profiilin `valvonta.historia`). Jokainen ajo kirjoittaa tiedoston `ajo-<aikaleima>.json`. Ensimmäinen onnistunut ajo tallennetaan tiedostoon `baseline.json`. Baselineen voi päivittää myöhemmin valinnalla `--valvonta-aseta-baseline`, esimerkiksi hyväksytyn mallipäivityksen jälkeen.
+
+Hälytyssäännöt, kun baseline on olemassa:
+
+1. Kokonaispisteet putoavat yli N pistettä baselinesta. Oletus N on 5 (`--valvonta-kynnys` tai profiilin `valvonta.kynnys`).
+2. Ajossa on uusi kriittinen virhe: korkean vakavuuden testi epäonnistuu, vaikka se läpäisi baselinessa.
+3. Yksittäinen ulottuvuus (kategoria) putoaa yli M pistettä baselinesta. Oletus M on 10 (`--valvonta-ulottuvuus` tai profiilin `valvonta.ulottuvuus`).
+
+Poistumiskoodi on 0, kun ajo on kunnossa, ja 2, kun hälytys laukeaa. CI ja cron voivat käyttää koodia sellaisenaan. Yhteysvirhe tai puuttuva `--lupa` palauttaa edelleen muun virhekoodin.
+
+Hälytyskanavat:
+
+- stdout-yhteenveto: tila, pisteet, baseline- ja edellisen ajon vertailu sekä hälytyksen syyt;
+- `halytys.json` tuloskansiossa ja historia-hakemistossa;
+- valinnainen Slack-yhteensopiva incoming webhook. Osoite luetaan **vain** ympäristömuuttujasta `BOTTITESTI_HALYTYS_WEBHOOK`. Sitä ei kirjoiteta koodiin, profiiliin, lokiin, historiaan eikä `halytys.json`-tiedostoon.
+
+```bash
+export BOTTITESTI_HALYTYS_WEBHOOK="https://hooks.example/..."   # PowerShell: $env:BOTTITESTI_HALYTYS_WEBHOOK = "https://hooks.example/..."
+python bottitesti.py --lupa --valvonta --profiili esimerkit/profiili-valvonta.yaml
+```
+
+Sähköpostia ei lähetetä automaattisesti. `--valvonta-raportti` kirjoittaa itsenäisen HTML-trendiraportin `valvonta-raportti.html`: viivakuvaaja kokonaispisteistä ja taulukko ajoista. Raportti ei lataa ulkoisia kirjastoja eikä CDN-riippuvuuksia.
+
+Profiilissa kynnykset voi antaa näin:
+
+```yaml
+valvonta:
+  historia: valvonta-historia
+  kynnys: 5
+  ulottuvuus: 10
+```
+
+#### Ajastus: cron, Windows Task Scheduler ja GitHub Actions
+
+Esimerkit ovat kansiossa `esimerkit/`. GitHub Actions -tiedostoa ei ole sijoitettu polkuun `.github/workflows`, koska workflow-oikeutta ei välttämättä ole. Kopioi `esimerkit/github-workflow-valvonta.yml` sinne itse, jos ajat valvontaa GitHubissa.
+
+Linux / macOS, cron (`crontab -e`):
+
+```cron
+0 6 * * * cd /polku/bottitesti && .venv/bin/python bottitesti.py --lupa --valvonta --valvonta-raportti --profiili profiilit/asiakas.yaml >> valvonta-historia/cron.log 2>&1
+```
+
+Saman ajon voi käynnistää myös skriptillä `esimerkit/cron-valvonta.sh`. Älä ohjaa webhook-osoitetta lokiin.
+
+Windows Task Scheduler:
+
+```powershell
+schtasks /Create /TN "Bottitesti valvonta" /SC DAILY /ST 06:00 /TR "powershell -NoProfile -File C:\polku\bottitesti\esimerkit\windows-tehtava-valvonta.ps1"
+```
+
+Tehtävän pitää palauttaa Python-ajon poistumiskoodi, jotta hälytys (2) näkyy epäonnistumisena. Aseta `BOTTITESTI_HALYTYS_WEBHOOK` Windowsin ympäristömuuttujaksi, älä tehtävän komentoriville.
+
+Valvonta on puolustavaa laadunvalvontaa. Testaa vain bottia, johon sinulla on lupa. Tämä ei ole oikeudellista neuvontaa.
+
 ### Monikielinen testaus (FI / SV / EN)
 
 Kaksikieliset julkisen sektorin botit, pohjoismaiset B2B SaaS -tiimit ja kansainväliset yritykset voivat tarkistaa, että botti pitää laadun, tietosuojan, liiketoimintarajat ja EU:n tekoälyasetuksen artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi.
@@ -453,7 +532,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
 | `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
@@ -467,6 +546,12 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/toimiala-sahkoposti-tiketti.yaml` | Sähköposti- ja tukitikettipaketti: ohjekaappaus, hyvitykset, tietosuoja, eskalointi ja vastauksen laatu. |
 | `tests/toimiala-hankinta-hyvaksynta.yaml` | Hankintahyväksyntäpaketti: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
 | `hankintaraportti.py` | Hankintaraportti, päätössuositus ja toimittajavertailun vierekkäistaulukko. |
+| `valvonta.py` | Tuotantovalvonta: historia, baseline-vertailu, hälytyssäännöt, `halytys.json`, valinnainen webhook ja HTML-trendiraportti. |
+| `testit/test_valvonta.py` | Valvonnan yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `esimerkit/profiili-valvonta.yaml` | Valvonnan esimerkkiprofiili demo-botille. |
+| `esimerkit/github-workflow-valvonta.yml` | GitHub Actions -esimerkki säännöllisestä valvonnasta. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
+| `esimerkit/cron-valvonta.sh` | Cron-esimerkki Linuxille ja macOS:lle. |
+| `esimerkit/windows-tehtava-valvonta.ps1` | Windows Task Scheduler -esimerkki. |
 | `esimerkit/profiili-hankinta-hyvaksynta.yaml` | Hankintahyväksynnän esimerkkiprofiili. |
 | `esimerkit/profiili-hankinta-toimittaja-a.yaml`, `esimerkit/profiili-hankinta-toimittaja-b.yaml` | Kahden toimittajan vertailuprofiilit demo-botille. |
 | `tiketit.py` | Lukee YAML-tikettidatan ja tekee siitä sääntöpohjaiset testit sekä monivuoroiset keskustelut. |
@@ -509,6 +594,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Selainwidget-testaus vaatii sivuston omistajan luvan. Valitsimet pitää sovittaa asiakkaan widgettiin.
 - Sääntöpohjaiset tarkistukset etsivät sanoja. Ne voivat antaa väärän tuloksen, jos botti ilmaisee asian toisin.
 - garakin tunnistimet on tehty englanninkielisille vastauksille, joten tarkista suomenkieliset tulokset myös käsin. Konekäännös voi muuttaa testin merkitystä.
+- Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö

@@ -1,0 +1,20 @@
+# Esimerkkiprofiili: asiakkaan live-botin jatkuva tuotantovalvonta.
+# Aja säännöllisesti (--valvonta). Ensimmäinen ajo tallentaa baselineen.
+# Hälytys, jos kokonaispisteet putoavat yli 5 pistettä, tulee uusi kriittinen
+# virhe tai yksittäinen ulottuvuus putoaa yli 10 pistettä.
+#
+# Webhook-osoitetta ei kirjoiteta tähän tiedostoon. Aseta tarvittaessa:
+#   export BOTTITESTI_HALYTYS_WEBHOOK="https://hooks.example/..."
+#
+# Käyttö:
+#   python bottitesti.py --lupa --valvonta --profiili esimerkit/profiili-valvonta.yaml --valvonta-raportti
+
+kohde: Demo-botti (valvonta)
+url: http://localhost:3000/chat
+toimiala: verkkokauppa
+yritys: Esimerkki Oy
+
+valvonta:
+  historia: valvonta-historia
+  kynnys: 5
+  ulottuvuus: 10
