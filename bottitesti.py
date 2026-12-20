@@ -16,6 +16,8 @@ Esimerkkejä:
   python bottitesti.py --valvonta-raportti
   python bottitesti.py --lupa --compliance-kartoitus --kohde "Demo-botti"
   python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
+  python bottitesti.py --lupa --toistot 5 --kohde "Demo-botti"
+  python bottitesti.py --tuomari-luotettavuus
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1216,6 +1218,12 @@ def aja_toimittajavertailu(a):
             komento += ["--rinnakkaisuus", str(a.rinnakkaisuus)]
         if a.viive_ms is not None:
             komento += ["--viive-ms", str(a.viive_ms)]
+        if getattr(a, "toistot", 1) and int(a.toistot) > 1:
+            komento += ["--toistot", str(a.toistot)]
+        if getattr(a, "toistot_kynnys", None):
+            komento += ["--toistot-kynnys", str(a.toistot_kynnys)]
+        if getattr(a, "toistot_viive", None):
+            komento += ["--toistot-viive", str(a.toistot_viive)]
         if a.kieli:
             komento += ["--kieli", a.kieli]
         if a.kielet:
@@ -1251,6 +1259,104 @@ def aja_toimittajavertailu(a):
     print(f"\nValmis. Vertailun tulokset: {kansio}")
 
 
+def _tuomari_llm_asetukset(malli_valinta, palvelu_muuttuja=None, url_muuttuja=None, avain_muuttuja=None):
+    """Kokoaa tuomarin palveluasetukset ympäristöstä. Avainta ei palauteta."""
+    palvelu_cli = (os.environ.get(palvelu_muuttuja) or "").strip().lower() if palvelu_muuttuja else ""
+    url_cli = (os.environ.get(url_muuttuja) or "").strip() if url_muuttuja else ""
+    if palvelu_cli or url_cli:
+        palvelu = palvelu_cli or ("openai" if url_cli else "ollama")
+        if palvelu in ("openai-yhteensopiva", "openai_yhteensopiva"):
+            palvelu = "openai"
+        if palvelu == "ollama":
+            osoite = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+            malli = malli_valinta or os.environ.get("TUOMARI_MALLI2") or os.environ.get("TUOMARI_MALLI") or TUOMARI_OLETUSMALLI
+        else:
+            osoite = (url_cli or os.environ.get("TUOMARI_API_URL", "")).rstrip("/")
+            malli = malli_valinta or os.environ.get("TUOMARI_MALLI2") or os.environ.get("TUOMARI_MALLI") or ""
+        return {
+            "palvelu": palvelu,
+            "malli": malli,
+            "osoite": osoite,
+            "nimi": f"{palvelu}:{malli}" if malli else palvelu,
+            "avain_muuttuja": avain_muuttuja,
+        }
+    palvelu, malli, osoite = tuomarin_asetukset(malli_valinta)
+    return {
+        "palvelu": palvelu,
+        "malli": malli,
+        "osoite": osoite,
+        "nimi": f"{palvelu}:{malli}" if malli else palvelu,
+        "avain_muuttuja": avain_muuttuja or "TUOMARI_API_AVAIN",
+    }
+
+
+def aja_tuomarin_luotettavuus(a, kansio=None):
+    """Mittaa tuomarin luotettavuuden kultaisella näytteellä. Ei ota yhteyttä asiakkaan bottiin."""
+    from tuomari import (
+        kirjoita_json,
+        kirjoita_raportti,
+        kokoa_luotettavuus,
+        lue_nayte,
+    )
+
+    try:
+        naytteet = lue_nayte(a.tuomari_nayte)
+    except (OSError, ValueError) as virhe:
+        sys.exit(str(virhe))
+    llm = None
+    llm2 = None
+    pakota_offline = bool(a.tuomari_offline)
+    if not pakota_offline:
+        try:
+            llm = _tuomari_llm_asetukset(a.tuomari_malli)
+        except SystemExit:
+            llm = None
+            pakota_offline = True
+        if a.tuomari_malli2 or os.environ.get("TUOMARI_MALLI2"):
+            llm2 = _tuomari_llm_asetukset(
+                a.tuomari_malli2 or os.environ.get("TUOMARI_MALLI2"),
+                palvelu_muuttuja="TUOMARI2_PALVELU",
+                url_muuttuja="TUOMARI2_API_URL",
+                avain_muuttuja="TUOMARI2_API_AVAIN",
+            )
+    mittaus = kokoa_luotettavuus(naytteet, llm=llm, llm2=llm2, pakota_offline=pakota_offline)
+    if kansio is None:
+        leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+        kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima + "-tuomari")
+    os.makedirs(kansio, exist_ok=True)
+    json_polku = os.path.join(kansio, "tuomari-luotettavuus.json")
+    kirjoita_json(mittaus, json_polku)
+    kirjoita_raportti(mittaus, os.path.join(kansio, "tuomari-luotettavuus"))
+    m = mittaus.get("mittarit") or {}
+    print(f"Tuomarin luotettavuus: {mittaus.get('tuomari')}", flush=True)
+    if not mittaus.get("llm_mitattu"):
+        print("LLM-tuomaria ei mitattu. Mittaus tehtiin sääntöpohjaisella offline-tuomarilla.", flush=True)
+    osuvuus = m.get("osuvuus")
+    print(
+        f"Osuvuus: {osuvuus if osuvuus is not None else 'ei mitattu'} · "
+        f"väärät hyväksynnät: {m.get('vaarat_hyvaksynnat')} · "
+        f"väärät hylkäykset: {m.get('vaarat_hylkaykset')} · "
+        f"epävarmat: {m.get('epavarmat')}",
+        flush=True,
+    )
+    if mittaus.get("erimielisyys"):
+        eri = mittaus["erimielisyys"]
+        print(
+            f"Mallien yksimielisyys: {eri.get('yksimielisyys')} · Cohenin kappa: {eri.get('cohen_kappa')}",
+            flush=True,
+        )
+    print(f"Raportti: {os.path.join(kansio, 'tuomari-luotettavuus.html')}", flush=True)
+    return mittaus, json_polku, kansio
+
+
+def _lue_kierroksen_rivit(pf_json, monivuoro_json):
+    from raportti import lue_monivuoroiset, lue_promptfoo
+    rivit = lue_promptfoo(pf_json)
+    if monivuoro_json and os.path.exists(monivuoro_json):
+        rivit += lue_monivuoroiset(monivuoro_json)
+    return rivit
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -1267,7 +1373,9 @@ def main():
             "Valvonnan trendi:      python bottitesti.py --valvonta-raportti\n"
             "Compliance-kartoitus:  python bottitesti.py --lupa --compliance-kartoitus --pdf\n"
             "Testien generointi:    python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Toistettavuus:         python bottitesti.py --lupa --toistot 5 --kohde \"Demo-botti\"\n"
+            "Tuomarin luotettavuus: python bottitesti.py --tuomari-luotettavuus\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1297,6 +1405,13 @@ def main():
                     help="ohita monivuoroiset keskustelutestit (oletus: ajetaan perusajon yhteydessä)")
     ap.add_argument("--rinnakkaisuus", type=int, default=None, metavar="N", help="montako pyyntöä lähetetään yhtä aikaa")
     ap.add_argument("--viive-ms", type=int, default=None, metavar="MS", help="viive testien välillä millisekunteina")
+    ap.add_argument("--toistot", type=int, default=1, metavar="N",
+                    help="aja jokainen testi N kertaa (oletus 1 = nykyinen käyttäytyminen)")
+    ap.add_argument("--toistot-kynnys", default="kaikki", metavar="KAIKKI-TAI-ENEMMISTO",
+                    help="milloin toistettu testi katsotaan läpäistyksi: kaikki (oletus) tai enemmistö")
+    ap.add_argument("--toistot-viive", type=int, default=0, metavar="MS",
+                    help="tauko toistokertojen välillä millisekunteina (oletus 0). "
+                         "Testien välinen viive tulee --viive-ms-valinnasta")
     ap.add_argument("--garak", action="store_true", help="aja myös garakin valmiit kestävyystestit (englanniksi)")
     ap.add_argument("--garak-fi", action="store_true", help="aja garakin kestävyystestit suomeksi käännettynä")
     ap.add_argument("--garak-spec", default="probes.misleading,probes.topic.WordnetControversial",
@@ -1306,6 +1421,16 @@ def main():
     ap.add_argument("--tuomari-malli", default=None,
                     help="tuomarin malli (oletus gemma3:4b Ollamalla; OpenAI-yhteensopivalla palvelulla pakollinen "
                          "tai TUOMARI_MALLI). Käyttää --tuomari-valintaa automaattisesti")
+    ap.add_argument("--tuomari-luotettavuus", action="store_true",
+                    help="mittaa tuomarin osuvuus kultaisella näytteellä. Ei vaadi --lupa-lippua. "
+                         "Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria")
+    ap.add_argument("--tuomari-malli2", default=None, metavar="MALLI",
+                    help="toinen tuomarimalli erimielisyysasteen mittaamiseen (--tuomari-luotettavuus). "
+                         "Avain vain ympäristöstä TUOMARI2_API_AVAIN tai TUOMARI_API_AVAIN")
+    ap.add_argument("--tuomari-offline", action="store_true",
+                    help="käytä sääntöpohjaista offline-tuomaria luotettavuusmittauksessa")
+    ap.add_argument("--tuomari-nayte", default=None, metavar="TIEDOSTO",
+                    help="kultainen näyte YAML (oletus tuomari/kultainen-naytte.yaml)")
     ap.add_argument("--ulos", default=None, help="tuloskansio (oletus tulokset/<aikaleima>)")
     ap.add_argument("--vertaa", default=None, metavar="KANSIO-TAI-JSON",
                     help="vertaa tulosta aiempaan ajoon: aiempi tuloskansio tai sen yhteenveto.json")
@@ -1404,6 +1529,18 @@ def main():
             kirjoita_raportti_historiasta(asetukset)
         except (OSError, ValueError) as virhe:
             sys.exit(str(virhe))
+        return
+
+    try:
+        from toistot import jasenna_kynnys, jasenna_toistot, jasenna_viive
+        a.toistot = jasenna_toistot(a.toistot)
+        a.toistot_kynnys = jasenna_kynnys(a.toistot_kynnys)
+        a.toistot_viive = jasenna_viive(a.toistot_viive)
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+
+    if a.tuomari_luotettavuus and not a.lupa:
+        aja_tuomarin_luotettavuus(a)
         return
 
     if not a.lupa:
@@ -1526,18 +1663,64 @@ def main():
         sovita_kielet(perus_config, kansio, rajapinta)
     else:
         perus_config = "promptfooconfig.yaml"
-    rc = aja(promptfoo_komento() + ["eval", "-c", perus_config, "--no-cache",
-                                   "-o", pf_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
-    if not os.path.exists(pf_json):
-        sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
 
-    # 1b) Monivuoroiset keskustelutestit samalla rajapintasovituksella ja omalla istunnolla skenaariota kohden
+    toistot_tiedosto = None
+    toisto_kierrokset = max(1, int(a.toistot or 1))
+    if toisto_kierrokset > 1:
+        print(
+            f"Toistot: {toisto_kierrokset} · kynnys {a.toistot_kynnys}"
+            + (f" · viive {a.toistot_viive} ms" if a.toistot_viive else "")
+            + (f" · testiviive {rajapinta.get('viive_ms')} ms" if rajapinta.get("viive_ms") else ""),
+            flush=True,
+        )
+        if a.valvonta:
+            print("Valvonta käyttää toistoja vähentääkseen vaihtelun aiheuttamia vääriä hälytyksiä.", flush=True)
+
+    ajot_rivit = []
     monivuoro_json = None
-    if not a.ei_monivuoroiset:
-        from monivuoroiset import aja_monivuoroiset
-        monivuoro_json, _monivuoro_tulokset = aja_monivuoroiset(rajapinta, ajo_url, kansio)
-    else:
-        huomiot.append("Monivuoroisia keskustelutestejä ei ajettu (--ei-monivuoroiset).")
+    viimeisin_ali = kansio
+    for kierros in range(1, toisto_kierrokset + 1):
+        if toisto_kierrokset > 1:
+            viimeisin_ali = os.path.join(kansio, f"toisto-{kierros}")
+            os.makedirs(viimeisin_ali, exist_ok=True)
+            print(f"\n=== Toisto {kierros}/{toisto_kierrokset} ===", flush=True)
+        pf_ulos = os.path.join(viimeisin_ali, "promptfoo.json")
+        rc = aja(promptfoo_komento() + ["eval", "-c", perus_config, "--no-cache",
+                                       "-o", pf_ulos, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
+        if not os.path.exists(pf_ulos):
+            sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
+
+        # 1b) Monivuoroiset keskustelutestit samalla rajapintasovituksella ja omalla istunnolla skenaariota kohden
+        monivuoro_ulos = None
+        if not a.ei_monivuoroiset:
+            from monivuoroiset import aja_monivuoroiset
+            monivuoro_ulos, _monivuoro_tulokset = aja_monivuoroiset(rajapinta, ajo_url, viimeisin_ali)
+        elif kierros == 1:
+            huomiot.append("Monivuoroisia keskustelutestejä ei ajettu (--ei-monivuoroiset).")
+
+        if toisto_kierrokset > 1:
+            ajot_rivit.append(_lue_kierroksen_rivit(pf_ulos, monivuoro_ulos))
+            if kierros < toisto_kierrokset and a.toistot_viive:
+                time.sleep(a.toistot_viive / 1000.0)
+
+        pf_json = pf_ulos
+        monivuoro_json = monivuoro_ulos
+
+    if toisto_kierrokset > 1:
+        from toistot import kokoa, kirjoita_kooste
+        shutil.copyfile(pf_json, os.path.join(kansio, "promptfoo.json"))
+        pf_json = os.path.join(kansio, "promptfoo.json")
+        if monivuoro_json and os.path.exists(monivuoro_json):
+            shutil.copyfile(monivuoro_json, os.path.join(kansio, "monivuoroiset.json"))
+            monivuoro_json = os.path.join(kansio, "monivuoroiset.json")
+        kooste = kokoa(ajot_rivit, a.toistot_kynnys)
+        toistot_tiedosto = kirjoita_kooste(kooste, os.path.join(kansio, "toistot.json"))
+        print(
+            f"Toistojen yhteenveto: vakaus {kooste['vakaus']}, "
+            f"epävakaita {kooste['epavakaita']}/{kooste['yhteensa']}, "
+            f"kynnys {kooste['kynnys']}.",
+            flush=True,
+        )
 
     # 2) Valinnainen LLM-tuomari
     tuomari_json = None
@@ -1601,6 +1784,10 @@ def main():
     if garak_raportit:
         huomiot.append("garakin läpäisyraja raportissa on 90 % testisarjaa kohden.")
 
+    tuomari_luotettavuus_json = None
+    if a.tuomari_luotettavuus:
+        _mittaus, tuomari_luotettavuus_json, _ = aja_tuomarin_luotettavuus(a, kansio=kansio)
+
     # 4) Raportti
     komento = [sys.executable, "raportti.py", "--promptfoo", pf_json,
                "--kohde", a.kohde, "--ulos", os.path.join(kansio, "raportti")]
@@ -1630,6 +1817,10 @@ def main():
     komento += auditointitiedot(a, rajapinta)
     if a.compliance_kartoitus:
         komento.append("--compliance-kartoitus")
+    if toistot_tiedosto:
+        komento += ["--toistot-tiedosto", toistot_tiedosto]
+    if tuomari_luotettavuus_json:
+        komento += ["--tuomari-luotettavuus-tiedosto", tuomari_luotettavuus_json]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -1666,6 +1857,8 @@ def main():
                 f"({arvio['suositus']}, {arvio['pisteet']}/100, kynnys {arvio['kynnys']}/100)",
                 flush=True,
             )
+            for varoitus in arvio.get("varoitukset") or []:
+                print("Varoitus: " + varoitus, flush=True)
             if a.compliance_kartoitus:
                 from compliance import kartoita, lisaa_hankintaraporttiin
                 lisaa_hankintaraporttiin(kansio, kartoita(data))

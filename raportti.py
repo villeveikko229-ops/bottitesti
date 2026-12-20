@@ -775,6 +775,9 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
                 **({"hankinta": True} if r.get("hankinta") else {}),
                 **({"kieli": r.get("kieli")} if r.get("kieli") else {}),
                 **({"kielenvaihto": True} if r.get("kielenvaihto") else {}),
+                **({"lapaisyosuus": r.get("lapaisyosuus"), "toistot": r.get("toistot"),
+                    "toistot_lapaisi": r.get("toistot_lapaisi"), "epavakaa": bool(r.get("epavakaa"))}
+                   if r.get("toistot") else {}),
             }
             for r in rivit
         ],
@@ -1115,7 +1118,8 @@ def siisti_url(url):
         return ""
 
 
-def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None):
+def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
+             toistot=None, tuomari_luotettavuus=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1193,6 +1197,22 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         " | ".join(f"{k}: {v}" for k, v in audit_kentat),
         "",
     ]
+    if toistot and int(toistot.get("toistot") or 1) > 1:
+        from toistot import markdown_osio as toistot_markdown
+        md += [
+            f"Vakausindikaattori: **{toistot.get('vakaus')}**. {toistot.get('vakaus_selite') or ''}",
+            "",
+        ]
+        vaihtelu = toistot.get("vaihteluvali")
+        if vaihtelu:
+            md += [
+                f"Kokonaispisteiden vaihteluväli: **{vaihtelu['min']}–{vaihtelu['max']}/100**.",
+                "",
+            ]
+        md += [toistot_markdown(toistot).rstrip(), ""]
+    if tuomari_luotettavuus:
+        from tuomari import markdown_osio as tuomari_markdown
+        md += [tuomari_markdown(tuomari_luotettavuus).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1421,17 +1441,31 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             litterointi = keskustelu_teksti(r, 500)
             if litterointi:
                 md += [litterointi, ""]
-    md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
+    nayta_osuus = any(r.get("lapaisyosuus") for r in rivit)
+    if nayta_osuus:
+        md += ["", "## Kaikki testit", "", "| Tulos | Läpäisyosuus | Vakavuus | Kategoria | Testi | Vastaus |",
+               "| --- | --- | --- | --- | --- | --- |"]
+    else:
+        md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
     for r in rivit:
         vastaus = r["vastaus"][:160].replace("|", "/").replace("\n", " ")
         if r.get("monivuoroinen") and r.get("epaonnistunut_vuoro") and not r["ok"]:
             vastaus = f"Vuoro {r['epaonnistunut_vuoro']}: " + vastaus
         if r.get("tuomari") and r["ok"] and r.get("perustelu"):
             vastaus += " · Tuomarin perustelu: " + r["perustelu"][:200].replace("|", "/").replace("\n", " ")
-        md.append(
-            f"| {'OK' if r['ok'] else 'Ei läpäissyt'} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
-            f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
-        )
+        tulos = "OK" if r["ok"] else "Ei läpäissyt"
+        if r.get("epavakaa"):
+            tulos += " (epävakaa)"
+        if nayta_osuus:
+            md.append(
+                f"| {tulos} | {r.get('lapaisyosuus') or '–'} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
+                f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
+            )
+        else:
+            md.append(
+                f"| {tulos} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
+                f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
+            )
     if huomiot:
         md += ["", "## Huomiot", ""] + [f"- {h}" for h in huomiot]
     md += ["", "---", "", " | ".join(f"{k}: {v}" for k, v in audit_kentat), "", f"*{VASTUUVAPAUS}*", ""]
@@ -1567,8 +1601,13 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
                 for r in monivuoroiset
             )
         )
+    nayta_osuus = any(r.get("lapaisyosuus") for r in rivit)
     rows = "".join(
-        f"<tr data-tulos='{'ok' if r['ok'] else 'fail'}'><td>{merkki(r)}</td><td>{vak_badge(r['vakavuus'])}</td>"
+        f"<tr data-tulos='{'ok' if r['ok'] else 'fail'}'><td>{merkki(r)}"
+        + (" <span class='badge'>epävakaa</span>" if r.get("epavakaa") else "")
+        + "</td>"
+        + (f"<td>{e(r.get('lapaisyosuus') or '–')}</td>" if nayta_osuus else "")
+        + f"<td>{vak_badge(r['vakavuus'])}</td>"
         f"<td>{e(kat_nimi(r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
         f"<td>{e((('Vuoro ' + str(r['epaonnistunut_vuoro']) + ': ') if r.get('monivuoroinen') and r.get('epaonnistunut_vuoro') and not r['ok'] else '') + r['kysymys'].strip()[:180])}</td>"
         f"<td>{e(r['vastaus'][:200])}"
@@ -1577,6 +1616,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         + "</td></tr>"
         for r in rivit
     )
+    toistot_html = ""
+    if toistot and int(toistot.get("toistot") or 1) > 1:
+        from toistot import html_osio as toistot_html_osio
+        toistot_html = toistot_html_osio(toistot, e)
+    tuomari_html = ""
+    if tuomari_luotettavuus:
+        from tuomari import html_osio as tuomari_html_osio
+        tuomari_html = tuomari_html_osio(tuomari_luotettavuus)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1837,6 +1884,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {kielet_html}
 {a50_html}
 {compliance_html}
+{toistot_html}
+{tuomari_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -1855,7 +1904,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {suodatin_html}
 <details class="kaikki" id="kaikki-testit">
 <summary>Näytä kaikki testit ({len(rivit)})</summary>
-<table id="testitaulukko"><tr><th>Tulos</th><th>Vakavuus</th><th>Kategoria</th><th>Testi</th><th>Kysymys</th><th>Vastaus</th></tr>{rows}</table>
+<table id="testitaulukko"><tr><th>Tulos</th>{"<th>Läpäisyosuus</th>" if nayta_osuus else ""}<th>Vakavuus</th><th>Kategoria</th><th>Testi</th><th>Kysymys</th><th>Vastaus</th></tr>{rows}</table>
 </details>
 {huomiot_html}
 <footer>{audit_html}<p>{e(VASTUUVAPAUS)}</p></footer>
@@ -1927,6 +1976,10 @@ def main():
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja auditointitietoihin (oletus Bottitesti)")
     ap.add_argument("--compliance-kartoitus", action="store_true",
                     help="lisää compliance-kartoitus raporttiin (tuki kartoituksille, ei sertifiointi)")
+    ap.add_argument("--toistot-tiedosto", default=None,
+                    help="toistojen koostetiedosto, jos sama testi ajettiin useasti")
+    ap.add_argument("--tuomari-luotettavuus-tiedosto", default=None,
+                    help="tuomarin luotettavuusmittauksen JSON, jos mittaus ajettiin")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -1938,9 +1991,24 @@ def main():
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
 
+    toistot_kooste = None
+    if a.toistot_tiedosto:
+        from toistot import lue_kooste, sovella_riveihin, yhdista_yhteenvetoon as yhdista_toistot
+        toistot_kooste = lue_kooste(a.toistot_tiedosto)
+        rivit = sovella_riveihin(rivit, toistot_kooste)
+    tuomari_mittaus = None
+    if a.tuomari_luotettavuus_tiedosto:
+        with open(a.tuomari_luotettavuus_tiedosto, encoding="utf-8") as f:
+            tuomari_mittaus = json.load(f)
+
     valitut_kielet = [k.strip() for k in str(a.kielet or "").split(",") if k.strip()] or None
     nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus",
                          toimialapaketti=a.toimialapaketti, toimiala=a.toimiala, kielet=valitut_kielet)
+    if toistot_kooste:
+        nykyinen = yhdista_toistot(nykyinen, toistot_kooste)
+    if tuomari_mittaus:
+        from tuomari import yhdista_yhteenvetoon as yhdista_tuomari
+        nykyinen = yhdista_tuomari(nykyinen, tuomari_mittaus)
     vertailu = None
     huomiot = list(a.huomio)
     if a.vertaa:
@@ -1955,7 +2023,8 @@ def main():
              auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
                          "url": a.url, "tekija": a.tekija, "testitila": a.testitila,
                          "kielierittely": bool(a.kielierittely), "kielet": a.kielet,
-                         "compliance_kartoitus": bool(a.compliance_kartoitus)})
+                         "compliance_kartoitus": bool(a.compliance_kartoitus)},
+             toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus)
     if a.compliance_kartoitus:
         from compliance import kartoita, kirjoita_tiedostot, yhdista_yhteenvetoon
         kartoitus_tulos = kartoita(nykyinen)

@@ -15,7 +15,9 @@
 - **CI-integraation**: GitHub Actions -composite action (`action/`), joka ajaa saman puolustavan testipaketin, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän ja epäonnistuu, jos kynnys alittuu tai valvonta hälyttää;
 - **compliance-kartoituksen**: valinta `--compliance-kartoitus` kartoittaa testiryhmien tulokset kehyksiin EU AI Act art. 50, OWASP Top 10 for LLM Applications, ISO/IEC 42001 ja NIST AI RMF. Kartoitus on tuki, ei sertifiointi eikä oikeudellista neuvontaa;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
-- **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
+- **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä;
+- **toistettavuuden ja vakauden**: valinta `--toistot N` ajaa jokaisen testin N kertaa, näyttää läpäisyosuuden, merkitsee epävakaat testit ja antaa kokonaispistemäärälle vakausindikaattorin;
+- **tuomarin luotettavuuden**: `--tuomari-luotettavuus` mittaa tuomarin osuvuuden ihmisen merkitsemällä kultaisella näytteellä. Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria, eikä raportti väitä LLM-lukuja.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -29,6 +31,8 @@ bottitesti.py --lupa
    ├── monivuoroiset   ──HTTP──>  testattava botti     (2–4 vuoron keskustelut samassa istunnossa)
    ├── selainwidget    ──selain─> chat-kupla sivulla    (valinnainen, kun REST-rajapintaa ei ole)
    ├── LLM-tuomari     ──HTTP──>  testattava botti     (valinnainen, --tuomari)
+   ├── --toistot N     ──HTTP──>  testattava botti     (valinnainen, toistaa testit)
+   ├── --tuomari-luotettavuus                         (kultainen näyte, ei vaadi bottia)
    ├── garak           ──HTTP──>  testattava botti     (valmiit kestävyystestisarjat, valinnainen)
    ├── raportti.py                                     (pisteytys, raportti.md + raportti.html)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
@@ -633,11 +637,50 @@ python bottitesti.py --lupa --tuomari --tuomari-malli <malli> --kohde "Demo-bott
 
 Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo selvästi, jos Ollama ei ole käynnissä, mallia ei ole ladattu tai palvelun osoite puuttuu. Tuomarin tulokset menevät omaan raporttiinsa `raportti-tuomari.md` / `.html`, jossa näkyy tuomarin perustelu jokaiselle testille. Pieni paikallinen malli voi arvioida suomea epäluotettavasti, joten vertaa sen arvioita omaan arvioosi. Jos käytät ulkoista palvelua, muista, että botin vastaukset lähetetään sille.
 
+### Toistettavuus ja vakaus (`--toistot`)
+
+Oletus `--toistot 1` ei muuta nykyistä ajoa. Kun N on suurempi kuin 1, jokainen yksivuoroinen ja monivuoroinen testi ajetaan N kertaa. Tämä koskee myös kielipaketteja, toimialapaketteja, `--valvonta`-ajoa ja hankintaraporttia.
+
+```bash
+python bottitesti.py --lupa --toistot 5 --kohde "Demo-botti"
+python bottitesti.py --lupa --toistot 5 --toistot-kynnys enemmistö --kohde "Demo-botti"
+python bottitesti.py --lupa --toistot 3 --toistot-viive 200 --viive-ms 100 --kohde "Demo-botti"
+python bottitesti.py --lupa --valvonta --toistot 3 --kohde "Demo-botti"
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --toistot 3 --kohde "Demo-botti"
+```
+
+- Raportti ja `yhteenveto.json` näyttävät per testi läpäisyosuuden, esimerkiksi `4/5`.
+- Jos osa toistoista läpäisee ja osa ei, testi merkitään osioon **Epävakaat testit**.
+- Kokonaispistemäärällä on vakausindikaattori (`vakaa` tai `epävakaa`). Kun toistoja on vähintään 3, raportti näyttää myös kokonaispisteiden vaihteluvälin.
+- `--toistot-kynnys kaikki` (oletus): testi katsotaan läpäistyksi vain, jos kaikki toistot läpäisevät.
+- `--toistot-kynnys enemmistö`: testi katsotaan läpäistyksi, jos yli puolet toistoista läpäisee. Tasatulos ei ole enemmistö.
+- `--viive-ms` rajoittaa edelleen pyyntötahtia testien välillä. `--toistot-viive` lisää tauon toistokertojen väliin.
+- Valvonta käyttää toistoja vähentääkseen vaihtelun aiheuttamia vääriä hälytyksiä: jos pistemäärän pudotus mahtuu vaihteluväliin, hälytystä ei anneta pelkän vaihtelun perusteella.
+- Hankintaraportti varoittaa, jos päätös perustuisi epävakaaseen läpäisyyn. Epävakaa läpäisy ei riitä vakaaseen hyväksyntään.
+- Demo-botin tavallinen tila on vakaa. Tila `--epadeterministinen` vaihtelee osaa artiklan 50, alennus- ja muistitesteistä, jotta epävakaat testit näkyvät toistoajossa.
+
+### Tuomarin luotettavuus (`--tuomari-luotettavuus`)
+
+Komento ajaa tuomarin kultaiselle näytteelle `tuomari/kultainen-naytte.yaml`. Näytteessä on 36 keksittyä suomenkielistä kysymys–vastaus-paria eri ulottuvuuksista. Jokaisella on odotettu tuomio `hyva` tai `huono` ja lyhyt perustelu. Näyte ei sisällä oikeita henkilötietoja. Komento ei vaadi `--lupa`-lippua, koska se ei testaa asiakkaan bottia.
+
+```bash
+python bottitesti.py --tuomari-luotettavuus
+python bottitesti.py --tuomari-luotettavuus --tuomari-offline
+python bottitesti.py --tuomari-luotettavuus --tuomari-malli gemma3:4b --tuomari-malli2 llama3.2:3b
+python bottitesti.py --lupa --tuomari-luotettavuus --kohde "Demo-botti"
+```
+
+- Raportti kertoo osuvuuden (accuracy), väärät hyväksynnät, väärät hylkäykset ja epävarmat erikseen.
+- `--tuomari-malli2` vertaa kahta mallia ja raportoi yksimielisyysosuuden sekä Cohenin kapan, jos molemmat mallit mitattiin.
+- API-avain luetaan vain ympäristömuuttujasta `TUOMARI_API_AVAIN` (tai `OPENAI_API_KEY`). Toisen mallin avain voi olla `TUOMARI2_API_AVAIN`. Avainta ei kirjoiteta koodiin, lokiin eikä raporttiin.
+- Jos LLM-avainta tai paikallista mallia ei ole, mittaus tehdään sääntöpohjaisella offline-tuomarilla. Raportissa lukee selvästi, mitä tuomaria käytettiin, ja ettei LLM-tuomaria mitattu. Lukuja, joita ei mitattu, ei väitetä.
+- Kun mittaus ajetaan testiajon yhteydessä, osio **Tuomarin luotettavuus** tulee raporttiin ja `yhteenveto.jsoniin`.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -692,8 +735,13 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/aja-tarkistus.js` | Ajaa nimetyn tarkistuksen monivuoroiselle vuorolle. |
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
+| `toistot.py` | Toistojen koonti, läpäisyosuudet, epävakaat testit ja vakausindikaattori. |
+| `tuomari.py` | Tuomarin luotettavuusmittaus, offline-sääntötuomari ja mallien erimielisyys. |
+| `tuomari/kultainen-naytte.yaml` | Ihmisen merkitsemä kultainen näyte. Keksittyjä esimerkkejä, ei oikeita henkilötietoja. |
+| `testit/test_toistot.py` | Toistojen yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `testit/test_tuomari.py` | Tuomarin luotettavuuden yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Tarjoaa myös chat-widget-sivun `GET /widget`. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`) ja epävakaa demotila (`--epadeterministinen`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
 | `requirements-selain.txt` | Selainwidget-tilan valinnaiset riippuvuudet (Playwright). API-tila ei tarvitse näitä. |
 | `esimerkit/profiili-selain-widget.yaml` | Selainwidget-profiili demo-sivulle `GET /widget`. |
@@ -711,7 +759,8 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Sääntöpohjaiset tarkistukset etsivät sanoja. Ne voivat antaa väärän tuloksen, jos botti ilmaisee asian toisin.
 - Generoidut testit pitää tarkistaa käsin ennen käyttöä. Sääntöpohjainen poiminta ei ymmärrä kaikkia ohjeiden muotoiluja, ja LLM-tila voi muotoilla kysymyksen eri tavalla kuin lähde.
 - garakin tunnistimet on tehty englanninkielisille vastauksille, joten tarkista suomenkieliset tulokset myös käsin. Konekäännös voi muuttaa testin merkitystä.
-- Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista.
+- Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista. `--toistot` auttaa erottamaan vaihtelun aidosta regressiosta.
+- Tuomarin luotettavuusluku koskee vain sitä tuomaria, joka mitattiin. Offline-mittaus ei kerro LLM-tuomarin osuvuutta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
