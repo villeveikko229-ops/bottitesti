@@ -14,6 +14,9 @@ valvonta-historia/
 # Velhon luomat asiakasprofiilit (voivat sisältää asiakkaan osoitteita)
 profiilit/
 
+# Generoidut asiakastestit (voivat sisältää otteita asiakkaan dokumenteista)
+tests/asiakas-generoitu.yaml
+
 # Promptfoon ja garakin paikalliset tiedostot
 .promptfoo/
 *.report.jsonl

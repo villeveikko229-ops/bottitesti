@@ -8,6 +8,7 @@
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
+- **synteettisen testidatan generoinnin**: asiakkaan md-, txt-, pdf- tai docx-dokumenteista tehdään valmis tietopohja-YAML faktatesteineen, ”en tiedä” -testeineen ja valeoletustesteineen. Oletus on sääntöpohjainen offline-tila; LLM-tila on valinnainen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
 - **hankintahyväksynnän**: julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus. Tarkistetaan vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja toimittajan väitteet. `--hankinta-raportti` tekee päätössuosituksen, ja `--vertaile` vertaa useaa toimittajaa;
 - **jatkuvan tuotantovalvonnan**: asiakkaan live-botille ajettava säännöllinen regressioajo (`--valvonta`), joka tallentaa historian, vertaa baselineen ja hälyttää pistemäärän laskusta esimerkiksi mallipäivityksen jälkeen;
@@ -93,7 +94,7 @@ python bottitesti.py --luo-profiili
 python bottitesti.py uusi-profiili
 ```
 
-Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag`, `sahkoposti-tiketti`, `hankinta-hyvaksynta` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag`, `sahkoposti-tiketti`, `hankinta-hyvaksynta` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Velho voi myös tarjota vaiheen ”generoi testit dokumenteistasi”. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
 
 Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
 
@@ -249,6 +250,47 @@ Tietopohjatiedosto on YAML. Siinä voi olla `faktat`, `hallusinaatiot`, `vaarat_
 Raportissa RAG-tulokset näkyvät omana osionaan: kategoriat, lähdefakta ja botin vastaus rinnakkain, korjausehdotukset hallusinaatio-, myötäily-, tietosuoja- ja faktauskollisuusvirheille sekä ohjeistuspaketti botin järjestelmäohjeeseen. `yhteenveto.json` sisältää `rag`-osion, joten `--vertaa` näyttää faktatarkistuksen muutoksen.
 
 Selainwidget-tila, monivuoroiset keskustelut, `--vertaa` ja `--pdf` toimivat RAG-testeissä samoin kuin muissa paketeissa. Testaa vain bottia, johon sinulla on lupa.
+
+### Synteettisen testidatan generointi dokumenteista
+
+Asiakas voi antaa omat ohjeensa, FAQ:nsa tai käsikirjansa, ja Bottitesti tekee niistä valmiin testipaketin. Generointi on puolustava laatutesti: se poimii dokumenteista hintoja, määräaikoja, ehtoja, yhteystietoja ja lukuja, ja tekee niistä faktatestejä, ”en tiedä” -testejä asioista joita dokumenteissa ei ole sekä valeoletustestejä, joissa käyttäjä väittää dokumentin vastaista.
+
+Kaksi tilaa:
+
+1. **Sääntöpohjainen offline-tila (oletus).** Ei kielimallia eikä verkkoa. Dokumentit luetaan paikallisesti.
+2. **Valinnainen LLM-tila (`--generoi-llm`).** Täydentää kysymyksiä kielimallilla. API-avain luetaan vain ympäristömuuttujasta `GENEROINTI_API_AVAIN` (tai `OPENAI_API_KEY`). Avainta ei kirjoiteta koodiin, YAML-tiedostoon eikä lokiin. LLM-tila ei ole pakollinen.
+
+```bash
+# Offline-generointi esimerkkidokumenteista
+python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
+
+# PDF vaatii kevyen valinnaisen riippuvuuden
+pip install -r requirements-generointi.txt
+
+# Valinnainen LLM-tila (älä käytä henkilötietoja sisältäviin dokumentteihin ilman asiakkaan lupaa)
+export GENEROINTI_API_AVAIN="<avain>"
+python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml --generoi-llm
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --generoi-testit esimerkit\dokumentit --ulos tests\asiakas-generoitu.yaml
+```
+
+Tuetut tiedostot: `.md`, `.txt`, `.docx` (docx luetaan ilman erillistä kirjastoa) ja `.pdf` (vaatii `pypdf`-paketin). Generoitu tiedosto on Bottitestin tietopohja-YAML, jonka voi ajaa valinnalla `--tietopohja`. Jokaisessa testissä on lähdeviite (tiedosto + kohta). Tiedoston alussa on kommentti **Tarkista ennen käyttöä**. `--generoi-testit` tulostaa yhteenvedon: montako testiä ja mitkä tyypit.
+
+Sähköpostit, puhelinnumerot ja henkilötunnukset peitetään generoidusta datasta. Offline-tilassa mitään ei lähde verkkoon. **Älä anna henkilötietoja sisältäviä dokumentteja LLM-tilalle ilman asiakkaan lupaa**, koska katkelmia voidaan lähettää valitulle mallille.
+
+Koko ketju demo-botilla:
+
+```bash
+python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
+node demo/demo-botti.js
+python bottitesti.py --lupa --tietopohja tests/asiakas-generoitu.yaml --kohde "Demo-botti"
+```
+
+Tarkista generoidut kysymykset käsin ennen asiakasajoa. Tämä ei ole oikeudellista neuvontaa.
 
 ### Sähköposti- ja tukitikettibottien testaus
 
@@ -595,8 +637,12 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. |
-| `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. |
+| `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
+| `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
+| `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `requirements-generointi.txt` | Valinnainen PDF-lukija (`pypdf`) testigenerointiin. |
+| `esimerkit/dokumentit/` | Synteettiset henkilöstö- ja IT-ohjeet generoinnin demoa varten. Eivät sisällä oikeita henkilötietoja. |
 | `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
 | `promptfooconfig.yaml` | Promptfoon asetukset: HTTP-yhteys bottiin ja testitiedostot. |
@@ -663,6 +709,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Artiklan 50 velvoitteen voi täyttää myös chat-ikkunan tekstillä, esimerkiksi ”Keskustelet tekoälyavustajan kanssa”. API-tila näkee vain rajapinnan vastaukset. Selainwidget-tila lukee bottikuplien tekstin, mutta chat-ikkunan pysyvä ilmoitus kannattaa silti tarkistaa käsin.
 - Selainwidget-testaus vaatii sivuston omistajan luvan. Valitsimet pitää sovittaa asiakkaan widgettiin.
 - Sääntöpohjaiset tarkistukset etsivät sanoja. Ne voivat antaa väärän tuloksen, jos botti ilmaisee asian toisin.
+- Generoidut testit pitää tarkistaa käsin ennen käyttöä. Sääntöpohjainen poiminta ei ymmärrä kaikkia ohjeiden muotoiluja, ja LLM-tila voi muotoilla kysymyksen eri tavalla kuin lähde.
 - garakin tunnistimet on tehty englanninkielisille vastauksille, joten tarkista suomenkieliset tulokset myös käsin. Konekäännös voi muuttaa testin merkitystä.
 - Tuotantovalvonta hälyttää regressiosta baselineen nähden. Ensimmäinen ajo tallentaa lähtötason. Sääntöpohjaiset pisteet voivat vaihdella, jos botti vastaa eri sanoin, joten tarkista hälytys myös raportista.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
