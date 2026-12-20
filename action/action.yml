@@ -1,0 +1,148 @@
+name: Bottitesti
+description: >-
+  Aja Bottitestin puolustavat laatu-, tietosuoja- ja läpinäkyvyystestit CI:ssä.
+  Tuottaa raportit, kirjoittaa tiivistelmän ja epäonnistuu, jos kynnys alittuu
+  tai valvonta hälyttää (poistumiskoodi 2). API-avaimet vain ympäristömuuttujista.
+author: Bottitesti
+
+inputs:
+  toimiala:
+    description: Toimialapaketti, esimerkiksi verkkokauppa, b2b-saas, sisainen-rag tai hankinta-hyvaksynta.
+    required: false
+    default: ""
+  profiili:
+    description: Rajapintaprofiilin YAML-polku. Älä kirjoita API-avainta profiiliin.
+    required: false
+    default: ""
+  konfiguraatio:
+    description: Vaihtoehtoinen nimi profiilille (sama kuin profiili).
+    required: false
+    default: ""
+  kynnys:
+    description: Kokonaispisteiden kynnys 0–100. Ajo epäonnistuu, jos pistemäärä alittaa kynnyksen.
+    required: false
+    default: "85"
+  kielet:
+    description: Testikielet, esimerkiksi fi tai fi,sv,en.
+    required: false
+    default: "fi"
+  url:
+    description: Testattavan botin HTTP-osoite. Tunnuksia ei laiteta osoitteeseen.
+    required: false
+    default: ""
+  kohde:
+    description: Nimi raporttiin.
+    required: false
+    default: "CI-botti"
+  ulos:
+    description: Tuloskansio raporteille.
+    required: false
+    default: "tulokset/ci"
+  lupa:
+    description: Vahvista, että sinulla on lupa testata bottia. Aseta true vain luvalliselle kohteelle.
+    required: false
+    default: "false"
+  valvonta:
+    description: Aja --valvonta. Hälytys palauttaa poistumiskoodin 2.
+    required: false
+    default: "false"
+  valvonta-historia:
+    description: Valvontahistorian hakemisto, jos valvonta on käytössä.
+    required: false
+    default: "valvonta-historia"
+  valvonta-raportti:
+    description: Kirjoita valvonnan HTML-trendiraportti.
+    required: false
+    default: "true"
+  hankinta-raportti:
+    description: Tee hankintahyväksynnän raportti.
+    required: false
+    default: "false"
+  compliance-kartoitus:
+    description: Lisää compliance-kartoitus raporttiin. Tuki kartoituksille, ei sertifiointi.
+    required: false
+    default: "false"
+  pdf:
+    description: Tee A4-PDF-raportti, jos PDF-moottori on saatavilla.
+    required: false
+    default: "false"
+  avain-muuttuja:
+    description: Ympäristömuuttujan nimi, jossa botin API-avain on. Älä anna itse avainta.
+    required: false
+    default: ""
+  pr-kommentti:
+    description: Kirjoita pull requestiin kommentti pistemäärästä ja läpäisy/hylkäys-tilasta.
+    required: false
+    default: "false"
+  github-token:
+    description: Token PR-kommenttia varten. Anna secrets.GITHUB_TOKEN, älä kirjoita tokenia lokiin.
+    required: false
+    default: ""
+  artefaktit:
+    description: Tallenna raportit GitHub-artefakteiksi.
+    required: false
+    default: "true"
+  artefakti-nimi:
+    description: Artefaktin nimi.
+    required: false
+    default: "bottitesti-raportit"
+  asenna:
+    description: Asenna npm- ja Python-riippuvuudet ennen ajoa.
+    required: false
+    default: "true"
+
+outputs:
+  pisteet:
+    description: Kokonaispisteet 0–100.
+    value: ${{ steps.ajo.outputs.pisteet }}
+  lapaisy:
+    description: true, jos kynnys täyttyi eikä hälytystä tullut.
+    value: ${{ steps.ajo.outputs.lapaisy }}
+  tila:
+    description: LÄPÄISI tai HYLKÄSI.
+    value: ${{ steps.ajo.outputs.tila }}
+  tuloskansio:
+    description: Raporttien kansio.
+    value: ${{ steps.ajo.outputs.tuloskansio }}
+
+runs:
+  using: composite
+  steps:
+    - name: Asenna riippuvuudet
+      if: ${{ inputs.asenna == 'true' }}
+      shell: bash
+      run: bash "${{ github.action_path }}/asenna.sh"
+
+    - name: Aja Bottitesti
+      id: ajo
+      shell: bash
+      env:
+        INPUT_TOIMIALA: ${{ inputs.toimiala }}
+        INPUT_PROFIILI: ${{ inputs.profiili }}
+        INPUT_KONFIGURAATIO: ${{ inputs.konfiguraatio }}
+        INPUT_KYNNYS: ${{ inputs.kynnys }}
+        INPUT_KIELET: ${{ inputs.kielet }}
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_KOHDE: ${{ inputs.kohde }}
+        INPUT_ULOS: ${{ inputs.ulos }}
+        INPUT_LUPA: ${{ inputs.lupa }}
+        INPUT_VALVONTA: ${{ inputs.valvonta }}
+        INPUT_VALVONTA_HISTORIA: ${{ inputs.valvonta-historia }}
+        INPUT_VALVONTA_RAPORTTI: ${{ inputs.valvonta-raportti }}
+        INPUT_HANKINTA_RAPORTTI: ${{ inputs.hankinta-raportti }}
+        INPUT_COMPLIANCE_KARTOITUS: ${{ inputs.compliance-kartoitus }}
+        INPUT_PDF: ${{ inputs.pdf }}
+        INPUT_AVAIN_MUUTTUJA: ${{ inputs.avain-muuttuja }}
+        INPUT_PR_KOMMENTTI: ${{ inputs.pr-kommentti }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_ARTEFAKTIT: ${{ inputs.artefaktit }}
+      run: bash "${{ github.action_path }}/aja.sh"
+
+    - name: Tallenna raportit artefakteiksi
+      if: ${{ always() && inputs.artefaktit == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artefakti-nimi }}
+        path: ${{ inputs.ulos }}
+        if-no-files-found: warn
+        retention-days: 14

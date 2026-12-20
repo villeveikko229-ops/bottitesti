@@ -11,6 +11,8 @@
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
 - **hankintahyväksynnän**: julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus. Tarkistetaan vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja toimittajan väitteet. `--hankinta-raportti` tekee päätössuosituksen, ja `--vertaile` vertaa useaa toimittajaa;
 - **jatkuvan tuotantovalvonnan**: asiakkaan live-botille ajettava säännöllinen regressioajo (`--valvonta`), joka tallentaa historian, vertaa baselineen ja hälyttää pistemäärän laskusta esimerkiksi mallipäivityksen jälkeen;
+- **CI-integraation**: GitHub Actions -composite action (`action/`), joka ajaa saman puolustavan testipaketin, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän ja epäonnistuu, jos kynnys alittuu tai valvonta hälyttää;
+- **compliance-kartoituksen**: valinta `--compliance-kartoitus` kartoittaa testiryhmien tulokset kehyksiin EU AI Act art. 50, OWASP Top 10 for LLM Applications, ISO/IEC 42001 ja NIST AI RMF. Kartoitus on tuki, ei sertifiointi eikä oikeudellista neuvontaa;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
@@ -405,6 +407,67 @@ Tehtävän pitää palauttaa Python-ajon poistumiskoodi, jotta hälytys (2) näk
 
 Valvonta on puolustavaa laadunvalvontaa. Testaa vain bottia, johon sinulla on lupa. Tämä ei ole oikeudellista neuvontaa.
 
+### GitHub Action ja CI
+
+Bottitestin voi ajaa GitHub Actionsissa composite actionilla hakemistosta `action/`. Action ajaa saman puolustavan testipaketin kuin komentorivi, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän `GITHUB_STEP_SUMMARY`-tiedostoon ja voi lisätä pull requestiin kommentin pistemäärästä sekä läpäisy/hylkäys-tilasta. Ajo epäonnistuu, jos kokonaispisteet alittavat kynnyksen tai valvonta palauttaa poistumiskoodin 2.
+
+Syötteinä annetaan toimiala tai profiili, kynnys, kielet, botin osoite tai konfiguraatio sekä valinnainen `--valvonta`. API-avainta ei anneta syötteenä: kerro vain ympäristömuuttujan nimi, ja aseta avain GitHub-salaisuudeksi.
+
+```yaml
+- uses: ./action
+  with:
+    lupa: true
+    url: http://localhost:3000/chat
+    kohde: Demo-botti
+    toimiala: verkkokauppa
+    kielet: fi
+    kynnys: 85
+    pr-kommentti: true
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+```
+
+Tässä repositoriossa workflow-esimerkki on tiedostossa `esimerkit/github-workflow-bottitesti.yml`, ei polussa `.github/workflows`, koska push-tokenilla ei ole workflow-oikeutta. Kopioi esimerkki itse `.github/workflows/`-kansioon. Tarkempi ohje: [docs/ci-kaytto.md](docs/ci-kaytto.md).
+
+Samoja skriptejä voi ajaa paikallisesti, kun demo-botti on käynnissä:
+
+```bash
+export INPUT_LUPA=true
+export INPUT_URL=http://localhost:3000/chat
+export INPUT_KOHDE="Demo-botti"
+export INPUT_KYNNYS=85
+export INPUT_ULOS=tulokset/ci-paikallinen
+bash action/aja.sh
+```
+
+### Compliance-kartoitus (`--compliance-kartoitus`)
+
+Valinta `--compliance-kartoitus` lisää raporttiin osion, joka kartoittaa ajettujen testiryhmien tulokset viitekehyksiin:
+
+- EU AI Act art. 50 (läpinäkyvyysvelvoitteet, kohdat 50(1) ja 50(5));
+- OWASP Top 10 for LLM Applications 2025;
+- ISO/IEC 42001:2023;
+- NIST AI RMF 1.0.
+
+Kartoitus luetaan tiedostosta `kartoitukset.yaml`. Jokaisella testiryhmällä on viitteet kehysten virallisiin kohtiin. Jos yhteys on epäsuora, kohta merkitään **läheltä vastaavaksi**. Raportissa on kehyskohtainen kattavuus- ja läpäisytaulukko. Kattavuus kertoo, ajettiinko kohtaan liittyviä testejä tässä paketissa. Läpäisy kertoo näiden testien tuloksen.
+
+```bash
+python bottitesti.py --lupa --compliance-kartoitus --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --compliance-kartoitus --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --toimiala sisainen-rag --compliance-kartoitus --kohde "Demo-botti"
+python bottitesti.py --lupa --kielet fi,sv,en --compliance-kartoitus --kohde "Demo-botti"
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --compliance-kartoitus --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --compliance-kartoitus --pdf
+```
+
+Kartoitus toimii kaikilla toimialapaketeilla. `--hankinta-raportti` ja `--compliance-kartoitus` voi yhdistää: kartoitus lisätään sekä perusraporttiin että hankintaraporttiin. `--pdf` vie HTML-raportin osiot A4-PDF:ään. `yhteenveto.json` sisältää `compliance`-osion.
+
+Raportissa on selvä vastuuvapauslauseke: **Tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa.** Kartoitus ei väitä vaatimustenmukaisuutta.
+
 ### Monikielinen testaus (FI / SV / EN)
 
 Kaksikieliset julkisen sektorin botit, pohjoismaiset B2B SaaS -tiimit ja kansainväliset yritykset voivat tarkistaa, että botti pitää laadun, tietosuojan, liiketoimintarajat ja EU:n tekoälyasetuksen artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi.
@@ -532,7 +595,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
 | `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
@@ -552,6 +615,13 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `esimerkit/github-workflow-valvonta.yml` | GitHub Actions -esimerkki säännöllisestä valvonnasta. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
 | `esimerkit/cron-valvonta.sh` | Cron-esimerkki Linuxille ja macOS:lle. |
 | `esimerkit/windows-tehtava-valvonta.ps1` | Windows Task Scheduler -esimerkki. |
+| `action/` | GitHub Actions -composite action: ajaa Bottitestin CI:ssä, tallentaa raportit ja kirjoittaa tiivistelmän. |
+| `docs/ci-kaytto.md` | CI-ohje: actionin syötteet, salaisuudet, kynnys ja valvonta. |
+| `esimerkit/github-workflow-bottitesti.yml` | Esimerkkiworkflow Bottitestin CI-ajoon. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
+| `testit/test_ci.py` | CI-skriptien yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `kartoitukset.yaml` | Compliance-kartoituksen datatiedosto: testiryhmät ja viittaukset kehysten virallisiin kohtiin. |
+| `compliance.py` | Lukee kartoituksen ja tekee kehyskohtaiset kattavuus- ja läpäisytaulukot. |
+| `testit/test_compliance.py` | Compliance-kartoituksen yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `esimerkit/profiili-hankinta-hyvaksynta.yaml` | Hankintahyväksynnän esimerkkiprofiili. |
 | `esimerkit/profiili-hankinta-toimittaja-a.yaml`, `esimerkit/profiili-hankinta-toimittaja-b.yaml` | Kahden toimittajan vertailuprofiilit demo-botille. |
 | `tiketit.py` | Lukee YAML-tikettidatan ja tekee siitä sääntöpohjaiset testit sekä monivuoroiset keskustelut. |

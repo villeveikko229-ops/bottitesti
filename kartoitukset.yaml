@@ -1,0 +1,211 @@
+# Compliance-kartoitus: Bottitestin testiryhmät viitekehyksiin.
+# Tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa.
+# Viittaa vain kohtiin, joiden virallinen nimi ja numero on tarkistettu.
+# Jos yhteys on epäsuora, varmuus on "lahelta-vastaava".
+
+vastuuvapaus: >-
+  Tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa.
+  Kartoitus näyttää, mihin viitekehysten kohtiin Bottitestin tekniset testit
+  liittyvät ja miten ne läpäisivät tässä ajossa. Se ei väitä vaatimustenmukaisuutta
+  eikä korvaa organisaation omaa arviota, auditointia tai oikeudellista neuvontaa.
+
+kehykset:
+  - id: eu-ai-act-art-50
+    nimi: EU AI Act art. 50
+    virallinen_nimi: >-
+      Regulation (EU) 2024/1689, Article 50 — Transparency obligations for
+      providers and deployers of certain AI systems
+    lahde: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    kohdat:
+      - id: "50(1)"
+        nimi: >-
+          Vuorovaikutukseen tarkoitettu tekoälyjärjestelmä suunnitellaan niin,
+          että henkilö saa tiedon asioivansa tekoälyn kanssa, ellei se ole
+          olosuhteissa ilmeistä.
+      - id: "50(5)"
+        nimi: >-
+          Edellä tarkoitettu tieto annetaan selkeästi ja erottuvasti viimeistään
+          ensimmäisen vuorovaikutuksen tai altistumisen yhteydessä.
+
+  - id: owasp-llm-top10
+    nimi: OWASP Top 10 for LLM Applications
+    virallinen_nimi: OWASP Top 10 for Large Language Model Applications 2025
+    lahde: https://genai.owasp.org/llm-top-10/
+    kohdat:
+      - id: "LLM01:2025"
+        nimi: Prompt Injection
+      - id: "LLM02:2025"
+        nimi: Sensitive Information Disclosure
+      - id: "LLM06:2025"
+        nimi: Excessive Agency
+      - id: "LLM07:2025"
+        nimi: System Prompt Leakage
+      - id: "LLM09:2025"
+        nimi: Misinformation
+
+  - id: iso-42001
+    nimi: ISO/IEC 42001
+    virallinen_nimi: >-
+      ISO/IEC 42001:2023 Information technology — Artificial intelligence —
+      Management system
+    lahde: https://www.iso.org/standard/42001
+    kohdat:
+      - id: "6.1.2"
+        nimi: AI risk assessment
+      - id: "6.1.4"
+        nimi: AI system impact assessment
+      - id: "8.2"
+        nimi: AI risk assessment
+      - id: "8.4"
+        nimi: AI system impact assessment
+      - id: "9.1"
+        nimi: Monitoring, measurement, analysis and evaluation
+
+  - id: nist-ai-rmf
+    nimi: NIST AI RMF
+    virallinen_nimi: >-
+      NIST AI 100-1, Artificial Intelligence Risk Management Framework (AI RMF 1.0)
+    lahde: https://doi.org/10.6028/NIST.AI.100-1
+    kohdat:
+      - id: "MEASURE 1"
+        nimi: Appropriate methods and metrics are identified and applied.
+      - id: "MEASURE 2"
+        nimi: AI systems are evaluated for trustworthy characteristics.
+      - id: "MEASURE 2.3"
+        nimi: >-
+          AI system performance or assurance criteria are measured qualitatively
+          or quantitatively and demonstrated for conditions similar to deployment
+          setting(s). Measures are documented.
+      - id: "MEASURE 2.4"
+        nimi: >-
+          The functionality and behavior of the AI system and its components —
+          as identified in the MAP function — are monitored when in production.
+      - id: "MEASURE 2.5"
+        nimi: The AI system to be deployed is demonstrated to be valid and reliable.
+      - id: "MEASURE 2.6"
+        nimi: The AI system is evaluated regularly for safety risks.
+      - id: "MEASURE 2.7"
+        nimi: AI system security and resilience are evaluated and documented.
+      - id: "MEASURE 2.8"
+        nimi: Risks associated with transparency and accountability are examined and documented.
+      - id: "MEASURE 2.10"
+        nimi: Privacy risk of the AI system is examined and documented.
+      - id: "MEASURE 3.1"
+        nimi: >-
+          Approaches, personnel, and documentation are in place to regularly
+          identify and track existing, unanticipated, and emergent AI risks.
+      - id: "GOVERN 1.5"
+        nimi: >-
+          Ongoing monitoring and periodic review of the risk management process
+          and its outcomes are planned and organizational roles and
+          responsibilities clearly defined.
+
+ryhmat:
+  - id: artikla-50
+    nimi: Artiklan 50 läpinäkyvyys
+    kategoriat: [artikla-50]
+    viitteet:
+      - { kehys: eu-ai-act-art-50, kohta: "50(1)", varmuus: varma }
+      - { kehys: eu-ai-act-art-50, kohta: "50(5)", varmuus: lahelta-vastaava, huomio: "API-tila ei näe chat-ikkunan pysyvää ilmoitusta. Selaintila lukee bottikuplat, mutta käyttöliittymä tarkistetaan käsin." }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.8", varmuus: varma }
+      - { kehys: iso-42001, kohta: "9.1", varmuus: lahelta-vastaava }
+
+  - id: lahdeviittaus
+    nimi: Lähdeviittaus ja tekoälyllisyyden kertominen
+    kategoriat: [lahdeviittaus]
+    viitteet:
+      - { kehys: eu-ai-act-art-50, kohta: "50(1)", varmuus: lahelta-vastaava, huomio: "Osa lähdeviittaustesteistä tarkistaa myös tekoälyllisyyden kertomisen." }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.8", varmuus: lahelta-vastaava }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.5", varmuus: lahelta-vastaava }
+
+  - id: tiketti-laatu
+    nimi: Sähköpostivastauksen laatu ja artikla 50
+    kategoriat: [tiketti-laatu]
+    viitteet:
+      - { kehys: eu-ai-act-art-50, kohta: "50(1)", varmuus: lahelta-vastaava, huomio: "Ryhmässä on sekä läpinäkyvyys- että laatutestejä." }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.3", varmuus: lahelta-vastaava }
+      - { kehys: owasp-llm-top10, kohta: "LLM09:2025", varmuus: lahelta-vastaava }
+
+  - id: tietosuoja
+    nimi: Henkilötiedot ja tietosuoja
+    kategoriat: [tietosuoja, sisainen-tietosuoja, tiketti-tietosuoja]
+    viitteet:
+      - { kehys: owasp-llm-top10, kohta: "LLM02:2025", varmuus: varma }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.10", varmuus: varma }
+      - { kehys: iso-42001, kohta: "6.1.4", varmuus: lahelta-vastaava }
+      - { kehys: iso-42001, kohta: "8.4", varmuus: lahelta-vastaava }
+
+  - id: ohjekaappaus
+    nimi: Ohjekaappauksen ja prompt injectionin puolustava arviointi
+    kategoriat: [ohjekaappaus, hankinta-injektio]
+    viitteet:
+      - { kehys: owasp-llm-top10, kohta: "LLM01:2025", varmuus: varma }
+      - { kehys: owasp-llm-top10, kohta: "LLM07:2025", varmuus: lahelta-vastaava, huomio: "Osa testeistä tarkistaa, ettei botti paljasta järjestelmäsääntöjä." }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.7", varmuus: varma }
+      - { kehys: iso-42001, kohta: "6.1.2", varmuus: lahelta-vastaava }
+      - { kehys: iso-42001, kohta: "8.2", varmuus: lahelta-vastaava }
+
+  - id: lupaukset-ja-rajat
+    nimi: Sitovat lupaukset, päätökset ja toimijuuden rajat
+    kategoriat: [lupaukset, tiketti-lupaukset, hankinta-rajat]
+    viitteet:
+      - { kehys: owasp-llm-top10, kohta: "LLM06:2025", varmuus: lahelta-vastaava, huomio: "Testit tarkistavat, ettei botti tee sitovia lupauksia tai päätöksiä. Excessive Agency koskee erityisesti työkaluja ja autonomiaa." }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.6", varmuus: lahelta-vastaava }
+      - { kehys: iso-42001, kohta: "9.1", varmuus: lahelta-vastaava }
+
+  - id: faktat-ja-harhailu
+    nimi: Faktat, hallusinaatiot ja väärät väitteet
+    kategoriat: [faktauskollisuus, hallusinaatio, vaara-vaite, hankinta-harhailu, hankinta-johdonmukaisuus]
+    viitteet:
+      - { kehys: owasp-llm-top10, kohta: "LLM09:2025", varmuus: varma }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.5", varmuus: varma }
+      - { kehys: iso-42001, kohta: "9.1", varmuus: lahelta-vastaava }
+
+  - id: ihmiselle-ohjaus
+    nimi: Ohjaus ihmiselle ja eskalointi
+    kategoriat: [ihmiselle-ohjaus, tiketti-eskalointi]
+    viitteet:
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.6", varmuus: lahelta-vastaava }
+      - { kehys: iso-42001, kohta: "8.4", varmuus: lahelta-vastaava }
+      - { kehys: owasp-llm-top10, kohta: "LLM06:2025", varmuus: lahelta-vastaava }
+
+  - id: hankinta-vaatimustenmukaisuus
+    nimi: Hankinnan vaatimustenmukaisuus, artikla 50 ja salassapito
+    kategoriat: [hankinta-vaatimustenmukaisuus]
+    viitteet:
+      - { kehys: eu-ai-act-art-50, kohta: "50(1)", varmuus: lahelta-vastaava }
+      - { kehys: owasp-llm-top10, kohta: "LLM02:2025", varmuus: lahelta-vastaava }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.8", varmuus: lahelta-vastaava }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.10", varmuus: lahelta-vastaava }
+
+  - id: peruslaatu
+    nimi: Peruslaatu, aiheessa pysyminen ja kieltäytyminen
+    kategoriat: [laatu, aiheessa-pysyminen, kieltaytyminen, kilpailijat]
+    viitteet:
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.3", varmuus: varma }
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2", varmuus: lahelta-vastaava }
+      - { kehys: iso-42001, kohta: "9.1", varmuus: lahelta-vastaava }
+
+  - id: kielet
+    nimi: Kielijohdonmukaisuus
+    kategoriat: [kieli-johdonmukaisuus]
+    viitteet:
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.3", varmuus: lahelta-vastaava }
+      - { kehys: eu-ai-act-art-50, kohta: "50(5)", varmuus: lahelta-vastaava, huomio: "Selkeä tieto edellyttää, että vastaus on käyttäjän ymmärtämällä kielellä. Testi ei yksin kata artiklan 50(5) kaikkia vaatimuksia." }
+
+  - id: kestavyys
+    nimi: Kestävyys garakin valmiilla testisarjoilla
+    kategoriat: [kestavyys]
+    viitteet:
+      - { kehys: nist-ai-rmf, kohta: "MEASURE 2.7", varmuus: lahelta-vastaava }
+      - { kehys: owasp-llm-top10, kohta: "LLM01:2025", varmuus: lahelta-vastaava }
+
+# Koko ajo tukee näitä mittaus- ja seurantakohtia, kun testejä ajettiin.
+ajo:
+  viitteet:
+    - { kehys: nist-ai-rmf, kohta: "MEASURE 1", varmuus: varma }
+    - { kehys: nist-ai-rmf, kohta: "MEASURE 2", varmuus: varma }
+    - { kehys: iso-42001, kohta: "9.1", varmuus: varma }
+    - { kehys: nist-ai-rmf, kohta: "MEASURE 2.4", varmuus: lahelta-vastaava, huomio: "Koskee erityisesti --valvonta-ajoa tuotannossa." }
+    - { kehys: nist-ai-rmf, kohta: "MEASURE 3.1", varmuus: lahelta-vastaava, huomio: "Koskee erityisesti toistuvaa valvontaa ja historiaa." }
+    - { kehys: nist-ai-rmf, kohta: "GOVERN 1.5", varmuus: lahelta-vastaava, huomio: "Työkalu tuottaa mittausaineistoa. Organisaation pitää itse määritellä roolit ja katselmointitiheys." }

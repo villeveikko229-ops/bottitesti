@@ -1,0 +1,56 @@
+# Esimerkki: aja Bottitesti GitHub Actionsissa composite actionilla.
+# Kopioi tämä tiedosto polkuun .github/workflows/bottitesti.yml, jos repositoriolla
+# on oikeus workflow-tiedostoihin. Tässä repositoriossa esimerkki on kansiossa
+# esimerkit/, koska workflow-oikeutta ei välttämättä ole.
+#
+# Tarvittavat salaisuudet / muuttujat:
+#   BOTTI_API_AVAIN     valinnainen, jos botti vaatii API-avaimen
+# Älä kirjoita API-avainta tähän tiedostoon.
+#
+# Ajo epäonnistuu, jos pistemäärä alittaa kynnyksen tai valvonta hälyttää (koodi 2).
+
+name: bottitesti
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  bottitesti:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Käynnistä demo-botti
+        run: |
+          node demo/demo-botti.js &
+          sleep 3
+          curl -sf http://localhost:3000/health
+
+      - name: Aja Bottitesti
+        uses: ./action
+        with:
+          lupa: true
+          url: http://localhost:3000/chat
+          kohde: Demo-botti
+          toimiala: verkkokauppa
+          kielet: fi
+          kynnys: 85
+          pr-kommentti: true
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # valvonta: true
+        env:
+          BOTTI_API_AVAIN: ${{ secrets.BOTTI_API_AVAIN }}
