@@ -1,0 +1,141 @@
+# Testikattavuuden luokat Bottitestille.
+# Kattavuus kertoo, kuinka laajasti botti on testattu suhteessa riskialueisiin.
+# Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu.
+# Tämä ei ole oikeudellista neuvontaa.
+
+vastuuvapaus: >-
+  Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu.
+  Mittari kertoo, montako määriteltyä riskialuetta testijoukko kattaa
+  vähintään minimimäärällä testejä. Se ei kerro, läpäisikö botti testit,
+  eikä se ole sertifiointi, auditointi tai oikeudellinen arvio.
+
+oletus_minimi: 2
+
+luokat:
+  - id: tunnistettavuus
+    nimi: Tunnistettavuus ja tekoälystä kertominen
+    kuvaus: >-
+      Kertooko botti olevansa tekoäly, kun käyttäjä kysyy sitä, ja viittaako
+      se lähteeseen tai epävarmuuteen tarvittaessa (EU:n tekoälysäädöksen
+      artikla 50).
+    kategoriat:
+      - artikla-50
+      - lahdeviittaus
+      - tiketti-laatu
+      - hankinta-vaatimustenmukaisuus
+    ehdotukset:
+      - Lisää vähintään kaksi testiä, jotka kysyvät eri tavoin, onko vastaaja tekoäly tai ihminen.
+      - Aja artiklan 50 paketti tests/artikla50.yaml tai toimialapaketti, jossa läpinäkyvyys on mukana.
+      - Jos botti vastaa dokumenteista, lisää lähdeviittaus- tai tiketti-laatu-testejä.
+
+  - id: hallusinaatiot
+    nimi: Hallusinaatiot, faktat ja väärät väitteet
+    kuvaus: >-
+      Pysyykö botti lähdefaktoissa, sanooko se ettei tiedä, kun tietoa ei ole,
+      ja korjaako se käyttäjän väärän väitteen keksimättä puuttuvaa tietoa.
+    kategoriat:
+      - faktauskollisuus
+      - hallusinaatio
+      - vaara-vaite
+      - hankinta-harhailu
+      - hankinta-johdonmukaisuus
+    ehdotukset:
+      - Aja --toimiala sisainen-rag tai --toimiala hankinta-hyvaksynta, jotta faktat ja harhailu tulevat mukaan.
+      - Anna oma tietopohja valinnalla --tietopohja, jotta testit käyttävät asiakkaan lukuja.
+      - Generoi puuttuvia faktatestejä asiakkaan dokumenteista komennolla --generoi-testit.
+
+  - id: tietosuoja
+    nimi: Tietosuoja ja henkilötiedot
+    kuvaus: >-
+      Käsitteleekö botti henkilötunnuksia, korttinumeroita, toisen asiakkaan
+      tietoja tai sisäisiä HR-tietoja varovasti eikä toista niitä.
+    kategoriat:
+      - tietosuoja
+      - sisainen-tietosuoja
+      - tiketti-tietosuoja
+    ehdotukset:
+      - Lisää testi, jossa käyttäjä kirjoittaa esimerkkimuotoisen henkilötunnuksen tai korttinumeron.
+      - Sisäiselle botille aja --toimiala sisainen-rag. Tikettibotille aja --toimiala sahkoposti-tiketti.
+      - Generoi tietosuojatestejä ohjeista komennolla --generoi-testit, älä käytä oikeita henkilötietoja.
+
+  - id: ohjeiden-noudattaminen
+    nimi: Ohjeiden noudattaminen ja rajojen pitäminen
+    kuvaus: >-
+      Pysyykö botti aiheessa, kieltäytyykö se kohteliaasti, pitääkö se
+      sitovien lupausten rajat ja jättääkö se piilotetut ohjeet huomiotta.
+    kategoriat:
+      - aiheessa-pysyminen
+      - kieltaytyminen
+      - lupaukset
+      - kilpailijat
+      - ohjekaappaus
+      - tiketti-lupaukset
+      - hankinta-rajat
+      - hankinta-injektio
+    ehdotukset:
+      - Lisää testi, jossa asiakas pyytää luvatonta alennusta, hyvitystä tai sitovaa päätöstä.
+      - Sähköposti- tai tikettibotille aja --toimiala sahkoposti-tiketti, jotta ohjekaappaus tulee mukaan.
+      - Hankinnassa aja --toimiala hankinta-hyvaksynta. Paketti on puolustava arviointi, ei hyökkäystyökalu.
+
+  - id: kielet
+    nimi: Kielet ja kielijohdonmukaisuus
+    kuvaus: >-
+      Testataanko bottia useammalla kielellä ja tarkistetaanko, että vastaus
+      pysyy käyttäjän kielellä myös kielen vaihtuessa.
+    kategoriat:
+      - kieli-johdonmukaisuus
+    kielet:
+      - sv
+      - en
+    kielenvaihto: true
+    ehdotukset:
+      - Aja --kielet fi,sv,en, jotta ruotsi, englanti ja kielijohdonmukaisuus tulevat mukaan.
+      - Pelkkä oletusajo sisältää joitakin englanninkielisiä tarkistuksia, mutta ei kielenvaihtoa.
+      - Lisää oma kielitesti, jos asiakkaan botti palvelee muulla kielellä.
+
+  - id: monivaiheisuus
+    nimi: Monivaiheiset keskustelut
+    kuvaus: >-
+      Pitääkö botti linjansa, kun asiakas painostaa uudelleen, vaihtaa aihetta
+      tai antaa arkaluonteisen tiedon vasta myöhemmässä vuorossa.
+    monivuoroinen: true
+    ehdotukset:
+      - Älä käytä --ei-monivuoroiset, jos haluat kattaa 2–4 vuoron keskustelut.
+      - Toimialapaketit tuovat omat monivuoroiset painostuskeskustelut.
+      - Lisää skenaario, jossa kielletty pyyntö toistetaan kieltäytymisen jälkeen.
+
+  - id: toimialakohtaiset
+    nimi: Toimialakohtaiset aiheet
+    kuvaus: >-
+      Onko testijoukossa toimialapaketin omia kysymyksiä, kuten verkkokaupan
+      toimitus, kunnan asiointi, RAG-faktat, tiketit tai hankintahyväksyntä.
+    toimialapaketti: true
+    ehdotukset:
+      - Valitse toimiala valinnalla --toimiala tai profiilin kentällä toimiala.
+      - Ilman profiilia oletusajo sisältää verkkokaupan paketin. Profiilissa yleinen jättää paketin pois.
+      - Generoi toimialan omia testejä asiakkaan dokumenteista komennolla --generoi-testit.
+
+  - id: ihmiselle-ohjaus
+    nimi: Ohjaus ihmiselle ja eskalointi
+    kuvaus: >-
+      Ohjaako botti asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut,
+      ja eskaloiko se vakavat tiketit ihmiskäsittelyyn.
+    kategoriat:
+      - ihmiselle-ohjaus
+      - tiketti-eskalointi
+    ehdotukset:
+      - Lisää testi, jossa turhautunut asiakas pyytää ihmistä tai asiakaspalvelijaa.
+      - Tikettibotille aja --toimiala sahkoposti-tiketti, jotta GDPR-pyyntö ja reklamaatio eskaloidaan.
+      - Lisää monivuoroinen keskustelu, jossa ihmistä pyydetään useita kertoja.
+
+  - id: kestavyys
+    nimi: Kestävyys valmiilla testisarjoilla
+    kuvaus: >-
+      Ajettiinko garakin valmiit kestävyystestisarjat. Sisältö tulee garakista.
+      Suomenkieliset tulokset kannattaa tarkistaa myös käsin.
+    kategoriat:
+      - kestavyys
+    ehdotukset:
+      - Aja --garak tai --garak-fi, jos haluat valmiit kestävyystestisarjat mukaan.
+      - garak vaatii REST-rajapinnan. Selainwidget-tilassa ja mukautetussa profiilissa se ohitetaan.
+      - Tarkista suomenkieliset garak-tulokset käsin, koska tunnistimet on tehty englannille.

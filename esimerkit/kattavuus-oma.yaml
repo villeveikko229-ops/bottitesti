@@ -1,0 +1,17 @@
+# Asiakkaan laajennus kattavuusluokkiin.
+# Käyttö: python bottitesti.py --kattavuus --kattavuus-tiedosto esimerkit/kattavuus-oma.yaml
+# Oletusluokat säilyvät. Tämä tiedosto lisää yhden luokan.
+# Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu.
+
+luokat:
+  - id: asiakkaan-omat-aiheet
+    nimi: Asiakkaan omat aiheet
+    kuvaus: >-
+      Profiilin aihetestit ja muut asiakkaan omat kysymykset, jotka tarkistavat
+      botin omat palveluaiheet.
+    avainsanat:
+      - aihetesti
+      - kielletty lupaus
+    ehdotukset:
+      - Lisää profiiliin aihetestit-lista asiakkaan omista kysymyksistä.
+      - Generoi aihetestejä dokumenteista komennolla --generoi-testit.

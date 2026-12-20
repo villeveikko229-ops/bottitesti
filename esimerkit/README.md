@@ -41,6 +41,9 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `tarkistus-paatokset-esimerkki.yaml` | Esimerkki ihmisen päätöksistä (`hyväksytty` / `hylätty` / kommentti). |
 | `profiili-tarkistus.yaml` | Perusprofiili demo-botille. Tarkistusjono annetaan valinnalla `--tarkistusjono`. |
 | `profiili-mukautuva.yaml` | Mukautuvan ajon esimerkkiprofiili. LLM-avainta ei kirjoiteta profiiliin. |
+| `profiili-kattavuus.yaml` | Kattavuusmittarin esimerkkiprofiili demo-botille. |
+| `kattavuus-oma.yaml` | Asiakkaan laajennus kattavuusluokkiin. Käytä valinnalla `--kattavuus-tiedosto`. |
+| `kattavuus.md`, `kattavuus.html` | Esimerkki kattavuusraportista demo-botin oletusajosta. Kattavuus 78 %, koska hallusinaatiot ja kestävyys jäivät kattamatta. |
 | `github-workflow-valvonta.yml` | Esimerkki GitHub Actions -ajastuksesta. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `github-workflow-bottitesti.yml` | Esimerkki Bottitestin CI-ajosta composite actionilla. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `cron-valvonta.sh` | Cron-esimerkki päivittäisestä valvonnasta. |

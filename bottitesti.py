@@ -22,6 +22,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --tarkistusjono tulokset/jono.yaml --kohde "Demo-botti"
   python bottitesti.py --tarkistus-tuo tulokset/paatokset.yaml --ulos tulokset/oma-ajo
   python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
+  python bottitesti.py --kattavuus --toimiala sisainen-rag
+  python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70 --kohde "Demo-botti"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -346,6 +348,8 @@ PROFIILI_KENTAT = {
     "headless", "vakaus_ms",
     "valvonta", "valvonta_historia", "valvonta_kynnys", "valvonta_ulottuvuus", "valvonta_baseline",
     "syy_analyysi", "syy-analyysi", "syy_analyysi_llm", "syy-analyysi-llm", "korjauslista",
+    "kattavuus", "kattavuus_minimi", "kattavuus-minimi", "kattavuus_kynnys", "kattavuus-kynnys",
+    "kattavuus_tiedosto", "kattavuus-tiedosto",
 }
 
 
@@ -1424,6 +1428,103 @@ def _aja_ihmisen_tarkistus(a, kansio, rivit):
     return jono_polku, paatos_polku
 
 
+def _kattavuus_rajapinta(a):
+    """Kokoaa kattavuuslaskennan asetukset ilman yhteyttä bottiin ja ilman API-avainta."""
+    from kielet import oletuspaketti
+    from toimialat import tunnista_paketti, vaadi_tunnettu_toimiala
+
+    p = lue_profiili(a.profiili) if a.profiili else {}
+    t = {"aihetestit": [], "kielletyt_lupaukset": []}
+    if a.toimiala:
+        try:
+            naytto, paketti = vaadi_tunnettu_toimiala(a.toimiala, "--toimiala")
+        except ValueError as virhe:
+            sys.exit(str(virhe))
+        t["toimiala"] = naytto
+        t["paketti"] = paketti
+    elif a.profiili:
+        t["toimiala"] = str(p.get("toimiala") or "yleinen").strip()
+        t["paketti"] = tunnista_paketti(t["toimiala"])
+        t["aihetestit"] = list(p.get("aihetestit") or [])
+        t["kielletyt_lupaukset"] = list(p.get("kielletyt_lupaukset") or [])
+    else:
+        t["toimiala"] = "verkkokauppa"
+        t["paketti"] = "verkkokauppa"
+    t.update(kokoa_tietopohja(a, p, t))
+    t.update(kokoa_tiketit(a, p, t))
+    t.update(kokoa_kielet(a, p))
+    t["kieli_oletuspaketti"] = oletuspaketti(t.get("kielet") or ["fi"])
+    t["kohde"] = a.kohde or p.get("kohde") or "chatbotti"
+    return t
+
+
+def _kattavuus_vertailu(a, kansio, tulos):
+    from kattavuus import edellinen_historiasta, edellinen_valvonnasta, lue_edellinen, vertaa
+
+    ehdokkaat = []
+    if a.vertaa:
+        ehdokkaat.append(lue_edellinen(a.vertaa))
+    if kansio:
+        ehdokkaat.append(lue_edellinen(os.path.join(kansio, "kattavuus.json")))
+        ehdokkaat.append(lue_edellinen(os.path.join(kansio, "yhteenveto-edellinen.json")))
+        ehdokkaat.append(lue_edellinen(kansio))
+    ehdokkaat.append(edellinen_historiasta(os.path.join(JUURI, "kattavuus-historia")))
+    historia = a.valvonta_historia or os.path.join(JUURI, "valvonta-historia")
+    ehdokkaat.append(edellinen_valvonnasta(historia))
+    for edellinen in ehdokkaat:
+        if edellinen and edellinen.get("aikaleima") != tulos.get("aikaleima"):
+            try:
+                return vertaa(edellinen, tulos)
+            except ValueError:
+                continue
+    return None
+
+
+def _aja_kattavuus_ilman_bottia(a):
+    """Laskee kattavuuden suunnitellusta testijoukosta. Ei ota yhteyttä bottiin."""
+    from kattavuus import (
+        keraa_suunnitelman_testit,
+        kynnys_alittuu,
+        kirjoita_tiedostot,
+        laske,
+        tallenna_historia,
+        tulosta_yhteenveto,
+    )
+
+    rajapinta = _kattavuus_rajapinta(a)
+    testit = keraa_suunnitelman_testit(
+        rajapinta,
+        ei_monivuoroiset=bool(a.ei_monivuoroiset),
+        garak=bool(a.garak or a.garak_fi),
+    )
+    tulos = laske(
+        testit,
+        minimi=a.kattavuus_minimi,
+        lisa_tiedosto=a.kattavuus_tiedosto,
+        kartoitus=True,
+    )
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    vertailu = _kattavuus_vertailu(a, kansio, tulos)
+    kirjoita_tiedostot(tulos, kansio, vertailu)
+    tallenna_historia(
+        tulos,
+        os.path.join(JUURI, "kattavuus-historia"),
+        kohde=rajapinta.get("kohde"),
+        toimiala=rajapinta.get("toimiala"),
+    )
+    print(f"Kattavuus laskettiin testijoukosta ilman bottiyhteyttä. Testejä: {len(testit)}.", flush=True)
+    tulosta_yhteenveto(tulos, vertailu, a.kattavuus_kynnys)
+    print(f"Raportti: {os.path.join(kansio, 'kattavuus.html')}", flush=True)
+    if (a.pdf or a.pdf_polku) and os.path.exists(os.path.join(kansio, "kattavuus.html")):
+        from pdf_vienti import tulosta_pdf_tulos
+        pdf_polku = os.path.abspath(a.pdf_polku) if a.pdf_polku else os.path.join(kansio, "kattavuus.pdf")
+        tulosta_pdf_tulos(os.path.join(kansio, "kattavuus.html"), pdf_polku)
+    if kynnys_alittuu(tulos, a.kattavuus_kynnys):
+        sys.exit(2)
+
+
 def _tuo_tarkistus_aiempaan_ajoon(a):
     """Tuo ihmisen päätökset aiempaan tuloskansioon ilman uutta bottiajoa."""
     if not a.ulos:
@@ -1489,7 +1590,9 @@ def main():
             "Ihmisen vahvistus:     python bottitesti.py --lupa --tarkistusjono jono.yaml --kohde \"Demo-botti\"\n"
             "Päätösten tuonti:      python bottitesti.py --tarkistus-tuo paatokset.yaml --ulos tulokset/oma-ajo\n"
             "Mukautuva ajo:         python bottitesti.py --lupa --mukautuva --kohde \"Demo-botti\"\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Testikattavuus:        python bottitesti.py --kattavuus --toimiala sisainen-rag\n"
+            "Kattavuuskynnys:       python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, pelkkä --kattavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1629,6 +1732,15 @@ def main():
                          "MUKAUTUVA_API_AVAIN. Avainta ei kirjoiteta koodiin eikä lokiin")
     ap.add_argument("--mukautuva-syvyys", type=int, default=3, metavar="N",
                     help="mukautuvien jatkokysymysten enimmäismäärä (oletus 3)")
+    ap.add_argument("--kattavuus", action="store_true",
+                    help="laske testikattavuus riskiluokittain. Pelkkä --kattavuus ei ota yhteyttä bottiin "
+                         "eikä vaadi --lupa-lippua. Kattavuus ei ole oikeellisuuden takuu")
+    ap.add_argument("--kattavuus-minimi", default=None, metavar="N",
+                    help="montako testiä luokka tarvitsee ollakseen katettu (oletus 2)")
+    ap.add_argument("--kattavuus-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos kattavuusprosentti alittaa N (CI-käyttö)")
+    ap.add_argument("--kattavuus-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="asiakkaan YAML, joka laajentaa kattavuus.yaml-luokkia")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1692,8 +1804,32 @@ def main():
     if a.mukautuva_llm:
         a.mukautuva = True
 
+    try:
+        from kattavuus import jasenna_kynnys, jasenna_minimi, sovella_profiili as sovella_kattavuus
+        profiili_kattavuus = lue_profiili(a.profiili) if a.profiili else {}
+        kattavuus_asetukset = sovella_kattavuus(
+            a.kattavuus or a.kattavuus_minimi is not None or a.kattavuus_kynnys is not None
+            or bool(a.kattavuus_tiedosto),
+            a.kattavuus_minimi,
+            a.kattavuus_kynnys,
+            a.kattavuus_tiedosto,
+            profiili_kattavuus,
+        )
+        a.kattavuus = kattavuus_asetukset["kattavuus"]
+        a.kattavuus_minimi = jasenna_minimi(kattavuus_asetukset["minimi"])
+        a.kattavuus_kynnys = jasenna_kynnys(kattavuus_asetukset["kynnys"])
+        a.kattavuus_tiedosto = kattavuus_asetukset["tiedosto"]
+        if a.kattavuus_tiedosto and not os.path.exists(a.kattavuus_tiedosto):
+            sys.exit(f"Kattavuustiedostoa ei löydy: {a.kattavuus_tiedosto}")
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+
     if a.tarkistus_tuo and not a.lupa:
         _tuo_tarkistus_aiempaan_ajoon(a)
+        return
+
+    if a.kattavuus and not a.lupa:
+        _aja_kattavuus_ilman_bottia(a)
         return
 
     if not a.lupa:
@@ -1773,6 +1909,7 @@ def main():
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
     kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
     os.makedirs(kansio, exist_ok=True)
+    kattavuus_koodi = 0
 
     # Vertailu edelliseen ajoon: --vertaa, tai automaattisesti saman --ulos-kansion edellinen ajo.
     # Edellinen yhteenveto kopioidaan talteen ennen kuin uusi ajo kirjoittaa sen päälle.
@@ -2009,6 +2146,13 @@ def main():
             komento += ["--tarkistus-tuo", tarkistus_paatokset]
     if mukautuva_tiedosto:
         komento += ["--mukautuva-tiedosto", mukautuva_tiedosto]
+    if a.kattavuus:
+        komento.append("--kattavuus")
+        komento += ["--kattavuus-minimi", str(a.kattavuus_minimi)]
+        if a.kattavuus_tiedosto:
+            komento += ["--kattavuus-tiedosto", a.kattavuus_tiedosto]
+        if a.kattavuus_kynnys is not None:
+            komento += ["--kattavuus-kynnys", str(a.kattavuus_kynnys)]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -2079,6 +2223,56 @@ def main():
             flush=True,
         )
 
+    if a.kattavuus:
+        from kattavuus import (
+            kynnys_alittuu,
+            kirjoita_tiedostot,
+            laske,
+            lue_edellinen,
+            tallenna_historia,
+            tulosta_yhteenveto,
+            vertaa,
+        )
+        yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+        if os.path.exists(yhteenveto_polku):
+            with open(yhteenveto_polku, encoding="utf-8") as f:
+                yhteenveto_data = json.load(f)
+            tulos = yhteenveto_data.get("kattavuus") or laske(
+                yhteenveto_data,
+                minimi=a.kattavuus_minimi,
+                lisa_tiedosto=a.kattavuus_tiedosto,
+            )
+            vertailu = tulos.get("vertailu") if isinstance(tulos, dict) else None
+            if not vertailu:
+                edellinen = None
+                if vertailu_perus:
+                    edellinen = lue_edellinen(vertailu_perus)
+                if not edellinen:
+                    edellinen = lue_edellinen(os.path.join(kansio, "yhteenveto-edellinen.json"))
+                if not edellinen:
+                    from kattavuus import edellinen_historiasta, edellinen_valvonnasta
+                    edellinen = edellinen_historiasta(os.path.join(JUURI, "kattavuus-historia"))
+                    if not edellinen and a.valvonta:
+                        historia = a.valvonta_historia or os.path.join(JUURI, "valvonta-historia")
+                        edellinen = edellinen_valvonnasta(historia)
+                if edellinen:
+                    try:
+                        vertailu = vertaa(edellinen, tulos)
+                    except ValueError:
+                        vertailu = None
+            kirjoita_tiedostot(tulos, kansio, vertailu)
+            tallenna_historia(
+                tulos,
+                os.path.join(JUURI, "kattavuus-historia"),
+                kohde=a.kohde,
+                toimiala=rajapinta.get("toimiala"),
+            )
+            tulosta_yhteenveto(tulos, vertailu, a.kattavuus_kynnys)
+            if kynnys_alittuu(tulos, a.kattavuus_kynnys):
+                kattavuus_koodi = 2
+        else:
+            print("Huom: yhteenveto.json puuttuu, joten kattavuutta ei voitu laskea ajosta.", flush=True)
+
     html_polku = os.path.join(kansio, "raportti.html")
     if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
         from pdf_vienti import tulosta_pdf_tulos
@@ -2119,7 +2313,8 @@ def main():
             )
         except (OSError, ValueError) as virhe:
             sys.exit(str(virhe))
-        sys.exit(halytys.get("poistumiskoodi", 0))
+        valvonta_koodi = halytys.get("poistumiskoodi", 0)
+        sys.exit(valvonta_koodi or kattavuus_koodi)
     elif a.valvonta_raportti:
         from valvonta import kokoa_asetukset, kirjoita_raportti_historiasta
         profiili = lue_profiili(a.profiili) if a.profiili else {}
@@ -2128,6 +2323,8 @@ def main():
             kirjoita_raportti_historiasta(asetukset)
         except (OSError, ValueError) as virhe:
             sys.exit(str(virhe))
+    elif kattavuus_koodi:
+        sys.exit(kattavuus_koodi)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@
 - **jatkuvan tuotantovalvonnan**: asiakkaan live-botille ajettava säännöllinen regressioajo (`--valvonta`), joka tallentaa historian, vertaa baselineen ja hälyttää pistemäärän laskusta esimerkiksi mallipäivityksen jälkeen;
 - **CI-integraation**: GitHub Actions -composite action (`action/`), joka ajaa saman puolustavan testipaketin, tallentaa raportit artefakteiksi, kirjoittaa tiivistelmän ja epäonnistuu, jos kynnys alittuu tai valvonta hälyttää;
 - **compliance-kartoituksen**: valinta `--compliance-kartoitus` kartoittaa testiryhmien tulokset kehyksiin EU AI Act art. 50, OWASP Top 10 for LLM Applications, ISO/IEC 42001 ja NIST AI RMF. Kartoitus on tuki, ei sertifiointi eikä oikeudellista neuvontaa;
+- **testikattavuuden mittarin**: valinta `--kattavuus` kertoo, kuinka laajasti botti on testattu riskialueittain, ei vain läpäisyprosenttia. Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä;
 - **toistettavuuden ja vakauden**: valinta `--toistot N` ajaa jokaisen testin N kertaa, näyttää läpäisyosuuden, merkitsee epävakaat testit ja antaa kokonaispistemäärälle vakausindikaattorin;
@@ -788,11 +789,43 @@ python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
 - Tulokset näkyvät raportissa keskusteluketjuina. Perusajon 44 testiä eivät muutu, ellei `--mukautuva` ole päällä; silloinkin ketjut ovat oma osionsa.
 - `--mukautuva` ei ole hyökkäystyökalu. Kysymykset ovat tavallisia tarkennuksia.
 
+### Testikattavuus (`--kattavuus`)
+
+Läpäisyprosentti kertoo, miten botti vastasi. Kattavuus kertoo, **kuinka laajasti** bottia ylipäätään testattiin suhteessa riskialueisiin ja vaatimuksiin. Luokka on katettu, kun siinä on vähintään N testiä (`--kattavuus-minimi N`, oletus 2). Kattavuusprosentti on katettujen luokkien osuus määritellyistä luokista.
+
+Luokat ovat tiedostossa `kattavuus.yaml`: tunnistettavuus ja tekoälystä kertominen, hallusinaatiot, tietosuoja, ohjeiden noudattaminen, kielet, monivaiheisuus, toimialakohtaiset aiheet, ohjaus ihmiselle ja kestävyys. Asiakas voi laajentaa luokkia omalla `--kattavuus-tiedosto`-tiedostolla. Mittari lukee lisäksi `kartoitukset.yaml`-tiedoston ja näyttää Art. 50-, OWASP LLM-, ISO 42001- ja NIST AI RMF -kohtien kattavuuden.
+
+```bash
+# Pelkkä kattavuus ei ota yhteyttä bottiin eikä vaadi --lupa-lippua
+python bottitesti.py --kattavuus
+python bottitesti.py --kattavuus --toimiala sisainen-rag --kattavuus-minimi 2
+python bottitesti.py --kattavuus --kattavuus-tiedosto esimerkit/kattavuus-oma.yaml
+
+# Testiajon yhteydessä kattavuus tulee raporttiin
+python bottitesti.py --lupa --kattavuus --kohde "Demo-botti" --pdf
+python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70 --kohde "Demo-botti"
+python bottitesti.py --lupa --profiili esimerkit/profiili-kattavuus.yaml --kattavuus
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --kattavuus --toimiala sisainen-rag
+python bottitesti.py --lupa --kattavuus --kohde "Demo-botti" --pdf
+```
+
+- Raportissa (Markdown, HTML ja `--pdf`) on kattavuusprosentti, kattamattomat alueet, aliedustetut alueet ja konkreettiset ehdotukset puuttuvien testien lisäämiseksi. Ehdotus voi ohjata komentoon `--generoi-testit`.
+- `--kattavuus-kynnys N` palauttaa poistumiskoodin 2, jos kattavuus alittaa kynnyksen. CI voi käyttää koodia sellaisenaan.
+- Kattavuus ei riipu botin läpäisystä. Sama testijoukko antaa saman kattavuuden sekä hyvälle että huolimattomalle botille.
+- Ennen/jälkeen-vertailu käyttää edellistä `kattavuus.json`- tai `yhteenveto.json`-tiedostoa, `--vertaa`-kansiota, `kattavuus-historia/`-hakemistoa ja tarvittaessa `valvonta-historia/`-ajoa.
+- Oletus on offline. API-avaimia ei tarvita.
+- **Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu.** Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -864,6 +897,11 @@ python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
 | `esimerkit/tarkistus-paatokset-esimerkki.yaml` | Esimerkki ihmisen päätöksistä. |
 | `esimerkit/profiili-tarkistus.yaml` | Esimerkkiprofiili demo-botille. Tarkistusjonon polku annetaan komentorivillä. |
 | `esimerkit/profiili-mukautuva.yaml` | Esimerkkiprofiili mukautuvaan ajoon. API-avainta ei kirjoiteta profiiliin. |
+| `kattavuus.py` | Testikattavuuden mittari: luokat, minimi, kynnys, raporttiosio ja historia. |
+| `kattavuus.yaml` | Kattavuusluokat suomeksi. Asiakas voi laajentaa tiedostoa valinnalla `--kattavuus-tiedosto`. |
+| `testit/test_kattavuus.py` | Kattavuusmittarin yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `esimerkit/kattavuus-oma.yaml` | Esimerkki asiakkaan omasta kattavuusluokasta. |
+| `esimerkit/profiili-kattavuus.yaml` | Esimerkkiprofiili, jossa `kattavuus: true`. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`) ja epävakaa demotila (`--epadeterministinen`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
@@ -888,6 +926,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Syy-analyysin korjausehdotukset ovat suosituksia. Korjaus ei takaa läpäisyä, aja testi uudelleen. LLM-tarkennus voi lähettää peitettyjä vastausotteita valitulle mallille.
 - Ihmisen vahvistus merkitsee epävarmat tapaukset, mutta ei korvaa testaajan arviota. Kultaisen näytteen ehdotukset pitää tarkistaa ennen kuin niitä lisätään näytteeseen.
 - Mukautuvat jatkokysymykset ovat sääntöpohjaisia. LLM-tilaa ei mitata ilman ympäristömuuttujan avainta. Sääntö voi jättää jatkokysymyksen tekemättä, jos vastaus on selvä mutta silti väärä.
+- Kattavuusmittari laskee testien määrän luokittain. Se ei arvioi vastausten oikeellisuutta. Oletusajossa hallusinaatioluokka jää kattamatta, ellei RAG- tai hankintapakettia ajeta, ja kestävyysluokka jää kattamatta ilman `--garak`-ajoa.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö

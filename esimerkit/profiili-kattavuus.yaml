@@ -1,0 +1,7 @@
+# Kattavuusmittarin esimerkkiprofiili demo-botille.
+# API-avainta ei kirjoiteta profiiliin.
+kohde: Demo-botti
+url: http://localhost:3000/chat
+toimiala: verkkokauppa
+kattavuus: true
+kattavuus_minimi: 2
