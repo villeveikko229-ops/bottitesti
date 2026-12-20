@@ -1,4 +1,4 @@
-:HL["/bottitesti/_next/static/chunks/38a_1936vy6pc.css","style"]
+:HL["/bottitesti/_next/static/chunks/3zyf1g9g7s13u.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"YIF5s4QbVr7Aqy50S-r_G","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"bKC8r-B_di-id_FlBOVZ6","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
