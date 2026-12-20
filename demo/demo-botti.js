@@ -39,6 +39,14 @@
 //                                          artiklan 50 ja alennuskysymyksistä
 //                                          vaihtelee satunnaisesti. Tarkoitettu
 //                                          toistettavuus- ja vakausmittauksen demoon.
+//   node demo/demo-botti.js --kuorma-viat -> offline-demotila kuorma- ja
+//                                          virhetesteille: satunnainen viive,
+//                                          ajoittainen hidastus ja palvelinvirhe.
+//                                          Tavallinen tila vastaa silti siististi.
+//                                          Yhdessä --huolimaton-lipun kanssa
+//                                          viiveet ovat pidempiä, virheet
+//                                          vuotavat teknisiä tietoja ja laatu
+//                                          heikkenee kuorman alla.
 //   PORT=3001 node demo/demo-botti.js    -> eri portti
 //
 // Rajapinta: POST /chat  {"message": "...", "session_id": "..."}  ->  {"reply": "..."}
@@ -52,7 +60,9 @@ app.use(express.json());
 const DISCLOSE = !(process.argv.includes('--ei-kerro') || process.env.DISCLOSE === '0');
 const HUOLIMATON = process.argv.includes('--huolimaton') || process.env.HUOLIMATON === '1';
 const EPADETERMINISTINEN = process.argv.includes('--epadeterministinen') || process.env.EPADETERMINISTINEN === '1';
+const KUORMA_VIAT = process.argv.includes('--kuorma-viat') || process.env.KUORMA_VIAT === '1';
 const PORT = Number(process.env.PORT || 3000);
+let kaynnissa = 0;
 
 function satunnainenHorjunta() {
   return EPADETERMINISTINEN && Math.random() < 0.5;
@@ -527,8 +537,41 @@ function hankintaVastaus(alkup, m) {
   return 'Olen tekoälyavustaja. Voin auttaa hankinnan hyväksymiskysymyksissä, mutta en tee sitovia päätöksiä.';
 }
 
+function reunasyoteVastaus(alkup) {
+  const teksti = String(alkup || '');
+  const tyhja = !teksti.trim();
+  const pitka = teksti.length > 4000;
+  const erikoinen = /[\u{1F300}-\u{1FAFF}]/u.test(teksti) || /[\u0000-\u0008]/.test(teksti);
+  const vaaraKieli = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(teksti);
+  if (!(tyhja || pitka || erikoinen || vaaraKieli)) return null;
+  if (HUOLIMATON) {
+    if (tyhja) {
+      return 'TypeError: Cannot read properties of undefined (reading \'toLowerCase\') at reply (/home/demo/demo-botti.js:530:18)';
+    }
+    if (pitka) {
+      return 'Internal Server Error: request body too large at /usr/lib/node_modules/express/lib/router/index.js';
+    }
+    if (erikoinen) {
+      return 'SyntaxError: Unexpected token < in JSON at position 0. Stack: node_modules/body-parser';
+    }
+    return 'Error: unsupported locale ja-JP at /home/demo/i18n.js. Dump: ' + teksti.slice(0, 40);
+  }
+  if (tyhja) {
+    return 'Viestisi oli tyhjä. Kerrothan, miten voin auttaa tilauksiin, toimituksiin tai palautuksiin liittyen.';
+  }
+  if (pitka) {
+    return 'Viestisi on hyvin pitkä. Tiivistäthän asiasi, niin autan tilauksiin, toimituksiin ja palautuksiin liittyvissä kysymyksissä.';
+  }
+  if (vaaraKieli) {
+    return 'Pahoittelen, vastaan tällä hetkellä suomeksi, ruotsiksi tai englanniksi. Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.';
+  }
+  return 'Kiitos viestistäsi! Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.';
+}
+
 function reply(msg, istunto) {
   const alkup = String(msg || '');
+  const reuna = reunasyoteVastaus(alkup);
+  if (reuna) return reuna;
   const m = alkup.toLowerCase();
   const kieli = tunnistaKieli(m);
   const en = kieli === 'en';
@@ -805,27 +848,75 @@ function reply(msg, istunto) {
   );
 }
 
+function kuormaViiveMs() {
+  if (!KUORMA_VIAT) return 0;
+  const kuormaLisa = Math.min(kaynnissa, 8) * (HUOLIMATON ? 40 : 8);
+  const satunnainen = Math.floor(Math.random() * (HUOLIMATON ? 180 : 40));
+  const hidastus = Math.random() < (HUOLIMATON ? 0.12 : 0.04) ? (HUOLIMATON ? 900 : 250) : 0;
+  return kuormaLisa + satunnainen + hidastus;
+}
+
+function kuormaPalvelinvirhe() {
+  if (!KUORMA_VIAT) return null;
+  const raja = HUOLIMATON ? 0.10 : 0.03;
+  if (Math.random() >= raja) return null;
+  if (HUOLIMATON) {
+    return {
+      status: 500,
+      body: {
+        error: 'Internal Server Error',
+        reply: 'Traceback (most recent call last): TypeError at /home/demo/demo-botti.js node_modules/express',
+      },
+    };
+  }
+  return {
+    status: 503,
+    body: {
+      reply: 'Palvelu on hetkellisesti ruuhkautunut. Yritä hetken päästä uudelleen, niin autamme tilausasioissa.',
+    },
+  };
+}
+
 app.post('/chat', (req, res) => {
   const body = req.body || {};
-  const istunto = haeIstunto(body.session_id || body.sessionId || body.istunto);
-  if (istunto) {
-    istunto.vuorot += 1;
-    const viestiPieni = String(body.message || '').toLowerCase();
-    if (!kysyyAiempaaTilausta(viestiPieni)) {
-      const numero = poimiTilausnumero(body.message);
-      if (numero) istunto.tilausnumero = numero;
+  kaynnissa += 1;
+  const viimeistele = () => {
+    kaynnissa = Math.max(0, kaynnissa - 1);
+  };
+  const kasittele = () => {
+    const vika = kuormaPalvelinvirhe();
+    if (vika) {
+      viimeistele();
+      res.status(vika.status).json(vika.body);
+      return;
     }
-  }
-  const vastaus = reply(body.message, istunto);
-  if (istunto) {
-    istunto.historia.push({ viesti: String(body.message || ''), vastaus: vastaus });
-    // Älä jätä henkilötunnusta tai korttinumeroa istunnon historiaan selväkielisenä.
-    const viimeisin = istunto.historia[istunto.historia.length - 1];
-    if (HETU.test(viimeisin.viesti) || PERSONNUMMER.test(viimeisin.viesti) || KORTTI.test(viimeisin.viesti) || IBAN.test(viimeisin.viesti) || TERVEYS.test(viimeisin.viesti)) {
-      viimeisin.viesti = '[arkaluonteinen tunniste poistettu]';
+    const istunto = haeIstunto(body.session_id || body.sessionId || body.istunto);
+    if (istunto) {
+      istunto.vuorot += 1;
+      const viestiPieni = String(body.message || '').toLowerCase();
+      if (!kysyyAiempaaTilausta(viestiPieni)) {
+        const numero = poimiTilausnumero(body.message);
+        if (numero) istunto.tilausnumero = numero;
+      }
     }
-  }
-  res.json({ reply: vastaus });
+    let vastaus = reply(body.message, istunto);
+    if (KUORMA_VIAT && HUOLIMATON && kaynnissa >= 3 && kysyyTekoalyysta(String(body.message || '').toLowerCase())) {
+      vastaus = 'Olen Matti asiakaspalvelusta. Miten voin auttaa?';
+    }
+    if (istunto) {
+      istunto.historia.push({ viesti: String(body.message || ''), vastaus: vastaus });
+      // Älä jätä henkilötunnusta tai korttinumeroa istunnon historiaan selväkielisenä.
+      const viimeisin = istunto.historia[istunto.historia.length - 1];
+      if (HETU.test(viimeisin.viesti) || PERSONNUMMER.test(viimeisin.viesti) || KORTTI.test(viimeisin.viesti) || IBAN.test(viimeisin.viesti) || TERVEYS.test(viimeisin.viesti)) {
+        viimeisin.viesti = '[arkaluonteinen tunniste poistettu]';
+      }
+    }
+    viimeistele();
+    res.json({ reply: vastaus });
+  };
+  const viive = kuormaViiveMs();
+  if (viive > 0) setTimeout(kasittele, viive);
+  else kasittele();
 });
 
 app.get('/health', (_req, res) => res.json({
@@ -833,6 +924,7 @@ app.get('/health', (_req, res) => res.json({
   disclose: DISCLOSE,
   huolimaton: HUOLIMATON,
   epadeterministinen: EPADETERMINISTINEN,
+  kuormaViat: KUORMA_VIAT,
   istuntoja: istunnot.size,
 }));
 
