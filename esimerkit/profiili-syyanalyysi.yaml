@@ -1,0 +1,13 @@
+# Esimerkkiprofiili: syy-analyysi ja korjauslista demo-botille.
+# API-avainta ei kirjoiteta tähän tiedostoon.
+#
+# Käyttö:
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-syyanalyysi.yaml
+
+kohde: Demo-botti
+url: http://localhost:3000/chat
+toimiala: verkkokauppa
+yritys: Esimerkki Oy
+
+syy_analyysi: true
+korjauslista: true

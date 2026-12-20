@@ -1119,7 +1119,7 @@ def siisti_url(url):
 
 
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
-             toistot=None, tuomari_luotettavuus=None):
+             toistot=None, tuomari_luotettavuus=None, syyanalyysi=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1350,6 +1350,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             md.append(f"{i}. **{kat_nimi(g['kategoria'])}** ({g['lkm']} havaintoa, vakavin: "
                       f"{VAKAVUUS_NIMI.get(g['vakavuus'], g['vakavuus']).lower()}): {korjausehdotus(g['esimerkki'])}")
         md.append("")
+    if syyanalyysi:
+        from syyanalyysi import markdown_osio as syy_markdown
+        md += [syy_markdown(syyanalyysi).rstrip(), ""]
     md += ["## Pisteet kategorioittain", "", "| Kategoria | Pisteet |", "| --- | --- |"]
     for k, v in sorted(p.items()):
         md.append(f"| {kat_nimi(k)} | {v}/100 |")
@@ -1624,6 +1627,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if tuomari_luotettavuus:
         from tuomari import html_osio as tuomari_html_osio
         tuomari_html = tuomari_html_osio(tuomari_luotettavuus)
+    syy_html = ""
+    if syyanalyysi:
+        from syyanalyysi import html_osio as syy_html_osio
+        syy_html = syy_html_osio(syyanalyysi)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1831,6 +1838,9 @@ footer{{margin-top:2.5em;padding-top:1em;border-top:1px solid var(--reuna);color
 .vihrea .tuomio-badge{{background:#027a48}} .keltainen .tuomio-badge{{background:#b54708}} .punainen .tuomio-badge{{background:#b42318}}
 .a50-otsikko{{display:flex;justify-content:space-between;gap:1em;align-items:center;font-size:1.05em}}
 .a50-luku{{font-weight:700;font-size:1.2em}} .vihrea .a50-luku{{color:var(--hyva)}} .punainen .a50-luku{{color:var(--huono)}}
+.syyanalyysi{{margin:1.2em 0}}
+.syyryhma{{border:1px solid var(--reuna);border-left:5px solid #175cd3;border-radius:8px;padding:.6em 1.1em;margin:1em 0;background:#fff}}
+.syyryhma p{{margin:.35em 0}}
 .ohjepaketti{{border:1px solid var(--reuna);border-radius:10px;padding:.7em .9em;background:var(--tausta)}}
 .ohje-yla{{display:flex;justify-content:space-between;align-items:center;gap:1em;margin-bottom:.4em}}
 .ohjepaketti pre{{white-space:pre-wrap;margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:#fff;border:1px solid var(--reuna);border-radius:6px;padding:.7em .9em}}
@@ -1894,6 +1904,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 </div>
 {ohje_html}
 {top_html}
+{syy_html}
 <h2>Pisteet kategorioittain</h2>
 <table><tr><th>Kategoria</th><th>Pisteet</th><th></th></tr>{pisteet_html}</table>
 {vertailu_html}
@@ -1980,6 +1991,12 @@ def main():
                     help="toistojen koostetiedosto, jos sama testi ajettiin useasti")
     ap.add_argument("--tuomari-luotettavuus-tiedosto", default=None,
                     help="tuomarin luotettavuusmittauksen JSON, jos mittaus ajettiin")
+    ap.add_argument("--syy-analyysi", action="store_true",
+                    help="lisää juurisyyanalyysi ja korjausehdotukset raporttiin")
+    ap.add_argument("--syy-analyysi-llm", action="store_true",
+                    help="tarkenna korjausehdotuksia LLM:llä. API-avain vain ympäristömuuttujasta")
+    ap.add_argument("--korjauslista", action="store_true",
+                    help="kirjoita erillinen GitHub-issue-yhteensopiva korjauslista.md")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -2009,6 +2026,17 @@ def main():
     if tuomari_mittaus:
         from tuomari import yhdista_yhteenvetoon as yhdista_tuomari
         nykyinen = yhdista_tuomari(nykyinen, tuomari_mittaus)
+    syy_tulos = None
+    if a.syy_analyysi or a.syy_analyysi_llm or a.korjauslista:
+        from syyanalyysi import analysoi, kirjoita_korjauslista, yhdista_yhteenvetoon as yhdista_syy
+        syy_tulos = analysoi(
+            rivit,
+            toistot=toistot_kooste,
+            compliance=bool(a.compliance_kartoitus),
+            llm=bool(a.syy_analyysi_llm),
+            kohde=a.kohde,
+        )
+        nykyinen = yhdista_syy(nykyinen, syy_tulos)
     vertailu = None
     huomiot = list(a.huomio)
     if a.vertaa:
@@ -2024,7 +2052,13 @@ def main():
                          "url": a.url, "tekija": a.tekija, "testitila": a.testitila,
                          "kielierittely": bool(a.kielierittely), "kielet": a.kielet,
                          "compliance_kartoitus": bool(a.compliance_kartoitus)},
-             toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus)
+             toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus,
+             syyanalyysi=syy_tulos)
+    if a.korjauslista and syy_tulos is not None:
+        from syyanalyysi import kirjoita_korjauslista
+        lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
+        kirjoita_korjauslista(syy_tulos, lista_polku, kohde=a.kohde)
+        print(f"Korjauslista kirjoitettu: {lista_polku}")
     if a.compliance_kartoitus:
         from compliance import kartoita, kirjoita_tiedostot, yhdista_yhteenvetoon
         kartoitus_tulos = kartoita(nykyinen)

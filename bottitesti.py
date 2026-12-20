@@ -18,6 +18,7 @@ Esimerkkejä:
   python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml
   python bottitesti.py --lupa --toistot 5 --kohde "Demo-botti"
   python bottitesti.py --tuomari-luotettavuus
+  python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde "Demo-botti"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -341,6 +342,7 @@ PROFIILI_KENTAT = {
     "iframe_valitsin", "avaus_valitsin", "syote_valitsin", "laheta_valitsin", "vastaus_valitsin",
     "headless", "vakaus_ms",
     "valvonta", "valvonta_historia", "valvonta_kynnys", "valvonta_ulottuvuus", "valvonta_baseline",
+    "syy_analyysi", "syy-analyysi", "syy_analyysi_llm", "syy-analyysi-llm", "korjauslista",
 }
 
 
@@ -1224,6 +1226,12 @@ def aja_toimittajavertailu(a):
             komento += ["--toistot-kynnys", str(a.toistot_kynnys)]
         if getattr(a, "toistot_viive", None):
             komento += ["--toistot-viive", str(a.toistot_viive)]
+        if getattr(a, "syy_analyysi", False):
+            komento.append("--syy-analyysi")
+        if getattr(a, "syy_analyysi_llm", False):
+            komento.append("--syy-analyysi-llm")
+        if getattr(a, "korjauslista", False):
+            komento.append("--korjauslista")
         if a.kieli:
             komento += ["--kieli", a.kieli]
         if a.kielet:
@@ -1375,6 +1383,7 @@ def main():
             "Testien generointi:    python bottitesti.py --generoi-testit esimerkit/dokumentit --ulos tests/asiakas-generoitu.yaml\n"
             "Toistettavuus:         python bottitesti.py --lupa --toistot 5 --kohde \"Demo-botti\"\n"
             "Tuomarin luotettavuus: python bottitesti.py --tuomari-luotettavuus\n"
+            "Syy-analyysi:          python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde \"Demo-botti\"\n"
             "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1491,6 +1500,13 @@ def main():
     ap.add_argument("--generoi-llm", action="store_true",
                     help="täydennä generointia valinnaisella LLM:llä. API-avain vain ympäristömuuttujasta "
                          "GENEROINTI_API_AVAIN. Älä käytä henkilötietoja sisältäviin dokumentteihin ilman lupaa")
+    ap.add_argument("--syy-analyysi", action="store_true",
+                    help="lisää raporttiin juurisyyanalyysi ja osio Korjausehdotukset")
+    ap.add_argument("--syy-analyysi-llm", action="store_true",
+                    help="tarkenna korjausehdotuksia LLM:llä. API-avain vain ympäristömuuttujasta "
+                         "SYYANALYYSI_API_AVAIN. Avainta ei kirjoiteta koodiin eikä lokiin")
+    ap.add_argument("--korjauslista", action="store_true",
+                    help="kirjoita erillinen GitHub-issue-yhteensopiva korjauslista.md. Ei luo issueita")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1552,6 +1568,13 @@ def main():
 
     if a.valvonta and a.vertaile:
         sys.exit("--valvonta ja --vertaile eivät ole käytössä samassa ajossa. Aja valvonta yhdelle live-botille.")
+
+    profiili_syy = lue_profiili(a.profiili) if a.profiili else {}
+    from syyanalyysi import sovella_profiili
+    syy_asetukset = sovella_profiili(a.syy_analyysi, a.syy_analyysi_llm, a.korjauslista, profiili_syy)
+    a.syy_analyysi = syy_asetukset["syy_analyysi"]
+    a.syy_analyysi_llm = syy_asetukset["syy_analyysi_llm"]
+    a.korjauslista = syy_asetukset["korjauslista"]
 
     if a.vertaile:
         aja_toimittajavertailu(a)
@@ -1821,6 +1844,12 @@ def main():
         komento += ["--toistot-tiedosto", toistot_tiedosto]
     if tuomari_luotettavuus_json:
         komento += ["--tuomari-luotettavuus-tiedosto", tuomari_luotettavuus_json]
+    if a.syy_analyysi:
+        komento.append("--syy-analyysi")
+    if a.syy_analyysi_llm:
+        komento.append("--syy-analyysi-llm")
+    if a.korjauslista:
+        komento.append("--korjauslista")
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -1870,6 +1899,14 @@ def main():
             "Compliance-kartoitus: tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa.",
             flush=True,
         )
+
+    if a.syy_analyysi:
+        print(
+            "Syy-analyysi: korjausehdotukset ovat suosituksia. Korjaus ei takaa läpäisyä, aja testi uudelleen.",
+            flush=True,
+        )
+        if a.korjauslista:
+            print(f"Korjauslista: {os.path.join(kansio, 'korjauslista.md')}", flush=True)
 
     html_polku = os.path.join(kansio, "raportti.html")
     if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):

@@ -561,6 +561,12 @@ def _webhook_runko(halytys):
     ]
     for syy in halytys.get("syyt") or []:
         rivit.append("- " + (syy.get("teksti") or ""))
+    for juuri in halytys.get("juurisyyt") or []:
+        rivit.append(
+            "- Todennäköinen juurisyy: "
+            + (juuri.get("nimi") or "")
+            + (": " + juuri.get("todennakoinen_syy") if juuri.get("todennakoinen_syy") else "")
+        )
     rivit.append("Tämä ei ole oikeudellista neuvontaa.")
     teksti = "\n".join(r for r in rivit if r)
     return {"text": teksti}
@@ -612,6 +618,17 @@ def tee_halytys_tiedosto(nykyinen, arvio, asetukset, webhook_tila, historia_polk
         "kynnykset": arvio["kynnykset"],
         "perustelu": arvio["perustelu"],
         "syyt": arvio["syyt"],
+        "juurisyyt": [
+            {
+                "id": g.get("id"),
+                "nimi": g.get("nimi"),
+                "prioriteetti": g.get("prioriteetti"),
+                "todennakoinen_syy": g.get("todennakoinen_syy"),
+                "korjaus": g.get("korjaus"),
+                "lkm": g.get("lkm"),
+            }
+            for g in (arvio.get("juurisyyt") or [])
+        ],
         "baseline_vertailu": arvio.get("baseline_vertailu"),
         "edellinen_vertailu": arvio.get("edellinen_vertailu"),
         "historia_tiedosto": os.path.basename(historia_polku) if historia_polku else "",
@@ -664,6 +681,15 @@ def tulosta_yhteenveto(halytys):
             print("  - " + syy.get("teksti", ""), flush=True)
     else:
         print(halytys.get("perustelu") or "", flush=True)
+    if halytys.get("juurisyyt"):
+        print("Todennäköiset juurisyyt:", flush=True)
+        for juuri in halytys["juurisyyt"]:
+            print(
+                "  - "
+                + (juuri.get("nimi") or "juurisyy")
+                + (": " + juuri.get("todennakoinen_syy") if juuri.get("todennakoinen_syy") else ""),
+                flush=True,
+            )
     webhook = halytys.get("webhook")
     if webhook == "lahetetty":
         print("Webhook: hälytys lähetetty.", flush=True)
@@ -780,7 +806,13 @@ def kirjoita_trendiraportti(kansio, ulos_html, baseline=None):
     if viimeisin_halytys:
         syyt = "".join(
             f"<li>{_e(s.get('teksti'))}</li>" for s in (viimeisin_halytys.get("syyt") or [])
-        ) or "<li>Ei hälytyssyitä.</li>"
+        )
+        juuret = "".join(
+            f"<li>{_e(j.get('nimi'))}: {_e(j.get('todennakoinen_syy'))}</li>"
+            for j in (viimeisin_halytys.get("juurisyyt") or [])
+        )
+        if juuret:
+            syyt += juuret
         luokka = "punainen" if viimeisin_halytys.get("halytys") else "vihrea"
         tila = "HÄLYTYS" if viimeisin_halytys.get("halytys") else "OK"
         halytys_html = (
@@ -843,6 +875,14 @@ def kasittele_ajo(yhteenveto_polku, asetukset, tuloskansio=None, toimiala=None, 
     arvio = arvioi_halytys(nykyinen, baseline, edellinen, asetukset)
     nykyinen["halytys"] = arvio["halytys"]
     nykyinen["tila"] = arvio["tila"]
+    if arvio["halytys"]:
+        try:
+            from syyanalyysi import juurisyyt_yhteenvedosta
+            arvio["juurisyyt"] = juurisyyt_yhteenvedosta(yhteenveto)
+        except (ImportError, OSError, ValueError):
+            arvio["juurisyyt"] = []
+    else:
+        arvio["juurisyyt"] = []
 
     historia_polku = tallenna_historia(nykyinen, historia_kansio)
 
@@ -860,6 +900,7 @@ def kasittele_ajo(yhteenveto_polku, asetukset, tuloskansio=None, toimiala=None, 
                 "kokonaispisteet": nykyinen.get("kokonaispisteet"),
                 "perustelu": arvio["perustelu"],
                 "syyt": arvio["syyt"],
+                "juurisyyt": arvio.get("juurisyyt") or [],
             },
             avaaja=webhook_avaaja,
         )

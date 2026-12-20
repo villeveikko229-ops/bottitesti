@@ -176,7 +176,16 @@ def arvioi(yhteenveto, kynnys=OLETUS_KYNNYS):
         "varoitukset": varoitukset,
         "epavakaat": len(epavakaat),
         "toistot": (toistot or {}).get("n") if toistot else None,
+        "korjausehdotukset": _korjausehdotukset(yhteenveto),
     }
+
+
+def _korjausehdotukset(yhteenveto):
+    try:
+        from syyanalyysi import kriittiset_korjaukset
+        return kriittiset_korjaukset(yhteenveto)
+    except (ImportError, OSError, ValueError):
+        return []
 
 
 def hankintapaatoksen_perusteet(arvio, yritys=None, tekija=None):
@@ -210,6 +219,16 @@ def hankintapaatoksen_perusteet(arvio, yritys=None, tekija=None):
         rivit += ["", "Kriittiset virheet:"]
         for nimi in arvio["kriittiset_nimet"]:
             rivit.append(f"- {nimi}")
+    if arvio.get("korjausehdotukset"):
+        rivit += ["", "Kriittiset korjausehdotukset:"]
+        for g in arvio["korjausehdotukset"]:
+            rivit.append(
+                f"- [{g.get('prioriteetti')}] {g.get('nimi')}: {g.get('korjaus')} "
+                f"(vaikutus noin {g.get('vaikutus_pisteisiin', 0)} pistettä)"
+            )
+            if g.get("todennakoinen_syy"):
+                rivit.append(f"    Todennäköinen syy: {g.get('todennakoinen_syy')}")
+        rivit.append("Korjaus ei takaa läpäisyä, aja testi uudelleen.")
     if arvio.get("varoitukset"):
         rivit += ["", "Varoitukset:"]
         for v in arvio["varoitukset"]:
@@ -267,6 +286,14 @@ def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None):
             md.append("")
         else:
             md += ["Ei kirjattuja puutteita tässä kriteerissä.", ""]
+    if arvio.get("korjausehdotukset"):
+        md += ["## Kriittiset korjausehdotukset", ""]
+        for g in arvio["korjausehdotukset"]:
+            md.append(
+                f"- **{g.get('nimi')}** ({g.get('prioriteetti')}): {g.get('korjaus')} "
+                f"Vaikutus noin {g.get('vaikutus_pisteisiin', 0)} pistettä."
+            )
+        md += ["", "Korjaus ei takaa läpäisyä, aja testi uudelleen.", ""]
     md += [
         "## Hankintapäätöksen perusteet",
         "",
@@ -333,6 +360,7 @@ läpäisi {arvio['lapaisi']}/{arvio['yhteensa']} · kriittisiä virheitä {arvio
 <table><tr><th>Kriteeri</th><th>Tulos</th><th>Läpäisi</th><th>Pisteet</th></tr>{kriteeri_rivit}</table>
 <h2>Kriteerikohtaiset tulokset</h2>
 {''.join(kriteeri_osiot)}
+{('<h2>Kriittiset korjausehdotukset</h2><ul>' + ''.join('<li><b>' + _e(g.get('nimi')) + '</b> (' + _e(g.get('prioriteetti')) + '): ' + _e(g.get('korjaus')) + ' Vaikutus noin ' + _e(g.get('vaikutus_pisteisiin', 0)) + ' pistettä.</li>' for g in (arvio.get('korjausehdotukset') or [])) + '<p>Korjaus ei takaa läpäisyä, aja testi uudelleen.</p>') if arvio.get('korjausehdotukset') else ''}
 <h2>Hankintapäätöksen perusteet</h2>
 <p>Osion voi liittää hankintapäätöksen valmisteluun.</p>
 <pre id="perusteet">{_e(perusteet)}</pre>
