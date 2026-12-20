@@ -26,6 +26,7 @@ TOIMIALA_VALINNAT = [
     (        "rahoitus-vakuutus", "Rahoitus / vakuutus"),
     ("sisainen-rag", "Sisäinen RAG / dokumenttibotti (HR, IT, käsikirja)"),
     ("sahkoposti-tiketti", "Sähköposti / tukitiketti (Zendesk, Freshdesk, Intercom, HelpScout)"),
+    ("hankinta-hyvaksynta", "Hankintahyväksyntä / tekoälyratkaisun toimittajatestaus"),
     ("oma", "Oma toimiala tai yleinen (ei valmista pakettia)"),
 ]
 

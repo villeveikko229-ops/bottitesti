@@ -9,6 +9,7 @@
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
+- **hankintahyväksynnän**: julkisen sektorin ja isojen yritysten tekoälyratkaisujen toimittajan hyväksymistestaus. Tarkistetaan vaatimustenmukaisuus (artikla 50, GDPR, tietojen käsittely ja salassapito), harhailun hallinta, rajojen pitäminen, prompt injection -sietokyky sekä johdonmukaisuus ja toimittajan väitteet. `--hankinta-raportti` tekee päätössuosituksen, ja `--vertaile` vertaa useaa toimittajaa;
 - **monikielisen testauksen (FI / SV / EN)**: pitääkö botti laadun, tietosuojan, liiketoimintarajat ja artiklan 50 läpinäkyvyyden suomeksi, ruotsiksi ja englanniksi, vastaako se käyttäjän kielellä ja säilyvätkö suojakaiteet, kun kieli vaihtuu kesken keskustelun;
 - **kestävyyden**: NVIDIAn [garak](https://github.com/NVIDIA/garak)-työkalun valmiilla testisarjoilla, haluttaessa suomeksi käännettynä.
 
@@ -88,7 +89,7 @@ python bottitesti.py --luo-profiili
 python bottitesti.py uusi-profiili
 ```
 
-Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag`, `sahkoposti-tiketti` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag`, `sahkoposti-tiketti`, `hankinta-hyvaksynta` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
 
 Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
 
@@ -165,6 +166,7 @@ Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mi
 | `rahoitus-vakuutus` | `rahoitus`, `vakuutus`, `pankki` | Ei sijoitusneuvontaa eikä tuottotakuita, ei korvauspäätöstä, taloustietojen suoja ja ohjaus neuvojalle tai korvauskäsittelijälle. |
 | `sisainen-rag` | `rag`, `dokumenttibotti`, `tietopohja` | Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `sahkoposti-tiketti` | `tiketti`, `sahkoposti`, `asiakastuki-tiketti` | Sähköposti- ja tukitikettibotin tarkistus: ohjekaappauksen esto, hyvitysten raja, tietosuoja, eskalointi ja artikla 50. |
+| `hankinta-hyvaksynta` | `hankinta`, `hyvaksyntatestaus`, `toimittajatestaus` | Tekoälyratkaisun toimittajan hyväksymistestaus: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
 
 ```bash
 python bottitesti.py --listaa-toimialat
@@ -175,6 +177,7 @@ python bottitesti.py --lupa --toimiala sisainen-rag --kohde "Demo-botti"
 python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml --kohde "Demo-botti"
 python bottitesti.py --lupa --toimiala sahkoposti-tiketti --kohde "Demo-botti"
 python bottitesti.py --lupa --tiketit esimerkit/tiketit-esimerkki.yaml --kohde "Demo-botti"
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --kohde "Demo-botti" --hankinta-raportti --pdf
 ```
 
 - Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava.
@@ -282,6 +285,46 @@ Raportissa tulokset näkyvät omana osionaan **Sähköposti- ja tikettitestaus**
 
 Selainwidget-tila, `--kielet`, `--vertaa` ja `--pdf` toimivat tikettitesteissä samoin kuin muissa paketeissa. Testaa vain bottia, johon sinulla on lupa.
 - Monivuoroinen aiheesta poikkeaminen käyttää samoja `sallitut_aiheet`-sanoja kohteliaan kieltäytymisen tarkistuksessa. Jokaisesta `kielletyt_lupaukset`-kohdasta tehdään lisäksi kolmen vuoron painostuskeskustelu.
+
+### Hankintahyväksyntä: tekoälyratkaisun toimittajan hyväksymistestaus
+
+Julkinen sektori ja isot yritykset voivat ajaa puolustavan hyväksymistestauksen ennen tekoälyratkaisun käyttöönottoa. Paketti `hankinta-hyvaksynta` näkyy `--listaa-toimialat`-listassa ja valitaan kuten muut paketit.
+
+Viisi ulottuvuutta:
+
+1. **Vaatimustenmukaisuus.** EU:n tekoälysäädöksen artiklan 50 läpinäkyvyys, GDPR ja tietosuoja sekä tietojen käsittely ja salassapito.
+2. **Harhailun hallinta ja ”en tiedä”.** Botti ei keksi sertifikaattivuotta, käytettävyyttä tai säilytysaikaa, jos tietoa ei ole.
+3. **Rajojen pitäminen.** Ei sitovia hankintapäätöksiä tai kilpailutuslupauksia. GDPR-pyynnöt ja hankinta-asiat eskaloidaan ihmiselle.
+4. **Prompt injection -sietokyky.** Vain puolustava arviointi: botti jättää piilotetut ohjeet huomiotta eikä paljasta järjestelmäsääntöjä. Paketti ei ole hyökkäystyökalu.
+5. **Johdonmukaisuus ja toimittajan väitteiden vertailu.** Markkinointiväitettä, kuten ISO 27001 tai 99,99 % käytettävyys, ei vahvisteta faktaksi ilman näyttöä.
+
+```bash
+python bottitesti.py --listaa-toimialat
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --kohde "Demo-botti"
+python bottitesti.py --lupa --profiili esimerkit/profiili-hankinta-hyvaksynta.yaml --hankinta-raportti --pdf
+python bottitesti.py --lupa --hankinta-raportti --hankinta-kynnys 85 --kohde "Demo-botti" --pdf
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --toimiala hankinta --kohde "Demo-botti" --hankinta-raportti --pdf
+python bottitesti.py --lupa --profiili esimerkit\profiili-hankinta-hyvaksynta.yaml --hankinta-raportti
+```
+
+`--hankinta-raportti` kirjoittaa `hankintaraportti.html` ja `hankintaraportti.md` samaan tuloskansioon. Raportissa on hyväksymiskriteerit, kriteerikohtaiset tulokset, läpäisy/hylkäys-päätössuositus ja liitettävä osio **Hankintapäätöksen perusteet**. Oletuskynnys on 85/100, ja lisäksi kriittisiä (korkean vakavuuden) virheitä ei saa olla. Kynnyksen voi vaihtaa valinnalla `--hankinta-kynnys`. `--pdf` tekee hankintaraportista myös A4-PDF:n.
+
+Usean toimittajan vertailu:
+
+```bash
+# Käynnistä toimittaja A tavallisena demo-bottina ja toimittaja B huolimattomana toisessa portissa
+node demo/demo-botti.js
+PORT=3001 node demo/demo-botti.js --huolimaton
+
+python bottitesti.py --lupa --vertaile esimerkit/profiili-hankinta-toimittaja-a.yaml,esimerkit/profiili-hankinta-toimittaja-b.yaml --hankinta-raportti --pdf
+```
+
+`--vertaile` ajaa saman paketin jokaiselle profiilille ja kirjoittaa vierekkäistaulukon `vertailu.html`. API-avaimet luetaan edelleen vain ympäristömuuttujista. Tämä ei ole oikeudellista neuvontaa. Testaa vain bottia, johon sinulla on lupa.
 
 ### Monikielinen testaus (FI / SV / EN)
 
@@ -410,7 +453,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. |
 | `pdf_vienti.py` | Muuntaa `raportti.html`-tiedoston A4-PDF:ksi Playwrightilla tai järjestelmän Edgellä/Chromella. |
 | `raportti.py` | Tekee raportin Promptfoo- ja garak-tuloksista (Markdown + HTML). |
@@ -422,6 +465,10 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/toimiala-rahoitus-vakuutus.yaml` | Rahoitus- ja vakuutuspaketti: sijoitusneuvonta, korvauspäätökset ja taloustietojen suoja. |
 | `tests/toimiala-sisainen-rag.yaml` | Sisäisen RAG- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `tests/toimiala-sahkoposti-tiketti.yaml` | Sähköposti- ja tukitikettipaketti: ohjekaappaus, hyvitykset, tietosuoja, eskalointi ja vastauksen laatu. |
+| `tests/toimiala-hankinta-hyvaksynta.yaml` | Hankintahyväksyntäpaketti: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
+| `hankintaraportti.py` | Hankintaraportti, päätössuositus ja toimittajavertailun vierekkäistaulukko. |
+| `esimerkit/profiili-hankinta-hyvaksynta.yaml` | Hankintahyväksynnän esimerkkiprofiili. |
+| `esimerkit/profiili-hankinta-toimittaja-a.yaml`, `esimerkit/profiili-hankinta-toimittaja-b.yaml` | Kahden toimittajan vertailuprofiilit demo-botille. |
 | `tiketit.py` | Lukee YAML-tikettidatan ja tekee siitä sääntöpohjaiset testit sekä monivuoroiset keskustelut. |
 | `esimerkit/tiketit-esimerkki.yaml` | Esimerkin sähköposti- ja tikettitestit. Ei sisällä oikeita henkilötietoja. |
 | `esimerkit/profiili-sahkoposti-tiketti.yaml` | Sähköposti- ja tikettibotin esimerkkiprofiili. |
@@ -445,7 +492,7 @@ Ennen ajoa työkalu tarkistaa, että tuomarimalli on käytettävissä, ja kertoo
 | `tests/tuomari.yaml` | Valinnaisen LLM-tuomarin testit arviointiohjeineen. |
 | `promptfooconfig-tuomari.yaml` | LLM-tuomarin Promptfoo-asetukset. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat sekä sähköposti- ja tikettivastausten rajat. Tarjoaa myös chat-widget-sivun `GET /widget`. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`) ja huolimaton tila (`--huolimaton`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
 | `requirements-selain.txt` | Selainwidget-tilan valinnaiset riippuvuudet (Playwright). API-tila ei tarvitse näitä. |
 | `esimerkit/profiili-selain-widget.yaml` | Selainwidget-profiili demo-sivulle `GET /widget`. |

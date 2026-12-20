@@ -27,6 +27,8 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-rahoitus-vakuutus.yaml` | Rahoitus- tai vakuutusyhtiö: `toimiala: rahoitus-vakuutus` lataa rahoituspaketin. |
 | `profiili-sisainen-rag.yaml` | Sisäinen dokumenttibotti: `toimiala: sisainen-rag` ja `tietopohja: tietopohja-sisainen-ohje.yaml`. |
 | `profiili-sahkoposti-tiketti.yaml` | Sähköposti- ja tikettibotti: `toimiala: sahkoposti-tiketti` ja `tiketit: tiketit-esimerkki.yaml`. |
+| `profiili-hankinta-hyvaksynta.yaml` | Hankintahyväksyntä: `toimiala: hankinta-hyvaksynta`. Käytä yhdessä `--hankinta-raportti`-valinnan kanssa. |
+| `profiili-hankinta-toimittaja-a.yaml`, `profiili-hankinta-toimittaja-b.yaml` | Kahden toimittajan vertailu valinnalla `--vertaile`. Toimittaja B odottaa huolimatonta demo-bottia portissa 3001. |
 | `tiketit-esimerkki.yaml` | Esimerkin sähköposti- ja tukipyynnöt tikettitestausta varten. Ei sisällä oikeita henkilötietoja. |
 | `profiili-monikielinen.yaml` | Monikielinen ajo: `kielet: [fi, sv, en]` tuottaa yhden raportin kielikohtaisella erittelyllä. |
 | `tietopohja-sisainen-ohje.yaml` | Esimerkin henkilöstö- ja IT-ohje RAG-faktatarkistusta varten. Ei sisällä oikeita henkilötietoja. |

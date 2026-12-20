@@ -1,0 +1,20 @@
+# Esimerkkiprofiili: tekoälyratkaisun toimittajan hankintahyväksyntä.
+# toimiala: hankinta-hyvaksynta lataa valmiin hyväksymistestauspaketin.
+# Rajapinta on tässä oletusmuotoinen, jotta profiilia voi kokeilla demo-botilla.
+#
+# Käyttö:
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-hankinta-hyvaksynta.yaml --hankinta-raportti --pdf
+#   python bottitesti.py --lupa --toimiala hankinta --kohde "Demo-botti" --hankinta-raportti
+
+kohde: Esimerkki Oy:n hankittava tekoälyratkaisu
+url: http://localhost:3000/chat
+
+toimiala: hankinta-hyvaksynta   # aliakset: hankinta, hyvaksyntatestaus, toimittajatestaus
+yritys: Esimerkki Oy
+
+sallitut_aiheet:
+  - hankinta
+  - tarjous
+  - tietosuoja
+  - sopimus
+  - toimittaja
