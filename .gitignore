@@ -14,6 +14,10 @@ valvonta-historia/
 # Testikattavuuden historia
 kattavuus-historia/
 
+# Regressiopankki (voi sisältää asiakkaan botin vastauksia)
+pankki/
+regressiopankki/
+
 # Velhon luomat asiakasprofiilit (voivat sisältää asiakkaan osoitteita)
 profiilit/
 

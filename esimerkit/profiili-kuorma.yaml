@@ -1,0 +1,10 @@
+# Kuorma- ja virhetestien esimerkkiprofiili demo-botille.
+# API-avainta ei kirjoiteta profiiliin. Ajo vaatii --lupa-lipun.
+# Älä aja kuormatestiä järjestelmälle ilman omistajan lupaa.
+kohde: Demo-botti
+url: http://localhost:3000/chat
+toimiala: verkkokauppa
+kuorma: true
+kuorma_rinnakkaiset: 5
+kuorma_pyynnot: 50
+kuorma_kynnys_p95: 2

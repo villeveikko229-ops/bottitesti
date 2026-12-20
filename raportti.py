@@ -1120,7 +1120,8 @@ def siisti_url(url):
 
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
-             kattavuus_tulos=None, kattavuus_vertailu=None):
+             kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
+             kuorma_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1223,6 +1224,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kattavuus_tulos:
         from kattavuus import markdown as kattavuus_markdown
         md += [kattavuus_markdown(kattavuus_tulos, kattavuus_vertailu).rstrip(), ""]
+    if pankki_kooste or pankki_tallennus:
+        from pankki import markdown as pankki_markdown
+        md += [pankki_markdown(pankki_kooste, pankki_tallennus).rstrip(), ""]
+    if kuorma_tulos:
+        from kuorma import markdown as kuorma_markdown
+        md += [kuorma_markdown(kuorma_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1653,6 +1660,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kattavuus_tulos:
         from kattavuus import html_osio as kattavuus_html_osio
         kattavuus_html = kattavuus_html_osio(kattavuus_tulos, kattavuus_vertailu)
+    pankki_html = ""
+    if pankki_kooste or pankki_tallennus:
+        from pankki import html_osio as pankki_html_osio
+        pankki_html = pankki_html_osio(pankki_kooste, pankki_tallennus)
+    kuorma_html = ""
+    if kuorma_tulos:
+        from kuorma import html_osio as kuorma_html_osio
+        kuorma_html = kuorma_html_osio(kuorma_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1921,6 +1936,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {tarkistus_html}
 {mukautuva_html}
 {kattavuus_html}
+{pankki_html}
+{kuorma_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2038,6 +2055,10 @@ def main():
                     help="asiakkaan YAML, joka laajentaa kattavuusluokkia")
     ap.add_argument("--kattavuus-kynnys", default=None, metavar="N",
                     help="kirjataan raporttiin; bottitesti.py palauttaa koodin 2, jos kynnys alittuu")
+    ap.add_argument("--pankki-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="regressiopankin ajon tai tallennuksen JSON raporttia varten")
+    ap.add_argument("--kuorma-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="kuorma- ja virhetestien JSON raporttia varten")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -2099,6 +2120,19 @@ def main():
         from mukautuva import lue_tulos, yhdista_yhteenvetoon as yhdista_mukautuva
         mukautuva_tulos = lue_tulos(a.mukautuva_tiedosto)
         nykyinen = yhdista_mukautuva(nykyinen, mukautuva_tulos)
+    pankki_kooste = None
+    pankki_tallennus = None
+    if a.pankki_tiedosto:
+        with open(a.pankki_tiedosto, encoding="utf-8") as f:
+            pankki_data = json.load(f)
+        pankki_kooste = pankki_data.get("ajo") or pankki_data.get("kooste")
+        pankki_tallennus = pankki_data.get("tallennus")
+        if pankki_kooste is None and pankki_data.get("regressioita") is not None:
+            pankki_kooste = pankki_data
+    kuorma_tulos = None
+    if a.kuorma_tiedosto:
+        with open(a.kuorma_tiedosto, encoding="utf-8") as f:
+            kuorma_tulos = json.load(f)
     kattavuus_tulos = None
     kattavuus_vertailu = None
     if a.kattavuus:
@@ -2145,7 +2179,9 @@ def main():
                          "compliance_kartoitus": bool(a.compliance_kartoitus)},
              toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus,
              syyanalyysi=syy_tulos, tarkistus=tarkistus_tulos, mukautuva=mukautuva_tulos,
-             kattavuus_tulos=kattavuus_tulos, kattavuus_vertailu=kattavuus_vertailu)
+             kattavuus_tulos=kattavuus_tulos, kattavuus_vertailu=kattavuus_vertailu,
+             pankki_kooste=pankki_kooste, pankki_tallennus=pankki_tallennus,
+             kuorma_tulos=kuorma_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2165,6 +2201,12 @@ def main():
             os.path.dirname(os.path.abspath(a.ulos)) or ".",
             kattavuus_vertailu,
         )
+    if pankki_kooste or pankki_tallennus:
+        from pankki import yhdista_yhteenvetoon as yhdista_pankki
+        nykyinen = yhdista_pankki(nykyinen, pankki_kooste, pankki_tallennus)
+    if kuorma_tulos:
+        from kuorma import yhdista_yhteenvetoon as yhdista_kuorma
+        nykyinen = yhdista_kuorma(nykyinen, kuorma_tulos)
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

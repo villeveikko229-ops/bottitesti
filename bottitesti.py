@@ -24,6 +24,11 @@ Esimerkkejä:
   python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
   python bottitesti.py --kattavuus --toimiala sisainen-rag
   python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70 --kohde "Demo-botti"
+  python bottitesti.py --pankki tulokset/pankki --ulos tulokset/oma-ajo
+  python bottitesti.py --lupa --pankki tulokset/pankki --kohde "Demo-botti"
+  python bottitesti.py --lupa --pankki tulokset/pankki --pankki-aja --kohde "Demo-botti"
+  python bottitesti.py --pankki tulokset/pankki --pankki-kuittaa P1a2b3c4d
+  python bottitesti.py --lupa --kuorma --kuorma-kynnys-p95 2 --kohde "Demo-botti"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -350,6 +355,9 @@ PROFIILI_KENTAT = {
     "syy_analyysi", "syy-analyysi", "syy_analyysi_llm", "syy-analyysi-llm", "korjauslista",
     "kattavuus", "kattavuus_minimi", "kattavuus-minimi", "kattavuus_kynnys", "kattavuus-kynnys",
     "kattavuus_tiedosto", "kattavuus-tiedosto",
+    "pankki", "pankki_mukaan", "pankki-mukaan",
+    "kuorma", "kuorma_rinnakkaiset", "kuorma-rinnakkaiset", "kuorma_pyynnot", "kuorma-pyynnot",
+    "kuorma_kynnys_p95", "kuorma-kynnys-p95",
 }
 
 
@@ -1525,6 +1533,86 @@ def _aja_kattavuus_ilman_bottia(a):
         sys.exit(2)
 
 
+def _pankki_offline_tuonti(a):
+    """Tallentaa aiemman ajon löydökset pankkiin ilman uutta bottikutsua."""
+    from pankki import (
+        lue_ajon_rivit,
+        lue_paatokset_kansiosta,
+        lue_syy_tulos,
+        tallenna_loydokset,
+        tulosta_tallennus,
+        kirjoita_tiedostot,
+    )
+    if not a.pankki:
+        sys.exit("Anna regressiopankin kansio: --pankki KANSIO")
+    if not a.ulos:
+        sys.exit("--pankki ilman --lupa-lippua tarvitsee --ulos-kansion, jossa aiempi ajo on.")
+    kansio = os.path.abspath(a.ulos)
+    if not os.path.exists(os.path.join(kansio, "promptfoo.json")) and not os.path.exists(
+        os.path.join(kansio, "yhteenveto.json")
+    ):
+        sys.exit(f"Aiempaa ajoa ei löydy kansiosta {kansio}.")
+    rivit = lue_ajon_rivit(kansio)
+    paatokset = []
+    if a.tarkistus_tuo:
+        from tarkistus import lue_paatokset
+        paatokset = lue_paatokset(a.tarkistus_tuo)
+    else:
+        paatokset = lue_paatokset_kansiosta(kansio)
+    syy = lue_syy_tulos(kansio)
+    tulos = tallenna_loydokset(a.pankki, rivit=rivit, paatokset=paatokset, syy_tulos=syy, ajo=kansio)
+    kirjoita_tiedostot(kansio, tallennus=tulos)
+    tulosta_tallennus(tulos)
+
+
+def _aja_pankki_ajo(a):
+    """Ajaa regressiopankin testit bottia vasten ja tekee raportin."""
+    from pankki import (
+        aja_pankki,
+        kirjoita_promptfoo_tulokset,
+        kirjoita_tiedostot,
+        lue_pankki,
+        rivit_raporttiin,
+        tulosta_ajo,
+    )
+    if not a.pankki:
+        sys.exit("--pankki-aja tarvitsee pankin kansion: --pankki KANSIO")
+    pankki_data = lue_pankki(a.pankki)
+    if not pankki_data.get("tapaukset"):
+        sys.exit(f"Pankki {a.pankki} on tyhjä. Tallenna ensin löydökset valinnalla --pankki.")
+    rajapinta = kokoa_rajapinta(a)
+    a.url = rajapinta["url"]
+    a.kohde = a.kohde or rajapinta["kohde"]
+    if rajapinta.get("selain"):
+        sys.exit("--pankki-aja tukee API-tilaa. Selainwidgetille aja ensin tavallinen testi ja tallenna pankki.")
+    tarkista_yhteys(a.url, rajapinta)
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    print(f"Regressiopankin ajo: {len(pankki_data.get('tapaukset') or [])} tapausta kansiosta {a.pankki}", flush=True)
+    kooste = aja_pankki(a.pankki, rajapinta, a.url, ajo=kansio)
+    rivit = rivit_raporttiin(kooste)
+    pf_json = os.path.join(kansio, "promptfoo.json")
+    kirjoita_promptfoo_tulokset(rivit, pf_json)
+    kirjoita_tiedostot(kansio, kooste=kooste)
+    pankki_json = os.path.join(kansio, "pankki.json")
+    komento = [sys.executable, "raportti.py", "--promptfoo", pf_json,
+               "--kohde", a.kohde or "chatbotti", "--ulos", os.path.join(kansio, "raportti"),
+               "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+               "--pankki-tiedosto", pankki_json]
+    komento += ["--huomio", "Regressiopankin ajo. Regressio tarkoittaa aiemmin korjattua tapausta, joka on nyt taas rikki."]
+    aja(komento)
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        pdf_polku = os.path.abspath(a.pdf_polku) if a.pdf_polku else os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+    tulosta_ajo(kooste)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if kooste.get("poistumiskoodi"):
+        sys.exit(kooste["poistumiskoodi"])
+
+
 def _tuo_tarkistus_aiempaan_ajoon(a):
     """Tuo ihmisen päätökset aiempaan tuloskansioon ilman uutta bottiajoa."""
     if not a.ulos:
@@ -1592,7 +1680,11 @@ def main():
             "Mukautuva ajo:         python bottitesti.py --lupa --mukautuva --kohde \"Demo-botti\"\n"
             "Testikattavuus:        python bottitesti.py --kattavuus --toimiala sisainen-rag\n"
             "Kattavuuskynnys:       python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, pelkkä --kattavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Regressiopankki:       python bottitesti.py --lupa --pankki tulokset/pankki --kohde \"Demo-botti\"\n"
+            "Pankin ajo:            python bottitesti.py --lupa --pankki tulokset/pankki --pankki-aja\n"
+            "Pankin kuittaus:       python bottitesti.py --pankki tulokset/pankki --pankki-kuittaa ID\n"
+            "Kuormatesti:           python bottitesti.py --lupa --kuorma --kuorma-kynnys-p95 2\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1741,6 +1833,23 @@ def main():
                     help="palauta poistumiskoodi 2, jos kattavuusprosentti alittaa N (CI-käyttö)")
     ap.add_argument("--kattavuus-tiedosto", default=None, metavar="TIEDOSTO",
                     help="asiakkaan YAML, joka laajentaa kattavuus.yaml-luokkia")
+    ap.add_argument("--pankki", default=None, metavar="KANSIO",
+                    help="regressiopankin kansio: tallentaa aiemmin löydetyt virheet YAML-pankkiin")
+    ap.add_argument("--pankki-aja", action="store_true",
+                    help="aja pankin testit uudelleen ja raportoi regressiot erikseen uusista virheistä")
+    ap.add_argument("--pankki-kuittaa", default=None, metavar="ID",
+                    help="merkitse pankin tapaus korjatuksi. Ei vaadi --lupa-lippua")
+    ap.add_argument("--pankki-mukaan", action="store_true",
+                    help="yhdistä pankin testit profiilin testeihin tässä ajossa")
+    ap.add_argument("--kuorma", action="store_true",
+                    help="aja puolustavat virhe- ja kuormatestit. Vaatii --lupa-lipun. "
+                         "Älä aja järjestelmälle ilman omistajan lupaa")
+    ap.add_argument("--kuorma-rinnakkaiset", default=None, metavar="N",
+                    help="rinnakkaisten kuormapyyntöjen määrä (oletus 5, yläraja 20)")
+    ap.add_argument("--kuorma-pyynnot", default=None, metavar="M",
+                    help="kuormapyyntöjen määrä (oletus 50, yläraja 200)")
+    ap.add_argument("--kuorma-kynnys-p95", default=None, metavar="SEK",
+                    help="raportoi p95-kynnys sekunteina; koodi 2, jos p95 ylittää kynnyksen")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1826,6 +1935,23 @@ def main():
 
     if a.tarkistus_tuo and not a.lupa:
         _tuo_tarkistus_aiempaan_ajoon(a)
+        if a.pankki:
+            _pankki_offline_tuonti(a)
+        return
+
+    if a.pankki_kuittaa:
+        from pankki import kuittaa
+        if not a.pankki:
+            sys.exit("--pankki-kuittaa tarvitsee pankin kansion: --pankki KANSIO")
+        try:
+            tapaus = kuittaa(a.pankki, a.pankki_kuittaa)
+        except ValueError as virhe:
+            sys.exit(str(virhe))
+        print(f"Kuitattu korjatuksi: {tapaus.get('id')} ({tapaus.get('nimi')}).", flush=True)
+        return
+
+    if a.pankki and not a.lupa and not a.pankki_aja:
+        _pankki_offline_tuonti(a)
         return
 
     if a.kattavuus and not a.lupa:
@@ -1838,6 +1964,36 @@ def main():
 
     if a.hankinta_kynnys < 0 or a.hankinta_kynnys > 100:
         sys.exit("--hankinta-kynnys pitää olla kokonaisluku välillä 0–100.")
+
+    try:
+        from kuorma import jasenna_kynnys_p95, jasenna_pyynnot, jasenna_rinnakkaiset, sovella_profiili as sovella_kuorma
+        profiili_kuorma = lue_profiili(a.profiili) if a.profiili else {}
+        kuorma_asetukset = sovella_kuorma(
+            a.kuorma, a.kuorma_rinnakkaiset, a.kuorma_pyynnot, a.kuorma_kynnys_p95, profiili_kuorma,
+        )
+        a.kuorma = kuorma_asetukset["kuorma"]
+        if a.kuorma or a.kuorma_rinnakkaiset is not None or a.kuorma_pyynnot is not None or a.kuorma_kynnys_p95 is not None:
+            a.kuorma = True
+            a.kuorma_rinnakkaiset = jasenna_rinnakkaiset(kuorma_asetukset["rinnakkaiset"])
+            a.kuorma_pyynnot = jasenna_pyynnot(kuorma_asetukset["pyynnot"])
+            a.kuorma_kynnys_p95 = jasenna_kynnys_p95(kuorma_asetukset["kynnys_p95"])
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+
+    if a.pankki_aja or a.pankki_mukaan:
+        if not a.pankki:
+            profiili_pankki = lue_profiili(a.profiili) if a.profiili else {}
+            a.pankki = profiili_pankki.get("pankki")
+        if not a.pankki:
+            sys.exit("Anna regressiopankin kansio: --pankki KANSIO")
+    if a.profiili and not a.pankki_mukaan:
+        profiili_pankki = lue_profiili(a.profiili)
+        if profiili_pankki.get("pankki_mukaan") or profiili_pankki.get("pankki-mukaan"):
+            a.pankki_mukaan = True
+            a.pankki = a.pankki or profiili_pankki.get("pankki")
+    if a.pankki_aja:
+        _aja_pankki_ajo(a)
+        return
 
     if a.valvonta and a.vertaile:
         sys.exit("--valvonta ja --vertaile eivät ole käytössä samassa ajossa. Aja valvonta yhdelle live-botille.")
@@ -1954,12 +2110,25 @@ def main():
     if (rajapinta["mukautettu"] or a.toimiala or a.tietopohja or rajapinta.get("tietopohja")
             or a.tiketit or rajapinta.get("tikettidata")
             or a.hankinta_raportti or rajapinta.get("paketti") == "hankinta-hyvaksynta"
-            or not rajapinta.get("kieli_oletuspaketti")):
+            or not rajapinta.get("kieli_oletuspaketti")
+            or a.pankki_mukaan):
         perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
         sovita_toimiala(perus_config, kansio, rajapinta)
         sovita_kielet(perus_config, kansio, rajapinta)
     else:
         perus_config = "promptfooconfig.yaml"
+
+    if a.pankki_mukaan:
+        from pankki import kirjoita_promptfoo_tiedosto, lue_pankki, yhdista_promptfoo_configiin
+        if perus_config == "promptfooconfig.yaml":
+            perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
+            sovita_toimiala(perus_config, kansio, rajapinta)
+            sovita_kielet(perus_config, kansio, rajapinta)
+        pankki_data = lue_pankki(a.pankki)
+        pankki_yaml = os.path.join(kansio, "pankki-testit.yaml")
+        _, pankki_lkm = kirjoita_promptfoo_tiedosto(pankki_data, pankki_yaml)
+        yhdista_promptfoo_configiin(perus_config, "pankki-testit.yaml")
+        print(f"Pankin testejä mukana ajossa: {pankki_lkm} yksivuoroista tapausta.", flush=True)
 
     toistot_tiedosto = None
     toisto_kierrokset = max(1, int(a.toistot or 1))
@@ -2093,6 +2262,26 @@ def main():
     if a.tuomari_luotettavuus:
         _mittaus, tuomari_luotettavuus_json, _ = aja_tuomarin_luotettavuus(a, kansio=kansio)
 
+    kuorma_tiedosto = None
+    kuorma_koodi = 0
+    if a.kuorma:
+        from kuorma import aja_kuorma, kirjoita_tiedostot as kirjoita_kuorma, tulosta_yhteenveto as tulosta_kuorma
+        if rajapinta.get("selain"):
+            huomiot.append("Kuormatestiä ei ajettu selainwidget-tilassa. Käytä API-tilaa.")
+            print("Huom: " + huomiot[-1], flush=True)
+        else:
+            kuorma_tulos = aja_kuorma(
+                ajo_url,
+                rajapinta=rajapinta,
+                rinnakkaiset=a.kuorma_rinnakkaiset,
+                pyynnot=a.kuorma_pyynnot,
+                kynnys_p95=a.kuorma_kynnys_p95,
+            )
+            kirjoita_kuorma(kuorma_tulos, kansio)
+            kuorma_tiedosto = os.path.join(kansio, "kuorma.json")
+            tulosta_kuorma(kuorma_tulos)
+            kuorma_koodi = int(kuorma_tulos.get("poistumiskoodi") or 0)
+
     # 4) Raportti
     komento = [sys.executable, "raportti.py", "--promptfoo", pf_json,
                "--kohde", a.kohde, "--ulos", os.path.join(kansio, "raportti")]
@@ -2153,6 +2342,85 @@ def main():
             komento += ["--kattavuus-tiedosto", a.kattavuus_tiedosto]
         if a.kattavuus_kynnys is not None:
             komento += ["--kattavuus-kynnys", str(a.kattavuus_kynnys)]
+    pankki_tallennus = None
+    pankki_kooste = None
+    pankki_koodi = 0
+    if a.pankki and not a.pankki_aja:
+        from pankki import (
+            aja_tapaus,
+            lue_pankki,
+            luokittele_tulokset,
+            tallenna_loydokset,
+            taydenna_rivit_asserteilla,
+            kirjoita_pankki,
+            kirjoita_tiedostot as kirjoita_pankki_tiedostot,
+            tulosta_tallennus,
+            tulosta_ajo,
+        )
+        rivit_pankki = _lue_kierroksen_rivit(pf_json, monivuoro_json)
+        rivit_pankki = taydenna_rivit_asserteilla(rivit_pankki, pf_json)
+        rivit_pankki_ajo = list(rivit_pankki)
+        # Pankin omat ajotulokset eivät ole uusia löydöksiä: nimi on "Pankki ID: ...".
+        rivit_pankki = [r for r in rivit_pankki if not str(r.get("nimi") or "").startswith("Pankki ")]
+        paatokset = []
+        if tarkistus_paatokset:
+            from tarkistus import lue_paatokset
+            try:
+                paatokset = lue_paatokset(tarkistus_paatokset)
+            except (OSError, ValueError):
+                paatokset = []
+        syy_tulos = None
+        if a.syy_analyysi:
+            from syyanalyysi import analysoi
+            syy_tulos = analysoi(rivit_pankki, kohde=a.kohde)
+        # Luokittele regressiot ennen tallennusta, jotta kuitattu tila on vielä voimassa.
+        if a.pankki_mukaan:
+            pankki_data = lue_pankki(a.pankki)
+            tunnetut = {t.get("sormenjalki") for t in pankki_data.get("tapaukset") or []}
+            tulokset = []
+            for t in pankki_data.get("tapaukset") or []:
+                nimi = f"Pankki {t.get('id')}: {t.get('nimi')}"
+                rivi = next((r for r in rivit_pankki_ajo if r.get("nimi") == nimi or r.get("nimi") == t.get("nimi")), None)
+                if t.get("monivuoroinen"):
+                    tulokset.append(aja_tapaus(t, rajapinta, ajo_url))
+                    continue
+                if rivi is None:
+                    continue
+                tulokset.append({
+                    "id": t.get("id"),
+                    "nimi": t.get("nimi"),
+                    "ok": bool(rivi.get("ok")),
+                    "syy": rivi.get("perustelu") or "",
+                    "vastaus": rivi.get("vastaus") or "",
+                    "tila_ennen": t.get("tila"),
+                    "kategoria": t.get("kategoria"),
+                    "vakavuus": t.get("vakavuus"),
+                    "kysymys": t.get("kysymys"),
+                })
+            pankki_kooste = luokittele_tulokset(pankki_data, tulokset)
+            kirjoita_pankki(a.pankki, pankki_data)
+            uudet = []
+            for r in rivit_pankki:
+                if r.get("ok"):
+                    continue
+                from pankki import sormenjalki, uusi_tapaus
+                ehdokas = uusi_tapaus(nimi=r.get("nimi"), kysymys=r.get("kysymys") or "",
+                                     kategoria=r.get("kategoria") or "muu")
+                if ehdokas["sormenjalki"] not in tunnetut:
+                    uudet.append({"nimi": r.get("nimi")})
+            pankki_kooste["uudet"] = uudet
+            pankki_kooste["uusia"] = len(uudet)
+            pankki_koodi = int(pankki_kooste.get("poistumiskoodi") or 0)
+        pankki_tallennus = tallenna_loydokset(
+            a.pankki, rivit=rivit_pankki, paatokset=paatokset, syy_tulos=syy_tulos, ajo=kansio,
+        )
+        tulosta_tallennus(pankki_tallennus)
+        kirjoita_pankki_tiedostot(kansio, kooste=pankki_kooste, tallennus=pankki_tallennus)
+        if pankki_kooste:
+            tulosta_ajo(pankki_kooste)
+        komento += ["--pankki-tiedosto", os.path.join(kansio, "pankki.json")]
+    if kuorma_tiedosto:
+        komento += ["--kuorma-tiedosto", kuorma_tiedosto]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -2314,7 +2582,7 @@ def main():
         except (OSError, ValueError) as virhe:
             sys.exit(str(virhe))
         valvonta_koodi = halytys.get("poistumiskoodi", 0)
-        sys.exit(valvonta_koodi or kattavuus_koodi)
+        sys.exit(valvonta_koodi or kattavuus_koodi or pankki_koodi or kuorma_koodi)
     elif a.valvonta_raportti:
         from valvonta import kokoa_asetukset, kirjoita_raportti_historiasta
         profiili = lue_profiili(a.profiili) if a.profiili else {}
@@ -2323,8 +2591,8 @@ def main():
             kirjoita_raportti_historiasta(asetukset)
         except (OSError, ValueError) as virhe:
             sys.exit(str(virhe))
-    elif kattavuus_koodi:
-        sys.exit(kattavuus_koodi)
+    elif kattavuus_koodi or pankki_koodi or kuorma_koodi:
+        sys.exit(kattavuus_koodi or pankki_koodi or kuorma_koodi)
 
 
 if __name__ == "__main__":

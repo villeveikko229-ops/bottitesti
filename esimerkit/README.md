@@ -44,6 +44,13 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `profiili-kattavuus.yaml` | Kattavuusmittarin esimerkkiprofiili demo-botille. |
 | `kattavuus-oma.yaml` | Asiakkaan laajennus kattavuusluokkiin. Käytä valinnalla `--kattavuus-tiedosto`. |
 | `kattavuus.md`, `kattavuus.html` | Esimerkki kattavuusraportista demo-botin oletusajosta. Kattavuus 78 %, koska hallusinaatiot ja kestävyys jäivät kattamatta. |
+| `profiili-pankki.yaml` | Regressiopankin esimerkkiprofiili demo-botille. |
+| `profiili-kuorma.yaml` | Kuormatestin esimerkkiprofiili: pieni oletuskuorma ja p95-kynnys. |
+| `pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. Ei sisällä oikeita henkilötietoja. |
+| `pankki.md` | Esimerkki pankkiajon yhteenvedosta hyvää demo-bottia vasten. |
+| `pankki-regressio.md` | Esimerkkiraportti, jossa kuitattu tapaus on taas rikki ja ajo palautti koodin 2. |
+| `kuorma.md` | Esimerkki kuorma- ja virhetestien yhteenvedosta hyvää demo-bottia vasten. |
+| `kuorma-raportti.md`, `kuorma-raportti.html` | Sama kuorma-ajo yhdistettynä tavalliseen raporttiin. Perusajo säilyi 44/44. |
 | `github-workflow-valvonta.yml` | Esimerkki GitHub Actions -ajastuksesta. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `github-workflow-bottitesti.yml` | Esimerkki Bottitestin CI-ajosta composite actionilla. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `cron-valvonta.sh` | Cron-esimerkki päivittäisestä valvonnasta. |

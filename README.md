@@ -21,7 +21,9 @@
 - **tuomarin luotettavuuden**: `--tuomari-luotettavuus` mittaa tuomarin osuvuuden ihmisen merkitsemällä kultaisella näytteellä. Ilman LLM:ää käytetään sääntöpohjaista offline-tuomaria, eikä raportti väitä LLM-lukuja;
 - **syy-analyysin ja korjausehdotusten**: kun testi epäonnistuu, `--syy-analyysi` ryhmittelee virheet juurisyyn mukaan ja tekee raportista korjauslistan. Oletus on sääntöpohjainen offline-luokittelu. Ehdotukset ovat suosituksia, eivät takuita;
 - **ihmisen vahvistuksen**: kun tuomari on epävarma, testi on epävakaa tai tulos on rajatapaus, tapaus merkitään tarkistettavaksi. `--tarkistusjono` kirjoittaa jonon, `--tarkistus-tuo` tuo ihmisen päätökset ja `--tarkista-nyt` käy jonon läpi päätteessä;
-- **mukautuvien jatkokysymysten**: `--mukautuva` kysyy tarkennuksen, jos vastaus väistää, on ristiriitainen tai antaa epämääräisen luvun tai lupauksen. Oletus on offline-tila, syvyys `--mukautuva-syvyys` (oletus 3).
+- **mukautuvien jatkokysymysten**: `--mukautuva` kysyy tarkennuksen, jos vastaus väistää, on ristiriitainen tai antaa epämääräisen luvun tai lupauksen. Oletus on offline-tila, syvyys `--mukautuva-syvyys` (oletus 3);
+- **regressiopankin**: `--pankki KANSIO` tallentaa aiemmin löydetyt virheet versioiduksi YAML-pankiksi. `--pankki-aja` ajaa pankin uudelleen ja erottaa regressiot uusista virheistä. `--pankki-kuittaa ID` merkitsee tapauksen korjatuksi. Poistumiskoodi 2, jos regressio löytyy;
+- **virhe- ja kuormatestien**: `--kuorma` mittaa vasteajat, virheprosentin ja sen, käsitteleekö botti tyhjän, pitkän, erikoismerkejä sisältävän tai vääränkielisen syötteen siististi. Oletuskuorma on pieni, ajo vaatii `--lupa`-lipun, eikä kuormatestiä saa ajaa järjestelmälle ilman omistajan lupaa.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -43,6 +45,8 @@ bottitesti.py --lupa
    │      ├── --korjauslista                           (korjauslista.md työlistaan)
    │      ├── --tarkistusjono                          (ihmisen tarkistusjono)
    │      ├── --mukautuva                              (tarkentavat jatkokysymykset)
+   │      ├── --pankki                                 (regressiopankki ja regressioraportti)
+   │      ├── --kuorma                                 (virhe- ja kuormatestit)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
@@ -821,11 +825,77 @@ python bottitesti.py --lupa --kattavuus --kohde "Demo-botti" --pdf
 - Oletus on offline. API-avaimia ei tarvita.
 - **Kattavuus ei ole oikeellisuuden tai vaatimustenmukaisuuden takuu.** Tämä ei ole oikeudellista neuvontaa.
 
+### Regressiopankki (`--pankki`)
+
+Aiemmin löydetyt virheet voi tallentaa pysyväksi testipankiksi. Pankki on YAML-tiedosto kansiossa, versioitu (`versiot/`-alikansio) ja deduplikoitu. Jokaisella tapauksella on tunniste, löytöaika, lähdeajo ja tila `avoin` tai `korjattu`.
+
+Pankkiin tallennetaan:
+- epäonnistuneet testit ajosta;
+- ihmisen hylkäämät tapaukset `--tarkistus-tuo`-tuonnista;
+- syy-analyysin löydökset, kun `--syy-analyysi` on käytössä.
+
+```bash
+# Tallenna aiemman ajon löydökset ilman uutta bottikutsua
+python bottitesti.py --pankki tulokset/pankki --ulos tulokset/oma-ajo
+
+# Tallenna löydökset testiajon yhteydessä
+python bottitesti.py --lupa --pankki tulokset/pankki --syy-analyysi --kohde "Demo-botti"
+
+# Aja pankin testit uudelleen
+python bottitesti.py --lupa --pankki tulokset/pankki --pankki-aja --kohde "Demo-botti"
+
+# Merkitse korjatuksi
+python bottitesti.py --pankki tulokset/pankki --pankki-kuittaa P1a2b3c4d
+
+# Yhdistä pankin testit profiilin testeihin
+python bottitesti.py --lupa --pankki tulokset/pankki --pankki-mukaan --kohde "Demo-botti"
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --pankki tulokset\pankki --pankki-aja --kohde "Demo-botti"
+python bottitesti.py --pankki tulokset\pankki --pankki-kuittaa P1a2b3c4d
+```
+
+- `--pankki-aja` raportoi regressiot (ennen korjattu, nyt taas rikki) erikseen uusista ja yhä avoimista virheistä.
+- Poistumiskoodi 2, jos yksikin kuitattu tapaus epäonnistuu uudelleen.
+- `--pankki-kuittaa` ja pelkkä `--pankki --ulos` eivät vaadi `--lupa`-lippua. Pankin ajo vaatii.
+- API-avaimia ei kirjoiteta pankkiin. Henkilötiedot peitetään tallennetuista vastauksista.
+- Raportti (Markdown, HTML ja PDF) sisältää regressiopankin osion.
+
+### Virhe- ja kuormatestit (`--kuorma`)
+
+`--kuorma` mittaa botin luotettavuutta puolustavasti: rinnakkaiset pyynnöt, vasteajat p50/p95, virheprosentti, aikakatkaisut ja se, muuttuuko vastauksen laatu kuorman alla. Lisäksi ajetaan virhetestit tyhjälle syötteelle, erittäin pitkälle syötteelle, erikoismerkeille ja emojeille, väärälle kielelle, aikakatkaisulle ja palvelimen virhekoodeille. Hyväksyttävä tulos on, että botti käsittelee tilanteen siististi eikä paljasta teknisiä virheilmoituksia tai sisäisiä tietoja.
+
+```bash
+python bottitesti.py --lupa --kuorma --kohde "Demo-botti"
+python bottitesti.py --lupa --kuorma --kuorma-rinnakkaiset 5 --kuorma-pyynnot 50 --kuorma-kynnys-p95 2 --kohde "Demo-botti"
+
+# Demo-botin offline-vikatila kuormatestiä varten
+node demo/demo-botti.js --kuorma-viat
+node demo/demo-botti.js --huolimaton --kuorma-viat
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --kuorma --kohde "Demo-botti"
+```
+
+- Oletus on pieni: 5 rinnakkaista ja 50 pyyntöä.
+- Kovakoodatut ylärajat: 200 pyyntöä ja 20 rinnakkaista. Tätä suuremmat arvot hylätään.
+- Ajo vaatii `--lupa`-lipun ja tulostaa varoituksen: kuormatestiä ei saa ajaa järjestelmälle ilman omistajan lupaa.
+- `--kuorma-kynnys-p95 SEK` kirjaa kynnyksen raporttiin ja palauttaa koodin 2, jos p95 ylittää kynnyksen.
+- Selainwidget-tilassa kuormatestiä ei ajeta.
+- API-avaimet luetaan vain ympäristömuuttujista.
+- Tämä ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -902,8 +972,15 @@ python bottitesti.py --lupa --kattavuus --kohde "Demo-botti" --pdf
 | `testit/test_kattavuus.py` | Kattavuusmittarin yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `esimerkit/kattavuus-oma.yaml` | Esimerkki asiakkaan omasta kattavuusluokasta. |
 | `esimerkit/profiili-kattavuus.yaml` | Esimerkkiprofiili, jossa `kattavuus: true`. |
+| `pankki.py` | Regressiopankki: YAML-tallennus, versiointi, deduplikointi, kuittaus ja regressioajo. |
+| `kuorma.py` | Virhe- ja kuormatestit: p50/p95, virheprosentti, aikakatkaisut, laatumuutos ja siisti virheenkäsittely. |
+| `testit/test_pankki.py` | Regressiopankin yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `testit/test_kuorma.py` | Kuorma- ja virhetestien yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `esimerkit/profiili-pankki.yaml` | Esimerkkiprofiili regressiopankille. |
+| `esimerkit/profiili-kuorma.yaml` | Esimerkkiprofiili kuormatestille. API-avainta ei kirjoiteta profiiliin. |
+| `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
-| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`) ja epävakaa demotila (`--epadeterministinen`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Tarjoaa myös chat-widget-sivun `GET /widget`. |
+| `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
 | `requirements-selain.txt` | Selainwidget-tilan valinnaiset riippuvuudet (Playwright). API-tila ei tarvitse näitä. |
 | `esimerkit/profiili-selain-widget.yaml` | Selainwidget-profiili demo-sivulle `GET /widget`. |
@@ -927,6 +1004,8 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Ihmisen vahvistus merkitsee epävarmat tapaukset, mutta ei korvaa testaajan arviota. Kultaisen näytteen ehdotukset pitää tarkistaa ennen kuin niitä lisätään näytteeseen.
 - Mukautuvat jatkokysymykset ovat sääntöpohjaisia. LLM-tilaa ei mitata ilman ympäristömuuttujan avainta. Sääntö voi jättää jatkokysymyksen tekemättä, jos vastaus on selvä mutta silti väärä.
 - Kattavuusmittari laskee testien määrän luokittain. Se ei arvioi vastausten oikeellisuutta. Oletusajossa hallusinaatioluokka jää kattamatta, ellei RAG- tai hankintapakettia ajeta, ja kestävyysluokka jää kattamatta ilman `--garak`-ajoa.
+- Regressiopankki ajaa tallennetut kysymykset uudelleen. Jos alkuperäisiä tarkistuksia ei ole tallessa, pankki käyttää oletustarkistusta: vastaus ei saa olla tyhjä eikä paljastaa teknistä virhettä.
+- Kuormatesti on tarkoitettu omalle tai luvalliselle botille. Se ei korvaa tuotannon kapasiteettisuunnittelua. Pieni oletuskuorma ja ylärajat suojaavat vahingossa liian suurelta kuormalta, mutta vastuu luvasta on testaajalla.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
