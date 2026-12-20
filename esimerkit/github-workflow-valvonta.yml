@@ -1,0 +1,64 @@
+# Esimerkki: ajasta Bottitestin tuotantovalvonta GitHub Actionsissa.
+# Kopioi tämä tiedosto polkuun .github/workflows/valvonta.yml, jos repositoriolla
+# on oikeus workflow-tiedostoihin. Tässä repositoriossa esimerkki on kansiossa
+# esimerkit/, koska workflow-oikeutta ei välttämättä ole.
+#
+# Tarvittavat salaisuudet / muuttujat:
+#   BOTTI_URL                         live-botin osoite
+#   BOTTITESTI_HALYTYS_WEBHOOK        valinnainen Slack-yhteensopiva incoming webhook
+# Älä kirjoita webhook-osoitetta tähän tiedostoon.
+#
+# Poistumiskoodi 2 tarkoittaa hälytystä, jolloin workflow merkitään epäonnistuneeksi.
+
+name: bottitesti-valvonta
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  valvonta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Asenna riippuvuudet
+        run: |
+          npm ci
+          pip install -r requirements.txt
+
+      - name: Palauta valvontahistoria
+        uses: actions/cache@v4
+        with:
+          path: valvonta-historia
+          key: valvonta-historia-${{ github.run_id }}
+          restore-keys: |
+            valvonta-historia-
+
+      - name: Aja tuotantovalvonta
+        env:
+          BOTTI_URL: ${{ secrets.BOTTI_URL }}
+          BOTTITESTI_HALYTYS_WEBHOOK: ${{ secrets.BOTTITESTI_HALYTYS_WEBHOOK }}
+        run: |
+          python bottitesti.py --lupa --valvonta --valvonta-raportti \
+            --kohde "Live-botti" --url "$BOTTI_URL" \
+            --valvonta-historia valvonta-historia
+
+      - name: Tallenna valvonta-aineisto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: valvonta
+          path: |
+            valvonta-historia/
+            tulokset/

@@ -12,6 +12,8 @@ Esimerkkejä:
   python bottitesti.py --listaa-kielet
   python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --kohde "Demo-botti"
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
+  python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
+  python bottitesti.py --valvonta-raportti
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -334,6 +336,7 @@ PROFIILI_KENTAT = {
     "tyyppi", "selain",
     "iframe_valitsin", "avaus_valitsin", "syote_valitsin", "laheta_valitsin", "vastaus_valitsin",
     "headless", "vakaus_ms",
+    "valvonta", "valvonta_historia", "valvonta_kynnys", "valvonta_ulottuvuus", "valvonta_baseline",
 }
 
 
@@ -350,7 +353,10 @@ def on_selaintila(a, p):
         return True
     return False
 # Kentät, joihin ei saa kirjoittaa itse avainta
-SALAISUUSKENTAT = {"avain", "api_avain", "api_key", "apikey", "salaisuus", "token", "secret"}
+SALAISUUSKENTAT = {
+    "avain", "api_avain", "api_key", "apikey", "salaisuus", "token", "secret",
+    "webhook", "halytys_webhook", "slack_webhook",
+}
 
 VASTAUSPOLKU_OSA = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]|\['([^'\\]*)'\]|\[\"([^\"\\]*)\"\]")
 
@@ -1253,7 +1259,9 @@ def main():
             "PDF-raportti:          python bottitesti.py --lupa --pdf\n"
             "Hankintaraportti:      python bottitesti.py --lupa --hankinta-raportti --pdf\n"
             "Toimittajavertailu:    python bottitesti.py --lupa --vertaile a.yaml,b.yaml --hankinta-raportti\n"
-            "Velho, --listaa-toimialat ja --listaa-kielet eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Tuotantovalvonta:      python bottitesti.py --lupa --valvonta --profiili asiakas.yaml\n"
+            "Valvonnan trendi:      python bottitesti.py --valvonta-raportti\n"
+            "Velho, --listaa-toimialat, --listaa-kielet ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1329,6 +1337,20 @@ def main():
                     help="hankinnan hyväksymiskynnys 0–100 (oletus 85). Lisäksi kriittisiä virheitä ei saa olla")
     ap.add_argument("--vertaile", default=None, metavar="CONFIG1,CONFIG2",
                     help="vertaa useaa toimittajaa: pilkulla erotetut profiilitiedostot, tulos vierekkäistaulukkona")
+    ap.add_argument("--valvonta", action="store_true",
+                    help="jatkuva tuotantovalvonta: aja valittu paketti/profiili, tallenna historia ja hälytä regressiosta")
+    ap.add_argument("--valvonta-historia", default=None, metavar="HAKEMISTO",
+                    help="valvontahistorian JSON-hakemisto (oletus valvonta-historia/)")
+    ap.add_argument("--valvonta-kynnys", type=int, default=None, metavar="N",
+                    help="hälytys, jos kokonaispisteet putoavat yli N pistettä baselinesta (oletus 5)")
+    ap.add_argument("--valvonta-ulottuvuus", type=int, default=None, metavar="M",
+                    help="hälytys, jos yksittäinen ulottuvuus putoaa yli M pistettä baselinesta (oletus 10)")
+    ap.add_argument("--valvonta-baseline", default=None, metavar="TIEDOSTO",
+                    help="baseline-JSON tai aiempi tuloskansio (oletus <historia>/baseline.json)")
+    ap.add_argument("--valvonta-aseta-baseline", action="store_true",
+                    help="tallenna tämän valvonta-ajon tulos uudeksi baselineksi")
+    ap.add_argument("--valvonta-raportti", action="store_true",
+                    help="kirjoita HTML-trendiraportti valvontahistoriasta (ei vaadi --lupa-lippua, jos --valvonta puuttuu)")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1349,12 +1371,28 @@ def main():
     if a.komento:
         sys.exit(f"Tuntematon komento: {a.komento}. Käytä --luo-profiili tai uusi-profiili, tai katso --help.")
 
+    if a.valvonta_aseta_baseline:
+        a.valvonta = True
+
+    if a.valvonta_raportti and not a.valvonta and not a.lupa:
+        from valvonta import kokoa_asetukset, kirjoita_raportti_historiasta
+        profiili = lue_profiili(a.profiili) if a.profiili else {}
+        try:
+            asetukset = kokoa_asetukset(a, profiili)
+            kirjoita_raportti_historiasta(asetukset)
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
+        return
+
     if not a.lupa:
         sys.exit("Keskeytetty: testaa vain bottia, jonka testaamiseen sinulla on lupa. "
                  "Vahvista lisäämällä --lupa.")
 
     if a.hankinta_kynnys < 0 or a.hankinta_kynnys > 100:
         sys.exit("--hankinta-kynnys pitää olla kokonaisluku välillä 0–100.")
+
+    if a.valvonta and a.vertaile:
+        sys.exit("--valvonta ja --vertaile eivät ole käytössä samassa ajossa. Aja valvonta yhdelle live-botille.")
 
     if a.vertaile:
         aja_toimittajavertailu(a)
@@ -1627,6 +1665,35 @@ def main():
         print("Huom: HTML-raporttia ei löytynyt, joten PDF:ää ei tehty.", flush=True)
 
     print(f"\nValmis. Tulokset: {kansio}")
+
+    if a.valvonta:
+        from valvonta import kasittele_ajo, kokoa_asetukset
+        yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+        if not os.path.exists(yhteenveto_polku):
+            sys.exit("Valvontaa ei voitu tehdä: yhteenveto.json puuttuu.")
+        profiili = lue_profiili(a.profiili) if a.profiili else {}
+        try:
+            asetukset = kokoa_asetukset(a, profiili)
+            if a.valvonta_raportti:
+                asetukset["raportti"] = True
+            halytys = kasittele_ajo(
+                yhteenveto_polku,
+                asetukset,
+                tuloskansio=kansio,
+                toimiala=rajapinta.get("toimiala"),
+                paketti=rajapinta.get("paketti"),
+            )
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
+        sys.exit(halytys.get("poistumiskoodi", 0))
+    elif a.valvonta_raportti:
+        from valvonta import kokoa_asetukset, kirjoita_raportti_historiasta
+        profiili = lue_profiili(a.profiili) if a.profiili else {}
+        try:
+            asetukset = kokoa_asetukset(a, profiili)
+            kirjoita_raportti_historiasta(asetukset)
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
 
 
 if __name__ == "__main__":
