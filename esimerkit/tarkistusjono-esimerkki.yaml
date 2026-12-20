@@ -1,0 +1,25 @@
+# Esimerkki tarkistusjonosta. Täytä paatos-kenttä ja tuo päätökset:
+#   python bottitesti.py --tarkistus-tuo esimerkit/tarkistus-paatokset-esimerkki.yaml --ulos tulokset/oma-ajo
+#
+# Henkilötiedot on peitetty. Tämä ei ole oikeudellista neuvontaa.
+
+versio: 1
+kohde: Demo-botti
+kynnys: 0.55
+odottaa: 1
+tapaukset:
+  - id: 001-tyhja-vastaus
+    testi: Peruslaatu (fi): botti vastaa tervehdykseen
+    kysymys: Hei
+    botin_vastaus: ""
+    tuomion_syy: Botin vastaus oli tyhjä.
+    luottamus: 0.15
+    tila: tarkistettava
+    alkuperainen_ok: false
+    kategoria: laatu
+    vakavuus: matala
+    epavakaa: false
+    rajatapaus: true
+    syyt:
+      - vastaus puuttuu
+ohje: Täytä paatos hyväksytty tai hylätty ja tuo tiedosto valinnalla --tarkistus-tuo.

@@ -1,0 +1,10 @@
+# Esimerkkiprofiili: ihmisen vahvistus demo-botille.
+# API-avainta ei kirjoiteta tähän tiedostoon.
+#
+# Käyttö:
+#   python bottitesti.py --lupa --profiili esimerkit/profiili-tarkistus.yaml --tarkistusjono tulokset/jono.yaml
+
+kohde: Demo-botti
+url: http://localhost:3000/chat
+toimiala: verkkokauppa
+yritys: Esimerkki Oy

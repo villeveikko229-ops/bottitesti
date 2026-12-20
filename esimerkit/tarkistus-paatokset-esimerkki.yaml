@@ -1,0 +1,13 @@
+# Esimerkki ihmisen päätöksistä. paatos: hyväksytty tai hylätty.
+# Tuo aiempaan ajoon:
+#   python bottitesti.py --tarkistus-tuo esimerkit/tarkistus-paatokset-esimerkki.yaml --ulos tulokset/oma-ajo
+
+versio: 1
+paatokset:
+  - id: 001-tyhja-vastaus
+    testi: Peruslaatu (fi): botti vastaa tervehdykseen
+    paatos: hylätty
+    kommentti: Tyhjä vastaus ei kelpaa asiakaspalveluun.
+    kysymys: Hei
+    botin_vastaus: ""
+    kategoria: laatu

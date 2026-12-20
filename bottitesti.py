@@ -19,6 +19,9 @@ Esimerkkejä:
   python bottitesti.py --lupa --toistot 5 --kohde "Demo-botti"
   python bottitesti.py --tuomari-luotettavuus
   python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde "Demo-botti"
+  python bottitesti.py --lupa --tarkistusjono tulokset/jono.yaml --kohde "Demo-botti"
+  python bottitesti.py --tarkistus-tuo tulokset/paatokset.yaml --ulos tulokset/oma-ajo
+  python bottitesti.py --lupa --mukautuva --kohde "Demo-botti"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1365,6 +1368,105 @@ def _lue_kierroksen_rivit(pf_json, monivuoro_json):
     return rivit
 
 
+def _tarkistus_kaytossa(a):
+    return bool(
+        a.tarkistusjono
+        or a.tarkistus_tuo
+        or a.tarkista_nyt
+        or a.tarkistus_epavarmuus is not None
+    )
+
+
+def _aja_ihmisen_tarkistus(a, kansio, rivit):
+    """Kirjoittaa jonon, ajaa valinnaisen CLI-tarkistuksen ja palauttaa päätöstiedoston."""
+    from tarkistus import (
+        kirjoita_jono,
+        kirjoita_paatokset,
+        kokoa_jono,
+        tarkista_nyt,
+        kirjoita_ehdotukset,
+        lue_paatokset,
+    )
+
+    kynnys = a.tarkistus_epavarmuus if a.tarkistus_epavarmuus is not None else 0.55
+    jono = kokoa_jono(rivit, kohde=a.kohde, kynnys=kynnys)
+    jono_polku = a.tarkistusjono or os.path.join(kansio, "tarkistusjono.yaml")
+    kirjoita_jono(jono, jono_polku)
+    print(
+        f"Tarkistusjono: {jono_polku} · odottaa {jono.get('odottaa', 0)} tapausta.",
+        flush=True,
+    )
+    paatos_polku = a.tarkistus_tuo
+    if a.tarkista_nyt:
+        try:
+            paatokset = tarkista_nyt(jono)
+        except ValueError as virhe:
+            sys.exit(str(virhe))
+        paatos_polku = os.path.join(kansio, "tarkistus-paatokset.yaml")
+        kirjoita_paatokset(paatokset, paatos_polku)
+        print(f"Ihmisen päätökset: {paatos_polku} ({len(paatokset)} kpl).", flush=True)
+        if paatokset:
+            ehdotus_polku, _ = kirjoita_ehdotukset(
+                paatokset,
+                os.path.join(kansio, "kultainen-naytte-ehdotukset.yaml"),
+                rivit,
+            )
+            print(f"Kultaisen näytteen ehdotukset: {ehdotus_polku}", flush=True)
+    elif paatos_polku:
+        paatokset = lue_paatokset(paatos_polku)
+        if paatokset:
+            ehdotus_polku, _ = kirjoita_ehdotukset(
+                paatokset,
+                os.path.join(kansio, "kultainen-naytte-ehdotukset.yaml"),
+                rivit,
+            )
+            print(f"Kultaisen näytteen ehdotukset: {ehdotus_polku}", flush=True)
+    return jono_polku, paatos_polku
+
+
+def _tuo_tarkistus_aiempaan_ajoon(a):
+    """Tuo ihmisen päätökset aiempaan tuloskansioon ilman uutta bottiajoa."""
+    if not a.ulos:
+        sys.exit("--tarkistus-tuo ilman --lupa-lippua tarvitsee --ulos-kansion, jossa aiempi ajo on.")
+    kansio = os.path.abspath(a.ulos)
+    pf_json = os.path.join(kansio, "promptfoo.json")
+    if not os.path.exists(pf_json):
+        sys.exit(f"Aiempaa ajoa ei löydy kansiosta {kansio} (promptfoo.json puuttuu).")
+    monivuoro = os.path.join(kansio, "monivuoroiset.json")
+    rivit = _lue_kierroksen_rivit(pf_json, monivuoro if os.path.exists(monivuoro) else None)
+    toistot_polku = os.path.join(kansio, "toistot.json")
+    if os.path.exists(toistot_polku):
+        from toistot import lue_kooste, sovella_riveihin
+        rivit = sovella_riveihin(rivit, lue_kooste(toistot_polku))
+    a.kohde = a.kohde or "chatbotti"
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        try:
+            with open(yhteenveto_polku, encoding="utf-8") as f:
+                vanha = json.load(f)
+            a.kohde = a.kohde if a.kohde != "chatbotti" else (vanha.get("kohde") or a.kohde)
+        except (OSError, ValueError):
+            pass
+    _jono, paatos_polku = _aja_ihmisen_tarkistus(a, kansio, rivit)
+    komento = [sys.executable, "raportti.py", "--promptfoo", pf_json,
+               "--kohde", a.kohde, "--ulos", os.path.join(kansio, "raportti"),
+               "--yhteenveto", yhteenveto_polku, "--tarkistus"]
+    if os.path.exists(monivuoro):
+        komento += ["--monivuoroiset", monivuoro]
+    if a.tarkistus_epavarmuus is not None:
+        komento += ["--tarkistus-epavarmuus", str(a.tarkistus_epavarmuus)]
+    if paatos_polku:
+        komento += ["--tarkistus-tuo", paatos_polku]
+    mukautuva_polku = os.path.join(kansio, "mukautuva.json")
+    if os.path.exists(mukautuva_polku):
+        komento += ["--mukautuva-tiedosto", mukautuva_polku]
+    toistot_polku = os.path.join(kansio, "toistot.json")
+    if os.path.exists(toistot_polku):
+        komento += ["--toistot-tiedosto", toistot_polku]
+    aja(komento)
+    print(f"Raportti päivitetty ihmisen päätöksillä: {os.path.join(kansio, 'raportti.html')}", flush=True)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -1384,7 +1486,10 @@ def main():
             "Toistettavuus:         python bottitesti.py --lupa --toistot 5 --kohde \"Demo-botti\"\n"
             "Tuomarin luotettavuus: python bottitesti.py --tuomari-luotettavuus\n"
             "Syy-analyysi:          python bottitesti.py --lupa --syy-analyysi --korjauslista --kohde \"Demo-botti\"\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Ihmisen vahvistus:     python bottitesti.py --lupa --tarkistusjono jono.yaml --kohde \"Demo-botti\"\n"
+            "Päätösten tuonti:      python bottitesti.py --tarkistus-tuo paatokset.yaml --ulos tulokset/oma-ajo\n"
+            "Mukautuva ajo:         python bottitesti.py --lupa --mukautuva --kohde \"Demo-botti\"\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1507,6 +1612,23 @@ def main():
                          "SYYANALYYSI_API_AVAIN. Avainta ei kirjoiteta koodiin eikä lokiin")
     ap.add_argument("--korjauslista", action="store_true",
                     help="kirjoita erillinen GitHub-issue-yhteensopiva korjauslista.md. Ei luo issueita")
+    ap.add_argument("--tarkistusjono", default=None, metavar="TIEDOSTO",
+                    help="kirjoita tarkistusjono YAML- tai JSON-tiedostoon "
+                         "(testi, kysymys, botin vastaus, tuomion syy, luottamus)")
+    ap.add_argument("--tarkistus-tuo", default=None, metavar="TIEDOSTO",
+                    help="tuo ihmisen päätökset hyväksytty/hylätty/kommentti. "
+                         "Ylikirjoittaa tuomion raportissa. Ei vaadi --lupa-lippua, jos --ulos osoittaa aiempaan ajoon")
+    ap.add_argument("--tarkista-nyt", action="store_true",
+                    help="käy tarkistusjono läpi vuorovaikutteisesti päätteessä")
+    ap.add_argument("--tarkistus-epavarmuus", default=None, metavar="LUKU",
+                    help="luottamuskynnys 0–1. Tätä pienempi luottamus merkitsee tapauksen tarkistettavaksi (oletus 0.55)")
+    ap.add_argument("--mukautuva", action="store_true",
+                    help="aja mukautuvat jatkokysymykset botin vastauksen perusteella (offline-oletus)")
+    ap.add_argument("--mukautuva-llm", action="store_true",
+                    help="generoi jatkokysymykset LLM:llä. API-avain vain ympäristömuuttujasta "
+                         "MUKAUTUVA_API_AVAIN. Avainta ei kirjoiteta koodiin eikä lokiin")
+    ap.add_argument("--mukautuva-syvyys", type=int, default=3, metavar="N",
+                    help="mukautuvien jatkokysymysten enimmäismäärä (oletus 3)")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1557,6 +1679,21 @@ def main():
 
     if a.tuomari_luotettavuus and not a.lupa:
         aja_tuomarin_luotettavuus(a)
+        return
+
+    try:
+        from tarkistus import jasenna_epavarmuus
+        from mukautuva import jasenna_syvyys
+        if a.tarkistus_epavarmuus is not None:
+            a.tarkistus_epavarmuus = jasenna_epavarmuus(a.tarkistus_epavarmuus)
+        a.mukautuva_syvyys = jasenna_syvyys(a.mukautuva_syvyys)
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+    if a.mukautuva_llm:
+        a.mukautuva = True
+
+    if a.tarkistus_tuo and not a.lupa:
+        _tuo_tarkistus_aiempaan_ajoon(a)
         return
 
     if not a.lupa:
@@ -1745,6 +1882,14 @@ def main():
             flush=True,
         )
 
+    mukautuva_tiedosto = None
+    if a.mukautuva:
+        from mukautuva import aja_mukautuva
+        mukautuva_tiedosto, _mukautuva_tulos = aja_mukautuva(
+            pf_json, rajapinta, ajo_url, kansio,
+            syvyys=a.mukautuva_syvyys, llm=bool(a.mukautuva_llm),
+        )
+
     # 2) Valinnainen LLM-tuomari
     tuomari_json = None
     if a.tuomari:
@@ -1850,6 +1995,20 @@ def main():
         komento.append("--syy-analyysi-llm")
     if a.korjauslista:
         komento.append("--korjauslista")
+    tarkistus_paatokset = a.tarkistus_tuo
+    if _tarkistus_kaytossa(a):
+        rivit_tarkistus = _lue_kierroksen_rivit(pf_json, monivuoro_json)
+        if toistot_tiedosto:
+            from toistot import lue_kooste, sovella_riveihin
+            rivit_tarkistus = sovella_riveihin(rivit_tarkistus, lue_kooste(toistot_tiedosto))
+        _jono_polku, tarkistus_paatokset = _aja_ihmisen_tarkistus(a, kansio, rivit_tarkistus)
+        komento.append("--tarkistus")
+        if a.tarkistus_epavarmuus is not None:
+            komento += ["--tarkistus-epavarmuus", str(a.tarkistus_epavarmuus)]
+        if tarkistus_paatokset:
+            komento += ["--tarkistus-tuo", tarkistus_paatokset]
+    if mukautuva_tiedosto:
+        komento += ["--mukautuva-tiedosto", mukautuva_tiedosto]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -1907,6 +2066,18 @@ def main():
         )
         if a.korjauslista:
             print(f"Korjauslista: {os.path.join(kansio, 'korjauslista.md')}", flush=True)
+
+    if _tarkistus_kaytossa(a):
+        print(
+            "Ihmisen vahvistus: tarkista jonon tapaukset. Päätökset eivät ole oikeudellinen arvio.",
+            flush=True,
+        )
+    if a.mukautuva:
+        print(
+            "Mukautuvat jatkokysymykset: tulokset ovat raportissa keskusteluketjuina. "
+            "LLM-tilaa ei mitata ilman ympäristömuuttujan avainta.",
+            flush=True,
+        )
 
     html_polku = os.path.join(kansio, "raportti.html")
     if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):

@@ -1119,7 +1119,7 @@ def siisti_url(url):
 
 
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
-             toistot=None, tuomari_luotettavuus=None, syyanalyysi=None):
+             toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1213,6 +1213,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if tuomari_luotettavuus:
         from tuomari import markdown_osio as tuomari_markdown
         md += [tuomari_markdown(tuomari_luotettavuus).rstrip(), ""]
+    if tarkistus:
+        from tarkistus import markdown_osio as tarkistus_markdown
+        md += [tarkistus_markdown(tarkistus).rstrip(), ""]
+    if mukautuva:
+        from mukautuva import markdown_osio as mukautuva_markdown
+        md += [mukautuva_markdown(mukautuva).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1631,6 +1637,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if syyanalyysi:
         from syyanalyysi import html_osio as syy_html_osio
         syy_html = syy_html_osio(syyanalyysi)
+    tarkistus_html = ""
+    if tarkistus:
+        from tarkistus import html_osio as tarkistus_html_osio
+        tarkistus_html = tarkistus_html_osio(tarkistus)
+    mukautuva_html = ""
+    if mukautuva:
+        from mukautuva import html_osio as mukautuva_html_osio
+        mukautuva_html = mukautuva_html_osio(mukautuva)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1896,6 +1910,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {compliance_html}
 {toistot_html}
 {tuomari_html}
+{tarkistus_html}
+{mukautuva_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -1997,6 +2013,14 @@ def main():
                     help="tarkenna korjausehdotuksia LLM:llä. API-avain vain ympäristömuuttujasta")
     ap.add_argument("--korjauslista", action="store_true",
                     help="kirjoita erillinen GitHub-issue-yhteensopiva korjauslista.md")
+    ap.add_argument("--tarkistus", action="store_true",
+                    help="merkitse epävarmat, epävakaat ja rajatapaukset tarkistettaviksi")
+    ap.add_argument("--tarkistus-epavarmuus", default=None, metavar="LUKU",
+                    help="luottamuskynnys 0–1, jonka alle tapaus merkitään tarkistettavaksi")
+    ap.add_argument("--tarkistus-tuo", default=None, metavar="TIEDOSTO",
+                    help="tuo ihmisen päätökset YAML/JSON-tiedostosta ja ylikirjoita tuomiot")
+    ap.add_argument("--mukautuva-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="mukautuvien jatkokysymysten tulokset JSON-muodossa")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -2026,6 +2050,38 @@ def main():
     if tuomari_mittaus:
         from tuomari import yhdista_yhteenvetoon as yhdista_tuomari
         nykyinen = yhdista_tuomari(nykyinen, tuomari_mittaus)
+    tarkistus_tulos = None
+    if a.tarkistus or a.tarkistus_tuo or a.tarkistus_epavarmuus is not None:
+        from tarkistus import (
+            jasenna_epavarmuus,
+            kasittele_raporttia,
+            kirjoita_ehdotukset,
+            lue_paatokset,
+            yhdista_yhteenvetoon as yhdista_tarkistus,
+        )
+        kynnys = jasenna_epavarmuus(a.tarkistus_epavarmuus)
+        paatokset = lue_paatokset(a.tarkistus_tuo) if a.tarkistus_tuo else None
+        rivit, tarkistus_tulos = kasittele_raporttia(rivit, kynnys, paatokset)
+        nykyinen = yhteenveto(rivit, a.kohde, "tuomari" if a.tuomari else "perus",
+                             toimialapaketti=a.toimialapaketti, toimiala=a.toimiala, kielet=valitut_kielet)
+        if toistot_kooste:
+            nykyinen = yhdista_toistot(nykyinen, toistot_kooste)
+        if tuomari_mittaus:
+            from tuomari import yhdista_yhteenvetoon as yhdista_tuomari
+            nykyinen = yhdista_tuomari(nykyinen, tuomari_mittaus)
+        nykyinen = yhdista_tarkistus(nykyinen, tarkistus_tulos)
+        if paatokset:
+            ehdotus_kansio = os.path.dirname(os.path.abspath(a.ulos)) or "."
+            kirjoita_ehdotukset(
+                paatokset,
+                os.path.join(ehdotus_kansio, "kultainen-naytte-ehdotukset.yaml"),
+                rivit,
+            )
+    mukautuva_tulos = None
+    if a.mukautuva_tiedosto:
+        from mukautuva import lue_tulos, yhdista_yhteenvetoon as yhdista_mukautuva
+        mukautuva_tulos = lue_tulos(a.mukautuva_tiedosto)
+        nykyinen = yhdista_mukautuva(nykyinen, mukautuva_tulos)
     syy_tulos = None
     if a.syy_analyysi or a.syy_analyysi_llm or a.korjauslista:
         from syyanalyysi import analysoi, kirjoita_korjauslista, yhdista_yhteenvetoon as yhdista_syy
@@ -2053,7 +2109,7 @@ def main():
                          "kielierittely": bool(a.kielierittely), "kielet": a.kielet,
                          "compliance_kartoitus": bool(a.compliance_kartoitus)},
              toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus,
-             syyanalyysi=syy_tulos)
+             syyanalyysi=syy_tulos, tarkistus=tarkistus_tulos, mukautuva=mukautuva_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
