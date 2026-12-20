@@ -17,6 +17,8 @@ Action sijaitsee hakemistossa `action/` (`action.yml` ja skriptit). Se:
 - voi kirjoittaa pull requestiin kommentin, jossa on pistemäärä ja läpäisy/hylkäys;
 - epäonnistuu, jos kokonaispisteet alittavat kynnyksen tai valvonta palauttaa poistumiskoodin 2.
 
+Kattavuuskynnys CI:ssä: aja `python bottitesti.py --lupa --kattavuus --kattavuus-kynnys 70 ...`. Jos kattavuus alittaa kynnyksen, poistumiskoodi on 2. Pelkkä `python bottitesti.py --kattavuus --kattavuus-kynnys 70` laskee kattavuuden testijoukosta ilman bottiyhteyttä. Kattavuus ei ole oikeellisuuden takuu.
+
 API-avaimia ei anneta actionin syötteinä. Jos botti vaatii avaimen, aseta se GitHub-salaisuudeksi ja kerro vain ympäristömuuttujan nimi (`avain-muuttuja` tai profiilin `avain_muuttuja`). Tokenia, webhookia tai API-avainta ei kirjoiteta lokiin.
 
 ## Syötteet

@@ -11,6 +11,9 @@ tulokset/
 # Tuotantovalvonnan historia ja hälytykset
 valvonta-historia/
 
+# Testikattavuuden historia
+kattavuus-historia/
+
 # Velhon luomat asiakasprofiilit (voivat sisältää asiakkaan osoitteita)
 profiilit/
 

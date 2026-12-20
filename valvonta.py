@@ -220,6 +220,18 @@ def tee_historia_merkinta(yhteenveto, asetukset, tuloskansio=None, toimiala=None
         },
         "tuloskansio": tuloskansio or "",
         "toistot": yhteenveto.get("toistot") or None,
+        "kattavuus": (
+            {
+                "prosentti": (yhteenveto.get("kattavuus") or {}).get("prosentti"),
+                "katetut": (yhteenveto.get("kattavuus") or {}).get("katetut"),
+                "luokkia": (yhteenveto.get("kattavuus") or {}).get("luokkia"),
+                "testejä": (yhteenveto.get("kattavuus") or {}).get("testejä"),
+                "minimi": (yhteenveto.get("kattavuus") or {}).get("minimi"),
+                "aikaleima": (yhteenveto.get("kattavuus") or {}).get("aikaleima"),
+                "luokat": (yhteenveto.get("kattavuus") or {}).get("luokat") or [],
+            }
+            if isinstance(yhteenveto.get("kattavuus"), dict) else None
+        ),
         "yhteenveto": {
             "kokonaispisteet": int(yhteenveto.get("kokonaispisteet") or 0),
             "lapaisi": int(yhteenveto.get("lapaisi") or 0),

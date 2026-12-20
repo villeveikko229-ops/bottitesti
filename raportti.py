@@ -1119,7 +1119,8 @@ def siisti_url(url):
 
 
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
-             toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None):
+             toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
+             kattavuus_tulos=None, kattavuus_vertailu=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1219,6 +1220,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if mukautuva:
         from mukautuva import markdown_osio as mukautuva_markdown
         md += [mukautuva_markdown(mukautuva).rstrip(), ""]
+    if kattavuus_tulos:
+        from kattavuus import markdown as kattavuus_markdown
+        md += [kattavuus_markdown(kattavuus_tulos, kattavuus_vertailu).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1645,6 +1649,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if mukautuva:
         from mukautuva import html_osio as mukautuva_html_osio
         mukautuva_html = mukautuva_html_osio(mukautuva)
+    kattavuus_html = ""
+    if kattavuus_tulos:
+        from kattavuus import html_osio as kattavuus_html_osio
+        kattavuus_html = kattavuus_html_osio(kattavuus_tulos, kattavuus_vertailu)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1912,6 +1920,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {tuomari_html}
 {tarkistus_html}
 {mukautuva_html}
+{kattavuus_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2021,6 +2030,14 @@ def main():
                     help="tuo ihmisen päätökset YAML/JSON-tiedostosta ja ylikirjoita tuomiot")
     ap.add_argument("--mukautuva-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mukautuvien jatkokysymysten tulokset JSON-muodossa")
+    ap.add_argument("--kattavuus", action="store_true",
+                    help="lisää testikattavuus raporttiin. Luku ei ole läpäisyprosentti")
+    ap.add_argument("--kattavuus-minimi", default=None, metavar="N",
+                    help="montako testiä luokka tarvitsee ollakseen katettu (oletus 2)")
+    ap.add_argument("--kattavuus-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="asiakkaan YAML, joka laajentaa kattavuusluokkia")
+    ap.add_argument("--kattavuus-kynnys", default=None, metavar="N",
+                    help="kirjataan raporttiin; bottitesti.py palauttaa koodin 2, jos kynnys alittuu")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -2082,6 +2099,24 @@ def main():
         from mukautuva import lue_tulos, yhdista_yhteenvetoon as yhdista_mukautuva
         mukautuva_tulos = lue_tulos(a.mukautuva_tiedosto)
         nykyinen = yhdista_mukautuva(nykyinen, mukautuva_tulos)
+    kattavuus_tulos = None
+    kattavuus_vertailu = None
+    if a.kattavuus:
+        from kattavuus import jasenna_minimi, laske, lue_edellinen, vertaa as vertaa_kattavuus
+        kattavuus_tulos = laske(
+            {"testit": rivit},
+            minimi=jasenna_minimi(a.kattavuus_minimi),
+            lisa_tiedosto=a.kattavuus_tiedosto,
+            kartoitus=True,
+        )
+        if a.vertaa:
+            try:
+                edellinen = lue_edellinen(a.vertaa)
+                if edellinen:
+                    kattavuus_vertailu = vertaa_kattavuus(edellinen, kattavuus_tulos)
+            except (OSError, ValueError):
+                kattavuus_vertailu = None
+        nykyinen = dict(nykyinen)
     syy_tulos = None
     if a.syy_analyysi or a.syy_analyysi_llm or a.korjauslista:
         from syyanalyysi import analysoi, kirjoita_korjauslista, yhdista_yhteenvetoon as yhdista_syy
@@ -2109,7 +2144,8 @@ def main():
                          "kielierittely": bool(a.kielierittely), "kielet": a.kielet,
                          "compliance_kartoitus": bool(a.compliance_kartoitus)},
              toistot=toistot_kooste, tuomari_luotettavuus=tuomari_mittaus,
-             syyanalyysi=syy_tulos, tarkistus=tarkistus_tulos, mukautuva=mukautuva_tulos)
+             syyanalyysi=syy_tulos, tarkistus=tarkistus_tulos, mukautuva=mukautuva_tulos,
+             kattavuus_tulos=kattavuus_tulos, kattavuus_vertailu=kattavuus_vertailu)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2120,6 +2156,15 @@ def main():
         kartoitus_tulos = kartoita(nykyinen)
         nykyinen = yhdista_yhteenvetoon(nykyinen, kartoitus_tulos)
         kirjoita_tiedostot(kartoitus_tulos, os.path.dirname(os.path.abspath(a.ulos)) or ".")
+    if kattavuus_tulos:
+        from kattavuus import kirjoita_tiedostot as kirjoita_kattavuus
+        from kattavuus import yhdista_yhteenvetoon as yhdista_kattavuus
+        nykyinen = yhdista_kattavuus(nykyinen, kattavuus_tulos, kattavuus_vertailu)
+        kirjoita_kattavuus(
+            kattavuus_tulos,
+            os.path.dirname(os.path.abspath(a.ulos)) or ".",
+            kattavuus_vertailu,
+        )
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)
