@@ -14,6 +14,7 @@ Esimerkkejä:
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
   python bottitesti.py --valvonta-raportti
+  python bottitesti.py --lupa --compliance-kartoitus --kohde "Demo-botti"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1204,6 +1205,8 @@ def aja_toimittajavertailu(a):
             komento += ["--toimiala", "hankinta-hyvaksynta"]
         if a.hankinta_raportti:
             komento += ["--hankinta-raportti", "--hankinta-kynnys", str(a.hankinta_kynnys)]
+        if a.compliance_kartoitus:
+            komento.append("--compliance-kartoitus")
         if a.pdf:
             komento += ["--pdf"]
         if a.ei_monivuoroiset:
@@ -1261,6 +1264,7 @@ def main():
             "Toimittajavertailu:    python bottitesti.py --lupa --vertaile a.yaml,b.yaml --hankinta-raportti\n"
             "Tuotantovalvonta:      python bottitesti.py --lupa --valvonta --profiili asiakas.yaml\n"
             "Valvonnan trendi:      python bottitesti.py --valvonta-raportti\n"
+            "Compliance-kartoitus:  python bottitesti.py --lupa --compliance-kartoitus --pdf\n"
             "Velho, --listaa-toimialat, --listaa-kielet ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1351,6 +1355,9 @@ def main():
                     help="tallenna tämän valvonta-ajon tulos uudeksi baselineksi")
     ap.add_argument("--valvonta-raportti", action="store_true",
                     help="kirjoita HTML-trendiraportti valvontahistoriasta (ei vaadi --lupa-lippua, jos --valvonta puuttuu)")
+    ap.add_argument("--compliance-kartoitus", action="store_true",
+                    help="kartoita testitulokset kehyksiin EU AI Act art. 50, OWASP Top 10 for LLM Applications, "
+                         "ISO/IEC 42001 ja NIST AI RMF (tuki kartoituksille, ei sertifiointi)")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1606,6 +1613,8 @@ def main():
     if vertailu_perus:
         komento += ["--vertaa", vertailu_perus]
     komento += auditointitiedot(a, rajapinta)
+    if a.compliance_kartoitus:
+        komento.append("--compliance-kartoitus")
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -1642,8 +1651,17 @@ def main():
                 f"({arvio['suositus']}, {arvio['pisteet']}/100, kynnys {arvio['kynnys']}/100)",
                 flush=True,
             )
+            if a.compliance_kartoitus:
+                from compliance import kartoita, lisaa_hankintaraporttiin
+                lisaa_hankintaraporttiin(kansio, kartoita(data))
         else:
             print("Huom: yhteenveto.json puuttuu, joten hankintaraporttia ei tehty.", flush=True)
+
+    if a.compliance_kartoitus:
+        print(
+            "Compliance-kartoitus: tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa.",
+            flush=True,
+        )
 
     html_polku = os.path.join(kansio, "raportti.html")
     if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):

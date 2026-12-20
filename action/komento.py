@@ -85,6 +85,9 @@ def kokoa_komento(python=None, ymparisto=None):
     if _totuus(g("INPUT_PDF"), False):
         komento.append("--pdf")
 
+    if _totuus(g("INPUT_COMPLIANCE_KARTOITUS"), False):
+        komento.append("--compliance-kartoitus")
+
     kynnys_raaka = g("INPUT_KYNNYS") or "85"
     try:
         kynnys = int(kynnys_raaka)

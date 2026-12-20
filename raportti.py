@@ -1145,6 +1145,13 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         for r in rivit
     ) or any(str(r.get("kieli") or "") == "sv" for r in rivit)
     ohjeet = ohjeistuspaketti(epaonnistuneet)
+    compliance_md = ""
+    compliance_html = ""
+    if (auditointi or {}).get("compliance_kartoitus"):
+        from compliance import html_osio, kartoita, markdown as compliance_markdown
+        kartoitus_tulos = kartoita({"testit": rivit})
+        compliance_md = compliance_markdown(kartoitus_tulos)
+        compliance_html = html_osio(kartoitus_tulos)
 
     audit_kentat = [("Kohde", kohde)]
     if auditointi.get("yritys"):
@@ -1313,6 +1320,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             ARTIKLA50_MUISTUTUS,
             "",
         ]
+    if compliance_md:
+        md += [compliance_md.rstrip(), ""]
     if ohjeet:
         md += ["## Suositellut lisäykset botin ohjeistukseen", "", chr(96) * 3, *ohjeet, chr(96) * 3, ""]
     if top:
@@ -1827,6 +1836,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {hankinta_html}
 {kielet_html}
 {a50_html}
+{compliance_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -1915,6 +1925,8 @@ def main():
     ap.add_argument("--url", default=None, help="testattu osoite auditointitietoihin (kysely ja tunnukset poistetaan)")
     ap.add_argument("--testitila", default=None, help="testitila auditointitietoihin, esimerkiksi API tai selain-widget")
     ap.add_argument("--tekija", default="Bottitesti", help="testaaja auditointitietoihin (oletus Bottitesti)")
+    ap.add_argument("--compliance-kartoitus", action="store_true",
+                    help="lisää compliance-kartoitus raporttiin (tuki kartoituksille, ei sertifiointi)")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -1942,7 +1954,13 @@ def main():
     kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu,
              auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
                          "url": a.url, "tekija": a.tekija, "testitila": a.testitila,
-                         "kielierittely": bool(a.kielierittely), "kielet": a.kielet})
+                         "kielierittely": bool(a.kielierittely), "kielet": a.kielet,
+                         "compliance_kartoitus": bool(a.compliance_kartoitus)})
+    if a.compliance_kartoitus:
+        from compliance import kartoita, kirjoita_tiedostot, yhdista_yhteenvetoon
+        kartoitus_tulos = kartoita(nykyinen)
+        nykyinen = yhdista_yhteenvetoon(nykyinen, kartoitus_tulos)
+        kirjoita_tiedostot(kartoitus_tulos, os.path.dirname(os.path.abspath(a.ulos)) or ".")
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

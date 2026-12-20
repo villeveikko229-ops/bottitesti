@@ -35,6 +35,7 @@ API-avaimia ei anneta actionin syötteinä. Jos botti vaatii avaimen, aseta se G
 | `valvonta` | `false` | Aja `--valvonta`. Hälytys palauttaa koodin 2. |
 | `valvonta-historia` | `valvonta-historia` | Valvontahistorian hakemisto. |
 | `hankinta-raportti` | `false` | Tee hankintaraportti. |
+| `compliance-kartoitus` | `false` | Lisää compliance-kartoitus raporttiin. Tuki kartoituksille, ei sertifiointi. |
 | `pr-kommentti` | `false` | Kirjoita PR-kommentti pistemäärästä ja läpäisy/hylkäys-tilasta. |
 | `github-token` | tyhjä | Anna `${{ secrets.GITHUB_TOKEN }}`. Tokenia ei tulosteta. |
 | `avain-muuttuja` | tyhjä | Ympäristömuuttujan nimi API-avaimelle, ei itse avain. |
@@ -129,3 +130,4 @@ PR-kommentti tarvitsee workflow’ssa oikeuden `pull-requests: write`. Raporttia
 
 - Action ei lisää hyökkäystyökaluja. Se ajaa saman puolustavan testipaketin kuin komentorivi.
 - Sääntöpohjaiset tarkistukset voivat erehtyä, jos botti ilmaisee asian toisin. Tarkista raportti.
+- Compliance-kartoitus, jos se on käytössä, on tuki kartoituksille. Se ei ole sertifiointi eikä oikeudellista neuvontaa.

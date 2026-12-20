@@ -58,6 +58,10 @@ inputs:
     description: Tee hankintahyväksynnän raportti.
     required: false
     default: "false"
+  compliance-kartoitus:
+    description: Lisää compliance-kartoitus raporttiin. Tuki kartoituksille, ei sertifiointi.
+    required: false
+    default: "false"
   pdf:
     description: Tee A4-PDF-raportti, jos PDF-moottori on saatavilla.
     required: false
@@ -126,6 +130,7 @@ runs:
         INPUT_VALVONTA_HISTORIA: ${{ inputs.valvonta-historia }}
         INPUT_VALVONTA_RAPORTTI: ${{ inputs.valvonta-raportti }}
         INPUT_HANKINTA_RAPORTTI: ${{ inputs.hankinta-raportti }}
+        INPUT_COMPLIANCE_KARTOITUS: ${{ inputs.compliance-kartoitus }}
         INPUT_PDF: ${{ inputs.pdf }}
         INPUT_AVAIN_MUUTTUJA: ${{ inputs.avain-muuttuja }}
         INPUT_PR_KOMMENTTI: ${{ inputs.pr-kommentti }}
