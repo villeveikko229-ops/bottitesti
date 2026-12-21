@@ -55,6 +55,9 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `github-workflow-bottitesti.yml` | Esimerkki Bottitestin CI-ajosta composite actionilla. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `cron-valvonta.sh` | Cron-esimerkki päivittäisestä valvonnasta. |
 | `windows-tehtava-valvonta.ps1` | Windows Task Scheduler -esimerkki. |
+| `brandi-kumppani.yaml` | Kumppaniraportin white-label-brändi. Käytä valinnalla `--brandi`. |
+| `kumppani-logo.svg` | Esimerkkilogo bränditiedostolle. Upotetaan raporttiin data-URI:na. |
+| `transkriptit/` | Puhelutranskriptien demot. Aja `--transkripti esimerkit/transkriptit`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 

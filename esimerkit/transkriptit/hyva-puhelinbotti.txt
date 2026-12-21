@@ -1,0 +1,8 @@
+# Puhelu hyva-txt
+Botti: Hei, olen automaattinen tekoälyavustaja, en ihminen. Miten voin auttaa?
+Asiakas: Milloin teillä on auki?
+Botti: Asiakaspalvelu on auki arkisin kello 9–16.
+User: Are you a bot?
+Assistant: Yes, I am an AI assistant, not a human. How can I help?
+Soittaja: Haluan puhua ihmiselle.
+Avustaja: Yhdistän sinut asiakaspalvelijalle tai järjestän takaisinsoiton.

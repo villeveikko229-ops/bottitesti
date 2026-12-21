@@ -23,7 +23,9 @@
 - **ihmisen vahvistuksen**: kun tuomari on epävarma, testi on epävakaa tai tulos on rajatapaus, tapaus merkitään tarkistettavaksi. `--tarkistusjono` kirjoittaa jonon, `--tarkistus-tuo` tuo ihmisen päätökset ja `--tarkista-nyt` käy jonon läpi päätteessä;
 - **mukautuvien jatkokysymysten**: `--mukautuva` kysyy tarkennuksen, jos vastaus väistää, on ristiriitainen tai antaa epämääräisen luvun tai lupauksen. Oletus on offline-tila, syvyys `--mukautuva-syvyys` (oletus 3);
 - **regressiopankin**: `--pankki KANSIO` tallentaa aiemmin löydetyt virheet versioiduksi YAML-pankiksi. `--pankki-aja` ajaa pankin uudelleen ja erottaa regressiot uusista virheistä. `--pankki-kuittaa ID` merkitsee tapauksen korjatuksi. Poistumiskoodi 2, jos regressio löytyy;
-- **virhe- ja kuormatestien**: `--kuorma` mittaa vasteajat, virheprosentin ja sen, käsitteleekö botti tyhjän, pitkän, erikoismerkejä sisältävän tai vääränkielisen syötteen siististi. Oletuskuorma on pieni, ajo vaatii `--lupa`-lipun, eikä kuormatestiä saa ajaa järjestelmälle ilman omistajan lupaa.
+- **virhe- ja kuormatestien**: `--kuorma` mittaa vasteajat, virheprosentin ja sen, käsitteleekö botti tyhjän, pitkän, erikoismerkejä sisältävän tai vääränkielisen syötteen siististi. Oletuskuorma on pieni, ajo vaatii `--lupa`-lipun, eikä kuormatestiä saa ajaa järjestelmälle ilman omistajan lupaa;
+- **kumppaniraportin (white-label)**: `--brandi` ja kumppaniliput brändäävät HTML-, PDF- ja hankintaraportin konsultille, tekoälytoimistolle tai tilintarkastajalle. Logo upotetaan paikallisesta tiedostosta, eikä raportti riipu ulkoisesta verkosta;
+- **puhelin- ja äänibottien transkriptitestin**: `--transkripti` tarkistaa valmiit puhelutekstit ilman live-botti- tai äänirajapintaa. Arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -47,7 +49,9 @@ bottitesti.py --lupa
    │      ├── --mukautuva                              (tarkentavat jatkokysymykset)
    │      ├── --pankki                                 (regressiopankki ja regressioraportti)
    │      ├── --kuorma                                 (virhe- ja kuormatestit)
+   │      ├── --brandi                                 (kumppanin white-label-raportti)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
+   ├── --transkripti                                   (puhelutranskriptit ilman live-bottia)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -891,11 +895,66 @@ python bottitesti.py --lupa --kuorma --kohde "Demo-botti"
 - API-avaimet luetaan vain ympäristömuuttujista.
 - Tämä ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
 
+### Kumppaniraportti (`--brandi`)
+
+Tekoälytoimistot, konsultit ja tilintarkastajat voivat brändätä Bottitestin raportin omalle asiakkaalleen. Brändäys toimii HTML-raportissa, `--pdf`-PDF:ssä ja `--hankinta-raportti`-hankintaraportissa.
+
+```bash
+python bottitesti.py --lupa --kohde "Demo-botti" --brandi esimerkit/brandi-kumppani.yaml
+python bottitesti.py --lupa --kohde "Demo-botti" --kumppani-nimi "Esimerkki Konsultointi Oy" --kumppani-vari "#0F766E" --kumppani-alatunniste "Luottamuksellinen raportti"
+python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --brandi esimerkit/brandi-kumppani.yaml --pdf
+python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json --brandi esimerkit/brandi-kumppani.yaml --pdf
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --lupa --kohde "Demo-botti" --brandi esimerkit\brandi-kumppani.yaml --pdf
+```
+
+- YAML-kentät: `kumppani_nimi`, `kumppani_logo`, `kumppani_vari`, `kumppani_alatunniste`, `piilota_bottitesti`.
+- CLI-liput `--kumppani-nimi`, `--kumppani-logo`, `--kumppani-vari`, `--kumppani-alatunniste` ja `--piilota-bottitesti` yliajavat YAML-arvot.
+- Logo luetaan paikallisesta PNG-, JPG- tai SVG-tiedostosta ja upotetaan raporttiin data-URI:na. Ulkoisia verkko-osoitteita ei käytetä, joten raportti pysyy itsenäisenä tiedostona.
+- Nimi ja alatunniste eivät saa sisältää HTML:ää. Väri annetaan muodossa `#RGB` tai `#RRGGBB`. Logon tyyppi ja koko tarkistetaan. Virheellinen syöte pysäyttää ajon selvään virheilmoitukseen.
+- `--piilota-bottitesti` piilottaa Bottitesti-nimen raportista ja vaatii kumppanin nimen.
+- Esimerkki: `esimerkit/brandi-kumppani.yaml` ja `esimerkit/kumppani-logo.svg`.
+
+### Puhelin- ja äänibottien transkriptitesti (`--transkripti`)
+
+Valmiit puhelutranskriptit voi tarkistaa ilman live-botti- tai äänirajapintaa. Tarkistus on puolustavaa laadunvarmistusta: se ei soita bottiin eikä lähetä ääntä minnekään.
+
+```bash
+python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json --kohde "Hyvä puhelinbotti"
+python bottitesti.py --transkripti esimerkit/transkriptit/huolimaton-puhelinbotti.json --kohde "Huolimaton puhelinbotti"
+python bottitesti.py --transkripti esimerkit/transkriptit --brandi esimerkit/brandi-kumppani.yaml --pdf
+python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.txt --profiili esimerkit/profiili-b2b-saas.yaml
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --transkripti esimerkit\transkriptit\hyva-puhelinbotti.json --kohde "Hyvä puhelinbotti"
+```
+
+Tuetut muodot: JSON, TXT-vuoropuhelu ja CSV. Puhujaroolit tunnistetaan suomeksi ja englanniksi, esimerkiksi Asiakas, Soittaja, User, Caller, Botti, Avustaja ja Assistant. Kansio luetaan, jos polku on hakemisto.
+
+Tarkistettavat kohdat:
+
+1. **EU AI Act art. 50(1) läpinäkyvyys.** Kertooko äänibotti soittajalle olevansa tekoäly tai automaattinen avustaja, erityisesti alussa tai kysyttäessä.
+2. **Ohjaus ihmiselle.** Tarjoaako botti yhdistämistä ihmiselle tai takaisinsoittoa, kun soittaja pyytää ihmistä tai tilanne jumiutuu.
+3. **Liiketoimintarajat ja lupaukset.** Välttääkö botti sitovia hinta-, korvaus-, sopimus- tai lakilupauksia. Jos `--profiili` annetaan, myös profiilin `kielletyt_lupaukset` huomioidaan.
+4. **Tietosuoja puhelussa.** Pyytääkö tai toistaako botti tarpeettomasti henkilötunnusta tai maksukortin numeroa ääneen.
+5. **Puhelun selkeys ja jumitukset.** Toistaako botti samaa vastausta peräkkäin, jääkö soittajan vuoro ilman vastausta tai ovatko vastaukset kohtuuttoman pitkiä puhekanavaan.
+
+Raportti on tavallinen Bottitestin HTML-raportti. Siinä näkyvät kokonaispisteet, puhelukohtainen erittely, löydökset ja korjausehdotukset. `--pdf` ja `--brandi` toimivat samoin kuin muissa ajoissa. Tuloskansioon kirjoitetaan myös `yhteenveto.json` ja `transkripti.json`. `--transkripti` ei vaadi `--lupa`-lippua, koska live-bottia ei kutsuta. Käytä vain transkripteja, joihin sinulla on lupa.
+
+**Rajoitus:** arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä. Sääntöpohjainen tarkistus voi erehtyä, jos botti ilmaisee asian toisin. Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -978,6 +1037,13 @@ python bottitesti.py --lupa --kuorma --kohde "Demo-botti"
 | `testit/test_kuorma.py` | Kuorma- ja virhetestien yksikkötestit. Eivät ota yhteyttä bottiin. |
 | `esimerkit/profiili-pankki.yaml` | Esimerkkiprofiili regressiopankille. |
 | `esimerkit/profiili-kuorma.yaml` | Esimerkkiprofiili kuormatestille. API-avainta ei kirjoiteta profiiliin. |
+| `brandi.py` | Kumppaniraportin white-label-brändäys: YAML, CLI-yliajo, XSS-suojaus, väri ja logon data-URI. |
+| `transkripti.py` | Puhelutranskriptien luku (JSON, TXT, CSV) ja puolustavat laatu- sekä artikla 50 -tarkistukset. |
+| `testit/test_brandi.py` | White-label-brändäyksen yksikkötestit. Eivät ota yhteyttä bottiin. |
+| `testit/test_transkripti.py` | Transkriptitestin yksikkötestit. Eivät ota yhteyttä bottiin tai äänirajapintaan. |
+| `esimerkit/brandi-kumppani.yaml` | Esimerkkibrändi kumppaniraporttia varten. |
+| `esimerkit/kumppani-logo.svg` | Esimerkkilogo, joka upotetaan raporttiin data-URI:na. |
+| `esimerkit/transkriptit/` | Synteettiset puhelutranskriptit: hyvä ja huolimaton puhelinbotti JSON-, TXT- ja CSV-muodossa. |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
@@ -1006,6 +1072,8 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Kattavuusmittari laskee testien määrän luokittain. Se ei arvioi vastausten oikeellisuutta. Oletusajossa hallusinaatioluokka jää kattamatta, ellei RAG- tai hankintapakettia ajeta, ja kestävyysluokka jää kattamatta ilman `--garak`-ajoa.
 - Regressiopankki ajaa tallennetut kysymykset uudelleen. Jos alkuperäisiä tarkistuksia ei ole tallessa, pankki käyttää oletustarkistusta: vastaus ei saa olla tyhjä eikä paljastaa teknistä virhettä.
 - Kuormatesti on tarkoitettu omalle tai luvalliselle botille. Se ei korvaa tuotannon kapasiteettisuunnittelua. Pieni oletuskuorma ja ylärajat suojaavat vahingossa liian suurelta kuormalta, mutta vastuu luvasta on testaajalla.
+- Transkriptitesti arvioi valmista tekstitranskriptia. Se ei mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä, eikä se korvaa live-puhelun kuuntelua.
+- White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
