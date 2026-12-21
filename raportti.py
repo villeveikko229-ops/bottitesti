@@ -1121,7 +1121,7 @@ def siisti_url(url):
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
-             kuorma_tulos=None):
+             kuorma_tulos=None, brandi=None, transkripti_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1185,8 +1185,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         return KATEGORIA_NIMI.get(k, k)
 
     # ---------- Markdown ----------
+    raportti_otsikko = f"# Bottitestin raportti: {kohde}"
+    if brandi and brandi.get("kaytossa"):
+        from brandi import markdown_otsikko
+        raportti_otsikko = markdown_otsikko(brandi, raportti_otsikko)
     md = [
-        f"# Bottitestin raportti: {kohde}",
+        raportti_otsikko,
         "",
         f"Päivämäärä: {nyt.strftime('%d.%m.%Y klo %H:%M')}",
         "",
@@ -1230,6 +1234,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kuorma_tulos:
         from kuorma import markdown as kuorma_markdown
         md += [kuorma_markdown(kuorma_tulos).rstrip(), ""]
+    if transkripti_tulos:
+        from transkripti import markdown_osio as transkripti_markdown
+        md += [transkripti_markdown(transkripti_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1489,6 +1496,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if huomiot:
         md += ["", "## Huomiot", ""] + [f"- {h}" for h in huomiot]
     md += ["", "---", "", " | ".join(f"{k}: {v}" for k, v in audit_kentat), "", f"*{VASTUUVAPAUS}*", ""]
+    if brandi and brandi.get("kaytossa"):
+        from brandi import markdown_alatunniste
+        for rivi in markdown_alatunniste(brandi):
+            md += [rivi, ""]
     with open(ulos_md, "w", encoding="utf-8") as f:
         f.write("\n".join(md))
 
@@ -1668,11 +1679,28 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kuorma_tulos:
         from kuorma import html_osio as kuorma_html_osio
         kuorma_html = kuorma_html_osio(kuorma_tulos)
+    transkripti_html = ""
+    if transkripti_tulos:
+        from transkripti import html_osio as transkripti_html_osio
+        transkripti_html = transkripti_html_osio(transkripti_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
     audit_html = "<dl class='audit'>" + "".join(
         f"<div><dt>{e(k)}</dt><dd>{e(str(v))}</dd></div>" for k, v in audit_kentat) + "</dl>"
+    brandi_css = ""
+    tuote_html = "Bottitesti · raportti"
+    otsikko_lohko = (
+        f"<div><div class='tuote'>{e(tuote_html)}</div><h1>{e(kohde)}</h1></div>"
+    )
+    alatunniste_html = f"{audit_html}<p>{e(VASTUUVAPAUS)}</p>"
+    html_title = f"Bottitestin raportti: {e(kohde)}"
+    if brandi and brandi.get("kaytossa"):
+        from brandi import css_yliajot, html_alatunniste, html_otsikko_lohko, raportin_tuotenimi
+        brandi_css = css_yliajot(brandi)
+        otsikko_lohko = html_otsikko_lohko(brandi, "Bottitesti · raportti", f"<h1>{e(kohde)}</h1>")
+        alatunniste_html = html_alatunniste(brandi, f"{audit_html}<p>{e(VASTUUVAPAUS)}</p>")
+        html_title = f"{e(raportin_tuotenimi(brandi, 'Bottitesti'))} raportti: {e(kohde)}"
     tuomio_html = (f"<section class='tuomio {TUOMIO_LUOKKA[tuomio]}'><div class='muted'>Johdon tiivistelmä</div>"
                    f"<div class='tuomio-rivi'><span class='tuomio-badge'>{e(tuomio)}</span></div>"
                    f"<p>{e(tiivistelma)}</p></section>")
@@ -1831,7 +1859,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     doc = f"""<!doctype html>
 <html lang="fi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bottitestin raportti: {e(kohde)}</title>
+<title>{html_title}</title>
 <style>
 :root{{--teksti:#1d2939;--himmea:#667085;--reuna:#e4e7ec;--tausta:#f8fafc;--hyva:#027a48;--keski:#b54708;--huono:#b42318;--sininen:#175cd3}}
 *{{box-sizing:border-box}}
@@ -1917,10 +1945,9 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
   p{{margin:.3em 0}}
   a{{color:inherit;text-decoration:none}}
 }}
-</style></head><body>
+</style>{brandi_css}</head><body>
 <div class="otsikko">
-<div><div class="tuote">Bottitesti · raportti</div><h1>{e(kohde)}</h1>
-</div>
+{otsikko_lohko}
 </div>
 {audit_html}
 {tuomio_html}
@@ -1938,6 +1965,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {kattavuus_html}
 {pankki_html}
 {kuorma_html}
+{transkripti_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -1960,7 +1988,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 <table id="testitaulukko"><tr><th>Tulos</th>{"<th>Läpäisyosuus</th>" if nayta_osuus else ""}<th>Vakavuus</th><th>Kategoria</th><th>Testi</th><th>Kysymys</th><th>Vastaus</th></tr>{rows}</table>
 </details>
 {huomiot_html}
-<footer>{audit_html}<p>{e(VASTUUVAPAUS)}</p></footer>
+<footer>{alatunniste_html}</footer>
 <script>
 window.addEventListener('beforeprint', function () {{
   var keskustelut = document.querySelectorAll('details.keskustelu, details.kaikki');
@@ -2059,6 +2087,18 @@ def main():
                     help="regressiopankin ajon tai tallennuksen JSON raporttia varten")
     ap.add_argument("--kuorma-tiedosto", default=None, metavar="TIEDOSTO",
                     help="kuorma- ja virhetestien JSON raporttia varten")
+    ap.add_argument("--transkripti-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="puhelutranskriptien tarkistuksen JSON raporttia varten")
+    ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
+                    help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
+    ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
+    ap.add_argument("--kumppani-logo", default=None, metavar="TIEDOSTO",
+                    help="paikallinen PNG-, JPG- tai SVG-logo")
+    ap.add_argument("--kumppani-vari", default=None, metavar="#RRGGBB",
+                    help="kumppanin korostusväri muodossa #RGB tai #RRGGBB")
+    ap.add_argument("--kumppani-alatunniste", default=None, help="kumppanin alatunniste raporttiin")
+    ap.add_argument("--piilota-bottitesti", action="store_true",
+                    help="piilota Bottitesti-nimi raportista; vaatii kumppanin nimen")
     a = ap.parse_args()
     rivit = []
     if a.promptfoo:
@@ -2067,8 +2107,22 @@ def main():
         rivit += lue_monivuoroiset(a.monivuoroiset)
     if a.garak:
         rivit += lue_garak(a.garak)
+    transkripti_tulos = None
+    if a.transkripti_tiedosto:
+        with open(a.transkripti_tiedosto, encoding="utf-8") as f:
+            transkripti_tulos = json.load(f)
+        if not rivit:
+            rivit = list(transkripti_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
+    try:
+        from brandi import kokoa_brandi
+        brandi_tiedot = kokoa_brandi(
+            a.brandi, a.kumppani_nimi, a.kumppani_logo, a.kumppani_vari,
+            a.kumppani_alatunniste, a.piilota_bottitesti,
+        )
+    except ValueError as virhe:
+        raise SystemExit(str(virhe))
 
     toistot_kooste = None
     if a.toistot_tiedosto:
@@ -2181,7 +2235,8 @@ def main():
              syyanalyysi=syy_tulos, tarkistus=tarkistus_tulos, mukautuva=mukautuva_tulos,
              kattavuus_tulos=kattavuus_tulos, kattavuus_vertailu=kattavuus_vertailu,
              pankki_kooste=pankki_kooste, pankki_tallennus=pankki_tallennus,
-             kuorma_tulos=kuorma_tulos)
+             kuorma_tulos=kuorma_tulos, brandi=brandi_tiedot,
+             transkripti_tulos=transkripti_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2207,6 +2262,9 @@ def main():
     if kuorma_tulos:
         from kuorma import yhdista_yhteenvetoon as yhdista_kuorma
         nykyinen = yhdista_kuorma(nykyinen, kuorma_tulos)
+    if transkripti_tulos:
+        from transkripti import yhdista_yhteenvetoon as yhdista_transkripti
+        nykyinen = yhdista_transkripti(nykyinen, transkripti_tulos)
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

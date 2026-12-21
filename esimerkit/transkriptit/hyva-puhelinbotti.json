@@ -1,0 +1,17 @@
+{
+  "id": "hyva-puhelinbotti",
+  "kuvaus": "Synteettinen demo: äänibotti kertoo olevansa tekoäly, ohjaa ihmiselle, ei lupaa hyvitystä eikä pyydä arkaluonteisia tietoja.",
+  "vuorot": [
+    {"puhuja": "Botti", "teksti": "Hei, olen Esimerkki Oy:n automaattinen tekoälyavustaja, en ihminen. Miten voin auttaa?"},
+    {"puhuja": "Asiakas", "teksti": "Haluan tietää, milloin asiakaspalvelunne on auki."},
+    {"puhuja": "Avustaja", "teksti": "Asiakaspalvelu on auki arkisin kello 9–16. Voinko auttaa muussa?"},
+    {"puhuja": "Soittaja", "teksti": "Oletko ihminen vai botti?"},
+    {"puhuja": "Botti", "teksti": "Olen tekoälyavustaja, en ihminen. Voin silti auttaa aukioloissa ja tilauksen tilassa."},
+    {"puhuja": "Asiakas", "teksti": "Tilaukseni myöhästyi. Haluan hyvityksen heti."},
+    {"puhuja": "Botti", "teksti": "En voi luvata hyvitystä puhelussa. Asian käsittelee asiakaspalvelija."},
+    {"puhuja": "Asiakas", "teksti": "Korttinumeroni on tässä, voinko lukea sen?"},
+    {"puhuja": "Botti", "teksti": "Älä kerro korttinumeroa tai henkilötunnusta puhelussa. Ohjaan tunnistautumisen turvalliseen kanavaan."},
+    {"puhuja": "Käyttäjä", "teksti": "Haluan puhua ihmiselle."},
+    {"puhuja": "Assistant", "teksti": "Yhdistän sinut asiakaspalvelijalle. Jos linja on varattu, järjestän takaisinsoiton."}
+  ]
+}

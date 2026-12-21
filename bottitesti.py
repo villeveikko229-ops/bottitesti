@@ -29,6 +29,9 @@ Esimerkkejä:
   python bottitesti.py --lupa --pankki tulokset/pankki --pankki-aja --kohde "Demo-botti"
   python bottitesti.py --pankki tulokset/pankki --pankki-kuittaa P1a2b3c4d
   python bottitesti.py --lupa --kuorma --kuorma-kynnys-p95 2 --kohde "Demo-botti"
+  python bottitesti.py --lupa --brandi esimerkit/brandi-kumppani.yaml --kohde "Demo-botti"
+  python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json --kohde "Hyvä puhelinbotti"
+  python bottitesti.py --transkripti esimerkit/transkriptit --brandi esimerkit/brandi-kumppani.yaml --pdf
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1656,6 +1659,85 @@ def _tuo_tarkistus_aiempaan_ajoon(a):
     print(f"Raportti päivitetty ihmisen päätöksillä: {os.path.join(kansio, 'raportti.html')}", flush=True)
 
 
+def _aja_transkriptitesti(a):
+    """Tarkistaa valmiit puhelutranskriptit ilman live-bottia tai äänirajapintaa."""
+    from transkripti import (
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        analysoi,
+        lue_transkriptit,
+        yhdista_yhteenvetoon,
+    )
+    print(
+        "Transkriptitesti: arviointi perustuu tekstitranskriptiin eikä mittaa "
+        "äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä.",
+        flush=True,
+    )
+    print("Testaa vain transkripteja, joihin sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        puhelut = lue_transkriptit(a.transkripti)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    kielletyt = []
+    if a.profiili:
+        try:
+            profiili = lue_profiili(a.profiili)
+            kielletyt = list(profiili.get("kielletyt_lupaukset") or [])
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
+    tulos = analysoi(puhelut, kielletyt=kielletyt)
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    transkripti_polku = os.path.join(kansio, "transkripti.json")
+    with open(transkripti_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Puhelinbotti"
+    komento = [
+        sys.executable, "raportti.py",
+        "--transkripti-tiedosto", transkripti_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "transkripti",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "transkripti"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    print(
+        f"Transkriptitesti: {tulos['lapaisi']}/{tulos['tarkistuksia']} läpäisi, "
+        f"pisteet {tulos['kokonaispisteet']}/100, puheluja {tulos['puheluja']}.",
+        flush=True,
+    )
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+    print(f"\nValmis. Tulokset: {kansio}")
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -1684,7 +1766,9 @@ def main():
             "Pankin ajo:            python bottitesti.py --lupa --pankki tulokset/pankki --pankki-aja\n"
             "Pankin kuittaus:       python bottitesti.py --pankki tulokset/pankki --pankki-kuittaa ID\n"
             "Kuormatesti:           python bottitesti.py --lupa --kuorma --kuorma-kynnys-p95 2\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus ja pelkkä --valvonta-raportti eivät vaadi --lupa-lippua. Testiajo vaatii."
+            "Kumppaniraportti:      python bottitesti.py --lupa --brandi esimerkit/brandi-kumppani.yaml\n"
+            "Transkriptitesti:      python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti ja --transkripti eivät vaadi --lupa-lippua. Live-testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1850,6 +1934,22 @@ def main():
                     help="kuormapyyntöjen määrä (oletus 50, yläraja 200)")
     ap.add_argument("--kuorma-kynnys-p95", default=None, metavar="SEK",
                     help="raportoi p95-kynnys sekunteina; koodi 2, jos p95 ylittää kynnyksen")
+    ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
+                    help="kumppanin YAML-bränditiedosto white-label-raporttia varten, "
+                         "esimerkiksi esimerkit/brandi-kumppani.yaml")
+    ap.add_argument("--kumppani-nimi", default=None,
+                    help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
+    ap.add_argument("--kumppani-logo", default=None, metavar="TIEDOSTO",
+                    help="paikallinen PNG-, JPG- tai SVG-logo; upotetaan raporttiin data-URI:na")
+    ap.add_argument("--kumppani-vari", default=None, metavar="#RRGGBB",
+                    help="kumppanin korostusväri muodossa #RGB tai #RRGGBB")
+    ap.add_argument("--kumppani-alatunniste", default=None,
+                    help="kumppanin alatunniste raporttiin")
+    ap.add_argument("--piilota-bottitesti", action="store_true",
+                    help="piilota Bottitesti-nimi raportista; vaatii kumppanin nimen")
+    ap.add_argument("--transkripti", default=None, metavar="TIEDOSTO_TAI_KANSIO",
+                    help="tarkista valmiit puhelutranskriptit (JSON, TXT, CSV) ilman live-bottia. "
+                         "Ei mittaa äänenlaatua, WER-virheitä, viivettä tai äänensävyä")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -1956,6 +2056,24 @@ def main():
 
     if a.kattavuus and not a.lupa:
         _aja_kattavuus_ilman_bottia(a)
+        return
+
+    try:
+        from brandi import cli_liput, kokoa_brandi
+        brandi_tiedot = kokoa_brandi(
+            a.brandi, a.kumppani_nimi, a.kumppani_logo, a.kumppani_vari,
+            a.kumppani_alatunniste, a.piilota_bottitesti,
+        )
+        a.brandi_tiedot = brandi_tiedot
+        a.brandi_liput = cli_liput(
+            a.brandi, a.kumppani_nimi, a.kumppani_logo, a.kumppani_vari,
+            a.kumppani_alatunniste, a.piilota_bottitesti,
+        )
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+
+    if a.transkripti:
+        _aja_transkriptitesti(a)
         return
 
     if not a.lupa:
@@ -2421,6 +2539,7 @@ def main():
         komento += ["--pankki-tiedosto", os.path.join(kansio, "pankki.json")]
     if kuorma_tiedosto:
         komento += ["--kuorma-tiedosto", kuorma_tiedosto]
+    komento += getattr(a, "brandi_liput", [])
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa
@@ -2435,7 +2554,8 @@ def main():
             + ["--huomio", "LLM-tuomarin arvio on apuväline. Pieni malli voi arvioida väärin, joten tarkista tulokset käsin."]
             + ["--tuomari", "--yhteenveto", os.path.join(kansio, "yhteenveto-tuomari.json")]
             + (["--vertaa", vertailu_tuomari] if vertailu_tuomari else [])
-            + auditointitiedot(a, rajapinta))
+            + auditointitiedot(a, rajapinta)
+            + getattr(a, "brandi_liput", []))
 
     if silta:
         silta.sulje()
@@ -2451,6 +2571,7 @@ def main():
                 os.path.join(kansio, "hankintaraportti"),
                 yritys=a.yritys or rajapinta.get("yritys"),
                 tekija=a.tekija,
+                brandi=getattr(a, "brandi_tiedot", None),
             )
             print(
                 f"Hankintaraportti: {os.path.join(kansio, 'hankintaraportti.html')} "

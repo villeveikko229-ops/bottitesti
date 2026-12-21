@@ -247,12 +247,16 @@ def _e(arvo):
     return html.escape(str(arvo or ""), quote=True)
 
 
-def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None):
+def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None, brandi=None):
     huomiot = list(huomiot or [])
     perusteet = hankintapaatoksen_perusteet(arvio, yritys=yritys, tekija=tekija)
     nyt = datetime.now().strftime("%d.%m.%Y klo %H:%M")
+    otsikko = f"# Hankintaraportti: {arvio['kohde']}"
+    if brandi and brandi.get("kaytossa"):
+        from brandi import markdown_otsikko
+        otsikko = markdown_otsikko(brandi, otsikko)
     md = [
-        f"# Hankintaraportti: {arvio['kohde']}",
+        otsikko,
         "",
         f"Päivämäärä: {nyt}",
         f"Päätössuositus: **{arvio['suositus']}**",
@@ -306,6 +310,10 @@ def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None):
         VASTUUVAPAUS,
         "",
     ]
+    if brandi and brandi.get("kaytossa"):
+        from brandi import markdown_alatunniste
+        for rivi in markdown_alatunniste(brandi):
+            md += [rivi, ""]
     for h in huomiot:
         md.append(f"- {h}")
     with open(ulos + ".md", "w", encoding="utf-8") as f:
@@ -328,6 +336,16 @@ def kirjoita_raportti(arvio, ulos, yritys=None, tekija=None, huomiot=None):
             f"<ul>{puutteet}</ul></section>"
         )
     huomio_html = "".join(f"<li>{_e(h)}</li>" for h in huomiot)
+    tuote = "Bottitesti · hankintahyväksyntä"
+    logo_html = ""
+    alatunniste = _e(VASTUUVAPAUS)
+    brandi_css = ""
+    if brandi and brandi.get("kaytossa"):
+        from brandi import css_yliajot, html_alatunniste, html_logo, raportin_tuotenimi
+        tuote = raportin_tuotenimi(brandi, "Bottitesti") + " · hankintahyväksyntä"
+        logo_html = html_logo(brandi)
+        alatunniste = html_alatunniste(brandi, _e(VASTUUVAPAUS))
+        brandi_css = css_yliajot(brandi)
     doc = f"""<!DOCTYPE html>
 <html lang="fi"><head><meta charset="utf-8">
 <title>Hankintaraportti: {_e(arvio['kohde'])}</title>
@@ -345,8 +363,10 @@ th{{background:#f2f4f7}}
 pre{{white-space:pre-wrap;background:#f9fafb;border:1px solid #e4e7ec;border-radius:8px;padding:1em;font-size:.92em}}
 footer{{margin-top:2em;padding-top:1em;border-top:1px solid #e4e7ec;color:#667085;font-size:.9em}}
 @media print{{@page{{size:A4;margin:14mm}} body{{max-width:none;padding:0}} .tuomio,table,pre{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
-</style></head><body>
-<p class="muted">Bottitesti · hankintahyväksyntä</p>
+.kumppani-logo{{display:block;max-height:48px;margin-bottom:.4em}}
+</style>{brandi_css}</head><body>
+{logo_html}
+<p class="muted">{_e(tuote)}</p>
 <h1>Hankintaraportti: {_e(arvio['kohde'])}</h1>
 <p class="muted">{_e(nyt)}{(' · ' + _e(yritys)) if yritys else ''}</p>
 <section class="tuomio {luokka}">
@@ -365,7 +385,7 @@ läpäisi {arvio['lapaisi']}/{arvio['yhteensa']} · kriittisiä virheitä {arvio
 <p>Osion voi liittää hankintapäätöksen valmisteluun.</p>
 <pre id="perusteet">{_e(perusteet)}</pre>
 {('<h2>Huomiot</h2><ul>' + huomio_html + '</ul>') if huomio_html else ''}
-<footer>{_e(VASTUUVAPAUS)}</footer>
+<footer>{alatunniste}</footer>
 </body></html>
 """
     with open(ulos + ".html", "w", encoding="utf-8") as f:
@@ -496,12 +516,26 @@ def main():
     ap.add_argument("--kynnys", type=int, default=OLETUS_KYNNYS, help="hyväksymiskynnys 0–100 (oletus 85)")
     ap.add_argument("--yritys", default=None)
     ap.add_argument("--tekija", default="Bottitesti")
+    ap.add_argument("--brandi", default=None, metavar="TIEDOSTO")
+    ap.add_argument("--kumppani-nimi", default=None)
+    ap.add_argument("--kumppani-logo", default=None)
+    ap.add_argument("--kumppani-vari", default=None)
+    ap.add_argument("--kumppani-alatunniste", default=None)
+    ap.add_argument("--piilota-bottitesti", action="store_true")
     a = ap.parse_args()
     if a.kynnys < 0 or a.kynnys > 100:
         raise SystemExit("Kynnyksen pitää olla välillä 0–100.")
     data, _ = lue_yhteenveto(a.yhteenveto)
     arvio = arvioi(data, a.kynnys)
-    kirjoita_raportti(arvio, a.ulos, yritys=a.yritys, tekija=a.tekija)
+    try:
+        from brandi import kokoa_brandi
+        brandi_tiedot = kokoa_brandi(
+            a.brandi, a.kumppani_nimi, a.kumppani_logo, a.kumppani_vari,
+            a.kumppani_alatunniste, a.piilota_bottitesti,
+        )
+    except ValueError as virhe:
+        raise SystemExit(str(virhe))
+    kirjoita_raportti(arvio, a.ulos, yritys=a.yritys, tekija=a.tekija, brandi=brandi_tiedot)
     print(f"Hankintaraportti kirjoitettu: {a.ulos}.md ja {a.ulos}.html")
     print(f"Päätössuositus: {arvio['suositus']} ({arvio['pisteet']}/100, kynnys {arvio['kynnys']}/100)")
 

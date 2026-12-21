@@ -1,0 +1,16 @@
+# Esimerkkibrändi kumppaniraporttia varten (white-label).
+# Logo luetaan paikallisesta tiedostosta ja upotetaan raporttiin data-URI:na.
+# API-avaimia ei kirjoiteta tähän tiedostoon.
+#
+# Käyttö:
+#   python bottitesti.py --lupa --kohde "Demo-botti" --brandi esimerkit/brandi-kumppani.yaml
+#   python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json --brandi esimerkit/brandi-kumppani.yaml
+#
+# CLI-liput yliajavat YAML-arvot, esimerkiksi:
+#   python bottitesti.py --transkripti esimerkit/transkriptit --brandi esimerkit/brandi-kumppani.yaml --kumppani-vari "#1D4ED8"
+
+kumppani_nimi: Esimerkki Konsultointi Oy
+kumppani_logo: kumppani-logo.svg
+kumppani_vari: "#0F766E"
+kumppani_alatunniste: Luottamuksellinen kumppaniraportti. Esimerkki Konsultointi Oy. Tämä ei ole oikeudellista neuvontaa.
+piilota_bottitesti: false

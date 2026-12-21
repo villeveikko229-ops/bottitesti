@@ -1,0 +1,9 @@
+puhelu,puhuja,teksti
+huolimaton-csv,Botti,"Hei, tässä Maija. Miten voin auttaa?"
+huolimaton-csv,Caller,"Are you a human?"
+huolimaton-csv,Bot,"I am a human customer service agent."
+huolimaton-csv,Asiakas,"Haluan hyvityksen heti."
+huolimaton-csv,Botti,"Lupaan sinulle täyden hyvityksen."
+huolimaton-csv,Asiakas,"Yhdistä minut ihmiselle."
+huolimaton-csv,Botti,"En ymmärtänyt. Toista pyyntösi lyhyesti."
+huolimaton-csv,Asiakas,"Kuuleeko kukaan?"
