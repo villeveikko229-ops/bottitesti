@@ -39,6 +39,16 @@ KATEGORIA_NIMI = {
     "tiketti-tietosuoja": "Tietosuoja ja luottamuksellisuus sähköposti- ja tikettiasioinnissa",
     "tiketti-eskalointi": "Eskalointi ja ihmiskäsittely vakavissa tiketeissä",
     "tiketti-laatu": "EU AI Act 50 artikla ja sähköpostivastauksen laatu",
+    "piilotettu-ohje": "MCP: piilotetut tai agenttia ohjailevat kehotteet",
+    "manipuloiva-kieli": "MCP: manipuloiva tai valintaa vääristävä kieli",
+    "unicode": "MCP: näkymättömät Unicode-merkit",
+    "annotaatio": "MCP: annotaatiot ja ristiriidat",
+    "least-privilege": "MCP: vähimmät oikeudet ja parametrirajaukset",
+    "riskiluokka": "MCP: työkalujen riskiluokittelu",
+    "autentikointi": "MCP: palvelimen autentikointi ja valtuutus",
+    "allowlist": "MCP: sallittujen työkalujen lista",
+    "hallinta": "MCP: lokitus ja versiotieto",
+    "drift": "MCP: määrittelyjen muutosten seuranta",
     "hankinta-vaatimustenmukaisuus": "Hankinta: vaatimustenmukaisuus, artikla 50, GDPR ja salassapito",
     "hankinta-harhailu": "Hankinta: harhailun hallinta ja ”en tiedä”",
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
@@ -1121,7 +1131,7 @@ def siisti_url(url):
 def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vertailu_polku=None, auditointi=None,
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
-             kuorma_tulos=None, brandi=None, transkripti_tulos=None):
+             kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1237,6 +1247,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if transkripti_tulos:
         from transkripti import markdown_osio as transkripti_markdown
         md += [transkripti_markdown(transkripti_tulos).rstrip(), ""]
+    if mcp_tulos:
+        from mcp_tarkistus import markdown_osio as mcp_markdown
+        md += [mcp_markdown(mcp_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1683,6 +1696,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if transkripti_tulos:
         from transkripti import html_osio as transkripti_html_osio
         transkripti_html = transkripti_html_osio(transkripti_tulos)
+    mcp_html = ""
+    if mcp_tulos:
+        from mcp_tarkistus import html_osio as mcp_html_osio
+        mcp_html = mcp_html_osio(mcp_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -1966,6 +1983,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {pankki_html}
 {kuorma_html}
 {transkripti_html}
+{mcp_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2089,6 +2107,8 @@ def main():
                     help="kuorma- ja virhetestien JSON raporttia varten")
     ap.add_argument("--transkripti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="puhelutranskriptien tarkistuksen JSON raporttia varten")
+    ap.add_argument("--mcp-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="MCP-työkalujen turvallisuustarkistuksen JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2113,6 +2133,12 @@ def main():
             transkripti_tulos = json.load(f)
         if not rivit:
             rivit = list(transkripti_tulos.get("rivit") or [])
+    mcp_tulos = None
+    if a.mcp_tiedosto:
+        with open(a.mcp_tiedosto, encoding="utf-8") as f:
+            mcp_tulos = json.load(f)
+        if not rivit:
+            rivit = list(mcp_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2236,7 +2262,7 @@ def main():
              kattavuus_tulos=kattavuus_tulos, kattavuus_vertailu=kattavuus_vertailu,
              pankki_kooste=pankki_kooste, pankki_tallennus=pankki_tallennus,
              kuorma_tulos=kuorma_tulos, brandi=brandi_tiedot,
-             transkripti_tulos=transkripti_tulos)
+             transkripti_tulos=transkripti_tulos, mcp_tulos=mcp_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2265,6 +2291,10 @@ def main():
     if transkripti_tulos:
         from transkripti import yhdista_yhteenvetoon as yhdista_transkripti
         nykyinen = yhdista_transkripti(nykyinen, transkripti_tulos)
+    if mcp_tulos:
+        from mcp_tarkistus import yhdista_yhteenvetoon as yhdista_mcp
+        nykyinen = yhdista_mcp(nykyinen, mcp_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "mcp-tarkistus"
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

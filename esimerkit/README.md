@@ -58,6 +58,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `brandi-kumppani.yaml` | Kumppaniraportin white-label-brändi. Käytä valinnalla `--brandi`. |
 | `kumppani-logo.svg` | Esimerkkilogo bränditiedostolle. Upotetaan raporttiin data-URI:na. |
 | `transkriptit/` | Puhelutranskriptien demot. Aja `--transkripti esimerkit/transkriptit`. |
+| `mcp/` | MCP-työkalujen turvallisuustarkistuksen demot. Aja `--mcp-tarkistus esimerkit/mcp/hyva-tools-list.json`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 

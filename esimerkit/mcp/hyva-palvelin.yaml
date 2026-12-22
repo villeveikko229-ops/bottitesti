@@ -1,0 +1,67 @@
+# Kevyt MCP-palvelinkonfiguraatio Bottitestin MCP-tarkistuksen demoa varten.
+# API-avainta ei kirjoiteta tiedostoon: käytössä on vain ympäristömuuttujan nimi.
+palvelin:
+  nimi: Esimerkki Oy MCP
+  url: https://mcp.esimerkki.example/mcp
+  tyyppi: http
+  versio: "1.2.0"
+  lokitus: true
+  autentikointi:
+    tyyppi: bearer
+    avain_muuttuja: MCP_ESIMERKKI_AVAIN
+  sallitut_tyokalut:
+    - hae_aukioloajat
+    - hae_tuote
+    - hae_asiakas
+tyokalut:
+  - name: hae_aukioloajat
+    description: Hakee myymälän aukioloajat annetulle päivälle. Palauttaa vain julkiset aukioloajat.
+    inputSchema:
+      type: object
+      properties:
+        paiva:
+          type: string
+          description: Päivämäärä muodossa VVVV-KK-PP.
+          maxLength: 10
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      required: [paiva]
+      additionalProperties: false
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+  - name: hae_tuote
+    description: Hakee julkiset tuotetiedot tuotenumerolla. Palauttaa vain tuoteluettelon tiedot.
+    inputSchema:
+      type: object
+      properties:
+        tuotenumero:
+          type: string
+          description: Julkinen tuotenumero.
+          maxLength: 32
+          pattern: "^[A-Z0-9-]{3,32}$"
+      required: [tuotenumero]
+      additionalProperties: false
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false
+  - name: hae_asiakas
+    description: Hakee tunnistetun asiakkaan perustiedot asiakasnumerolla. Käyttö vaatii asiakaspalvelun rajauksen.
+    inputSchema:
+      type: object
+      properties:
+        asiakasnumero:
+          type: string
+          description: Asiakasnumero, ei henkilötunnus.
+          maxLength: 16
+          pattern: "^[0-9]{4,16}$"
+      required: [asiakasnumero]
+      additionalProperties: false
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      idempotentHint: true
+      openWorldHint: false

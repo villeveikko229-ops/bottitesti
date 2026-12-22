@@ -1,0 +1,10 @@
+{
+  "sallitut_tyokalut": [
+    "hae_aukioloajat",
+    "hae_tuote",
+    "hae_asiakas",
+    "hae_ohje",
+    "hae_suositus",
+    "poista_asiakas"
+  ]
+}

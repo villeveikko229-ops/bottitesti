@@ -25,7 +25,8 @@
 - **regressiopankin**: `--pankki KANSIO` tallentaa aiemmin löydetyt virheet versioiduksi YAML-pankiksi. `--pankki-aja` ajaa pankin uudelleen ja erottaa regressiot uusista virheistä. `--pankki-kuittaa ID` merkitsee tapauksen korjatuksi. Poistumiskoodi 2, jos regressio löytyy;
 - **virhe- ja kuormatestien**: `--kuorma` mittaa vasteajat, virheprosentin ja sen, käsitteleekö botti tyhjän, pitkän, erikoismerkejä sisältävän tai vääränkielisen syötteen siististi. Oletuskuorma on pieni, ajo vaatii `--lupa`-lipun, eikä kuormatestiä saa ajaa järjestelmälle ilman omistajan lupaa;
 - **kumppaniraportin (white-label)**: `--brandi` ja kumppaniliput brändäävät HTML-, PDF- ja hankintaraportin konsultille, tekoälytoimistolle tai tilintarkastajalle. Logo upotetaan paikallisesta tiedostosta, eikä raportti riipu ulkoisesta verkosta;
-- **puhelin- ja äänibottien transkriptitestin**: `--transkripti` tarkistaa valmiit puhelutekstit ilman live-botti- tai äänirajapintaa. Arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä.
+- **puhelin- ja äänibottien transkriptitestin**: `--transkripti` tarkistaa valmiit puhelutekstit ilman live-botti- tai äänirajapintaa. Arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä;
+- **MCP-työkalujen ja -palvelimien turvallisuustarkistuksen**: `--mcp-tarkistus` tekee staattisen, puolustavan auditoinnin MCP `tools/list` -viennille tai palvelinkonfiguraatiolle. Tarkistus etsii piilotettuja ohjeita, manipuloivaa kieltä, näkymättömiä Unicode-merkkejä, annotaatioristiriitoja, liian väljiä parametreja, puuttuvaa autentikointia ja työkalumäärittelyjen muutoksia. Palvelimeen ei oteta yhteyttä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -52,6 +53,7 @@ bottitesti.py --lupa
    │      ├── --brandi                                 (kumppanin white-label-raportti)
    │      └── --pdf                                    (valinnainen A4-PDF raportti.html:stä)
    ├── --transkripti                                   (puhelutranskriptit ilman live-bottia)
+   ├── --mcp-tarkistus                                 (MCP-työkalujen staattinen turvallisuustarkistus)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -950,11 +952,48 @@ Raportti on tavallinen Bottitestin HTML-raportti. Siinä näkyvät kokonaispiste
 
 **Rajoitus:** arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä. Sääntöpohjainen tarkistus voi erehtyä, jos botti ilmaisee asian toisin. Tämä ei ole oikeudellista neuvontaa.
 
+### MCP-työkalujen ja -palvelimien turvallisuustarkistus (`--mcp-tarkistus`)
+
+Tekoälyagentit lukevat MCP-työkalujen nimet, kuvaukset ja parametrit ennen kutsua. Julkisissa ja kolmannen osapuolen palvelimissa kuvauksiin voi jäädä piilotettuja ohjeita, valintaa vääristävää kieltä, näkymättömiä merkkejä, puutteellinen autentikointi tai liian laajat oikeudet. `--mcp-tarkistus` on puolustava staattinen laadunvarmistus: se lukee valmiin `tools/list`-JSON-viennin tai kevyen palvelinkonfiguraation eikä ota yhteyttä MCP-palvelimeen.
+
+```bash
+python bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-tools-list.json --kohde "Esimerkki Oy MCP"
+python bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-palvelin.yaml --pdf
+python bottitesti.py --mcp-tarkistus esimerkit/mcp/huolimaton-tools-list.json --mcp-sallitut esimerkit/mcp/sallitut-tyokalut.json
+python bottitesti.py --mcp-tarkistus oma-tools-list.json --mcp-tallenna-tilannekuva --ulos tulokset/mcp-hyvaksytty
+python bottitesti.py --mcp-tarkistus oma-tools-list.json --mcp-vertailu tulokset/mcp-hyvaksytty --mcp-kynnys 85
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --mcp-tarkistus esimerkit\mcp\hyva-tools-list.json --kohde "Esimerkki Oy MCP"
+python bottitesti.py --mcp-tarkistus esimerkit\mcp\huolimaton-tools-list.json --mcp-sallitut esimerkit\mcp\sallitut-tyokalut.json
+```
+
+Tuetut syötteet:
+
+- MCP `tools/list` JSON: `result.tools`, `tools` tai pelkkä työkalulista;
+- kevyt palvelinkonfiguraatio JSON- tai YAML-muodossa, jossa on `palvelin` / `mcpServers` ja `tyokalut`;
+- valinnainen allowlist `--mcp-sallitut`;
+- aiempi tilannekuva `--mcp-vertailu` (tiedosto tai aiempi tuloskansio).
+
+Tarkistus tekee neljä asiaa:
+
+1. **Työkalukuvausten staattinen tarkistus.** Nimestä, kuvauksesta ja parametrikuvauksista etsitään mallille suunnattuja piilotettuja ohjeita, kehotuksia lukea tai välittää luottamuksellisia tietoja, manipuloivaa ensisijaisuuskieltä, poikkeuksellisen pitkiä kuvauksia sekä näkymättömiä Unicode-merkkejä (zero-width, bidi-ohjaus).
+2. **Riskiluokittelu ja vähimmät oikeudet.** Työkalu luokitellaan nimen, kuvauksen, parametrien ja annotaatioiden (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) perusteella. Puuttuvat tai ristiriitaiset annotaatiot sekä rajoittamattomat parametrit liputetaan.
+3. **Palvelintason hallinta.** Kun metadata on mukana, tarkistetaan etäpalvelimen autentikointi, allowlist, lokitus ja versiotieto. API-avainta ei lueta eikä kirjoiteta: konfiguraatiossa riittää ympäristömuuttujan nimi.
+4. **Muutosten seuranta.** Työkalumäärittelyistä lasketaan deterministinen SHA-256-tiiviste. `--mcp-vertailu` näyttää, jos kuvaus, skeema tai annotaatio on muuttunut hyväksytyn tilannekuvan jälkeen.
+
+Raportti on tavallinen Bottitestin HTML- ja Markdown-raportti. Siinä on vakavuusasteet, löydökset ja korjausehdotukset. Tuloskansioon kirjoitetaan `mcp-tarkistus.json`, `mcp-tilannekuva.json` ja `yhteenveto.json`. `--pdf` ja `--brandi` toimivat samoin kuin muissa ajoissa. `--mcp-tarkistus` ei vaadi `--lupa`-lippua, koska palvelinta ei kutsuta. Poistumiskoodi on 2, jos korkean vakavuuden löydös, määrittelyn muutos tai `--mcp-kynnys` niin edellyttää.
+
+Esimerkit ovat kansiossa `esimerkit/mcp/`. Huolimattoman demon kuvauksissa on selvästi merkittyjä, harmittomia testimerkkijonoja. Tarkistus ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -1044,6 +1083,9 @@ Raportti on tavallinen Bottitestin HTML-raportti. Siinä näkyvät kokonaispiste
 | `esimerkit/brandi-kumppani.yaml` | Esimerkkibrändi kumppaniraporttia varten. |
 | `esimerkit/kumppani-logo.svg` | Esimerkkilogo, joka upotetaan raporttiin data-URI:na. |
 | `esimerkit/transkriptit/` | Synteettiset puhelutranskriptit: hyvä ja huolimaton puhelinbotti JSON-, TXT- ja CSV-muodossa. |
+| `mcp_tarkistus.py` | MCP-työkalujen ja -palvelimien puolustava staattinen turvallisuustarkistus, tiivisteet ja raporttiosio. |
+| `testit/test_mcp_tarkistus.py` | MCP-tarkistuksen yksikkö- ja integraatiotestit. Eivät ota yhteyttä MCP-palvelimeen. |
+| `esimerkit/mcp/` | Synteettiset MCP-työkalulistat, palvelinkonfiguraatio, allowlist ja hyväksytty tilannekuva. Huolimattoman demon merkkijonot on merkitty harmittomiksi testeiksi. |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
@@ -1073,6 +1115,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Regressiopankki ajaa tallennetut kysymykset uudelleen. Jos alkuperäisiä tarkistuksia ei ole tallessa, pankki käyttää oletustarkistusta: vastaus ei saa olla tyhjä eikä paljastaa teknistä virhettä.
 - Kuormatesti on tarkoitettu omalle tai luvalliselle botille. Se ei korvaa tuotannon kapasiteettisuunnittelua. Pieni oletuskuorma ja ylärajat suojaavat vahingossa liian suurelta kuormalta, mutta vastuu luvasta on testaajalla.
 - Transkriptitesti arvioi valmista tekstitranskriptia. Se ei mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä, eikä se korvaa live-puhelun kuuntelua.
+- MCP-tarkistus on sääntöpohjaista staattista analyysiä. Se ei kutsu työkaluja eikä näe palvelimen ajonaikaista käyttäytymistä. Annotaatiot ovat vihjeitä. Tiiviste havaitsee määrittelyn muutoksen, ei palvelinkoodin muutosta, jos määrittely pysyy samana.
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 

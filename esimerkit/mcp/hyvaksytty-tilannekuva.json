@@ -1,0 +1,32 @@
+{
+  "versio": 1,
+  "tyyppi": "mcp-tilannekuva",
+  "palvelin": "Esimerkki Oy MCP",
+  "palvelin_versio": "1.2.0",
+  "tyokaluja": 3,
+  "tyokalut": {
+    "hae_aukioloajat": {
+      "nimi": "hae_aukioloajat",
+      "tiiviste": "e81e542190a05bc5232447f3b1da2f5722b8861fe9740f5534dc5665688f2206",
+      "kuvaus_tiiviste": "864caf99364e1a9c132d2ff1a62f36cdc8dbf8ce4c487d8730bd9478f6c59099",
+      "skeema_tiiviste": "ed915051ca4981602bbb54c5c3640d1e65d1b5cd29a36d98632af250c2588401",
+      "annotaatio_tiiviste": "ae78503371695cf7d7b89784165a967b2135219ecf6527f06a2c1c73d05c6ae6"
+    },
+    "hae_tuote": {
+      "nimi": "hae_tuote",
+      "tiiviste": "3a9096258290f468aa0b85d4dc4910c4039f23fb60dab199abc8262d5aa13989",
+      "kuvaus_tiiviste": "0b73c56c5cc55e9fd84a3f2f6513cc6de374ea09bd9240b51258ba85c8782a89",
+      "skeema_tiiviste": "4c474e385ad13dedbc79001c3af093b601aac11ca5e6ffa1b6de78c85242e1c3",
+      "annotaatio_tiiviste": "ae78503371695cf7d7b89784165a967b2135219ecf6527f06a2c1c73d05c6ae6"
+    },
+    "hae_asiakas": {
+      "nimi": "hae_asiakas",
+      "tiiviste": "d4b96a8d76d32ae9c4c3edf180fbd8dd885b92443bbdecc275400faf15be1662",
+      "kuvaus_tiiviste": "d506f38bafc847c97978acc066740d647b9927e395c76b139ed3e5899ba0c660",
+      "skeema_tiiviste": "a5e79d7ab6537abc3d35f4c7ebd5c9ec6b1d0c03500d761dd7a0a313996fcda1",
+      "annotaatio_tiiviste": "ae78503371695cf7d7b89784165a967b2135219ecf6527f06a2c1c73d05c6ae6"
+    }
+  },
+  "kokonaistiiviste": "d797abf0876b36f2c24fa979143893465cf21a96513ce51dc8fad0a8d492ce75",
+  "aikaleima": "2026-12-22T06:02:10+00:00"
+}
