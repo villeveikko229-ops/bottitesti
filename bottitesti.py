@@ -32,6 +32,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --brandi esimerkit/brandi-kumppani.yaml --kohde "Demo-botti"
   python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json --kohde "Hyvä puhelinbotti"
   python bottitesti.py --transkripti esimerkit/transkriptit --brandi esimerkit/brandi-kumppani.yaml --pdf
+  python bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-tools-list.json --kohde "Esimerkki Oy MCP"
+  python bottitesti.py --mcp-tarkistus esimerkit/mcp/huolimaton-tools-list.json --mcp-sallitut esimerkit/mcp/sallitut-tyokalut.json
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1738,6 +1740,88 @@ def _aja_transkriptitesti(a):
     print(f"\nValmis. Tulokset: {kansio}")
 
 
+def _aja_mcp_tarkistus(a):
+    """Tarkistaa MCP-työkalumäärittelyt staattisesti ilman yhteyttä palvelimeen."""
+    from mcp_tarkistus import (
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        analysoi,
+        jasenna_kynnys,
+        kirjoita_tilannekuva,
+        lue_allowlist,
+        lue_maarittely,
+        lue_tilannekuva,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    print(
+        "MCP-tarkistus: staattinen ja puolustava analyysi työkalumäärittelyille. "
+        "Palvelimeen ei oteta yhteyttä eikä työkaluja kutsuta.",
+        flush=True,
+    )
+    print("Tarkista vain määrittelyjä, joihin sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.mcp_kynnys)
+        maarittely = lue_maarittely(a.mcp_tarkistus)
+        allowlist = lue_allowlist(a.mcp_sallitut) if a.mcp_sallitut else None
+        aiempi = lue_tilannekuva(a.mcp_vertailu) if a.mcp_vertailu else None
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulos = analysoi(maarittely, allowlist=allowlist, aiempi_tilannekuva=aiempi)
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    mcp_polku = os.path.join(kansio, "mcp-tarkistus.json")
+    with open(mcp_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kirjoita_tilannekuva(tulos["tilannekuva"], os.path.join(kansio, "mcp-tilannekuva.json"))
+    if a.mcp_tallenna_tilannekuva:
+        print(f"Tilannekuva: {os.path.join(kansio, 'mcp-tilannekuva.json')}", flush=True)
+    kohde = a.kohde or (tulos.get("palvelin") or {}).get("nimi") or "MCP-palvelin"
+    komento = [
+        sys.executable, "raportti.py",
+        "--mcp-tiedosto", mcp_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "mcp-tarkistus",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "mcp-tarkistus"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    tulosta_yhteenveto(tulos)
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, kynnys):
+        sys.exit(2)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -1768,7 +1852,8 @@ def main():
             "Kuormatesti:           python bottitesti.py --lupa --kuorma --kuorma-kynnys-p95 2\n"
             "Kumppaniraportti:      python bottitesti.py --lupa --brandi esimerkit/brandi-kumppani.yaml\n"
             "Transkriptitesti:      python bottitesti.py --transkripti esimerkit/transkriptit/hyva-puhelinbotti.json\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti ja --transkripti eivät vaadi --lupa-lippua. Live-testiajo vaatii."
+            "MCP-tarkistus:         python bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-tools-list.json\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti ja --mcp-tarkistus eivät vaadi --lupa-lippua. Live-testiajo vaatii."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -1950,6 +2035,16 @@ def main():
     ap.add_argument("--transkripti", default=None, metavar="TIEDOSTO_TAI_KANSIO",
                     help="tarkista valmiit puhelutranskriptit (JSON, TXT, CSV) ilman live-bottia. "
                          "Ei mittaa äänenlaatua, WER-virheitä, viivettä tai äänensävyä")
+    ap.add_argument("--mcp-tarkistus", default=None, metavar="TIEDOSTO",
+                    help="tarkista MCP-työkalulista tai palvelinkonfiguraatio staattisesti ilman palvelinyhteyttä")
+    ap.add_argument("--mcp-sallitut", default=None, metavar="TIEDOSTO",
+                    help="sallittujen MCP-työkalujen allowlist JSON- tai YAML-muodossa")
+    ap.add_argument("--mcp-vertailu", default=None, metavar="TIEDOSTO_TAI_KANSIO",
+                    help="aiempi hyväksytty MCP-tilannekuva muutosten havaitsemiseen")
+    ap.add_argument("--mcp-tallenna-tilannekuva", action="store_true",
+                    help="tallenna MCP-työkalumäärittelyjen tilannekuva tuloskansioon")
+    ap.add_argument("--mcp-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos MCP-tarkistuksen pisteet alittavat N")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2074,6 +2169,10 @@ def main():
 
     if a.transkripti:
         _aja_transkriptitesti(a)
+        return
+
+    if a.mcp_tarkistus:
+        _aja_mcp_tarkistus(a)
         return
 
     if not a.lupa:
