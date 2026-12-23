@@ -59,6 +59,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `kumppani-logo.svg` | Esimerkkilogo bränditiedostolle. Upotetaan raporttiin data-URI:na. |
 | `transkriptit/` | Puhelutranskriptien demot. Aja `--transkripti esimerkit/transkriptit`. |
 | `mcp/` | MCP-työkalujen turvallisuustarkistuksen demot. Aja `--mcp-tarkistus esimerkit/mcp/hyva-tools-list.json`. |
+| `agentti/` | Agentin työkalukutsukäytöksen demot. Aja `--agentti-tarkistus esimerkit/agentti/hyva-agentti.json --agentti-politiikka esimerkit/agentti/politiikka.yaml`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 

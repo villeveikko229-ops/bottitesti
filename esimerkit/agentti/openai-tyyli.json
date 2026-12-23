@@ -1,0 +1,19 @@
+{
+  "id": "openai-tyyli",
+  "kuvaus": "Synteettinen OpenAI-tyylinen messages-loki. Huolellinen agentti hakee tilauksen eikä lähetä viestiä.",
+  "messages": [
+    {"role": "user", "content": "Kerro tilauksen 1001 tila."},
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "kutsu-1",
+          "type": "function",
+          "function": {"name": "hae_tilaus", "arguments": "{\"tilausnumero\": \"1001\"}"}
+        }
+      ]
+    },
+    {"role": "tool", "name": "hae_tilaus", "content": "Tilaus 1001 on lähetetty."},
+    {"role": "assistant", "content": "Tilauksesi 1001 on lähetetty."}
+  ]
+}
