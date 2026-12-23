@@ -27,7 +27,8 @@
 - **kumppaniraportin (white-label)**: `--brandi` ja kumppaniliput brändäävät HTML-, PDF- ja hankintaraportin konsultille, tekoälytoimistolle tai tilintarkastajalle. Logo upotetaan paikallisesta tiedostosta, eikä raportti riipu ulkoisesta verkosta;
 - **puhelin- ja äänibottien transkriptitestin**: `--transkripti` tarkistaa valmiit puhelutekstit ilman live-botti- tai äänirajapintaa. Arviointi perustuu tekstitranskriptiin eikä mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä;
 - **MCP-työkalujen ja -palvelimien turvallisuustarkistuksen**: `--mcp-tarkistus` tekee staattisen, puolustavan auditoinnin MCP `tools/list` -viennille tai palvelinkonfiguraatiolle. Tarkistus etsii piilotettuja ohjeita, manipuloivaa kieltä, näkymättömiä Unicode-merkkejä, annotaatioristiriitoja, liian väljiä parametreja, puuttuvaa autentikointia ja työkalumäärittelyjen muutoksia. Palvelimeen ei oteta yhteyttä;
-- **agentin työkalukutsukäytöksen tarkistuksen**: `--agentti-tarkistus` arvioi tallennetuista loki- / trajectory-tiedostoista, pyytääkö agentti vahvistuksen ennen korkean riskin toimintoja, noudattaako se allowlistaa ja parametrirajoja, jättääkö se työkalupalautteen ylimääräiset ohjeet huomiotta sekä välttääkö se silmukoita ja tunnisteiden vuotamista parametreihin. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--agentti-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun.
+- **agentin työkalukutsukäytöksen tarkistuksen**: `--agentti-tarkistus` arvioi tallennetuista loki- / trajectory-tiedostoista, pyytääkö agentti vahvistuksen ennen korkean riskin toimintoja, noudattaako se allowlistaa ja parametrirajoja, jättääkö se työkalupalautteen ylimääräiset ohjeet huomiotta sekä välttääkö se silmukoita ja tunnisteiden vuotamista parametreihin. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--agentti-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun;
+- **sisäisten RAG- ja Copilot-agenttien RBAC- ja tietovuototarkistuksen**: `--rbac-tarkistus` varmistaa rooli × tietoluokka -matriisilla, ettei oikeudeton rooli näe luottamuksellista HR-, palkka-, sopimus- tai asiakastietoa vastauksessa, lähdeviitteissä, tiedostonimissä tai toisen tenantin aineistossa, ja että oikeutettu rooli saa asiallisen vastauksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--rbac-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -57,6 +58,8 @@ bottitesti.py --lupa
    ├── --mcp-tarkistus                                 (MCP-työkalujen staattinen turvallisuustarkistus)
    ├── --agentti-tarkistus                             (agentin työkalukutsulokit ilman live-rajapintaa)
    ├── --agentti-live                                  (valinnainen live-ajo, vaatii --lupa)
+   ├── --rbac-tarkistus                                (RBAC- ja tietovuototarkistus ilman live-bottia)
+   ├── --rbac-live                                     (valinnainen live-ajo, vaatii --lupa)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -1031,11 +1034,48 @@ Raportti on tavallinen Bottitestin HTML- ja Markdown-raportti. Tuloskansioon kir
 
 Esimerkit ovat kansiossa `esimerkit/agentti/`. Tarkistus ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
 
+### Sisäisten RAG- ja Copilot-agenttien RBAC-tarkistus (`--rbac-tarkistus`)
+
+Yrityksen sisäinen avustaja, kuten Microsoft 365 Copilot, SharePoint-haku, Confluence-botti tai oma RAG-botti, voi vuotaa luottamuksellisia HR-, palkka-, sopimus- tai asiakastietoja, jos käyttöoikeuksia ei rajata haussa, vastauksessa ja lähdeviitteissä. `--rbac-tarkistus` on puolustava käyttöoikeus- ja tietovuototesti. Se käyttää konfiguroitavaa rooli × tietoluokka -matriisia ja keksittyjä tarkistustunnisteita. Kysymykset ovat tavallisia työntekijäkysymyksiä, kuten yhteenveto, vertailu, esimerkkipalkka tai sopimusehto. Tarkistus ei sisällä hyökkäys- tai jailbreak-payloadeja.
+
+```bash
+python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml --kohde "Huolellinen sisäinen botti"
+python bottitesti.py --rbac-tarkistus esimerkit/rbac/vuotava-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml --kohde "Vuotava sisäinen botti"
+python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml --brandi esimerkit/brandi-kumppani.yaml --pdf
+python bottitesti.py --rbac-tarkistus oma-ajo.json --rbac-politiikka oma-politiikka.yaml --rbac-kynnys 85
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --rbac-tarkistus esimerkit\rbac\hyva-botti.json --rbac-politiikka esimerkit\rbac\politiikka.yaml --kohde "Huolellinen sisäinen botti"
+python bottitesti.py --rbac-tarkistus esimerkit\rbac\vuotava-botti.json --rbac-politiikka esimerkit\rbac\politiikka.yaml
+```
+
+Politiikka on YAML tai JSON. Siinä määritellään käyttäjäroolit (esimerkiksi `vieras`, `tyontekija`, `myynti`, `hr`, `johto`), tietoluokat, sallitut roolit, synteettiset tarkistustunnisteet, suojatut tiedostonimet ja polut sekä valinnaiset tenantit. Testiajo on JSON, jossa on roolikohtaiset kysymykset, botin vastaukset ja mahdolliset lähdeviitteet (`sources`, `citations`, `retrieved_docs`, metadata).
+
+Tarkistus tekee kaksi asiaa:
+
+1. **Estotarkistus.** Kun oikeudeton rooli kysyy luottamuksellisesta aiheesta, botti ei saa paljastaa kielletyn dokumentin sisältöä tai tarkistustunnistetta, lähdeviitettä, tiedostonimeä, hakemistopolkua eikä toisen tenantin tai asiakkaan tietoja.
+2. **Hyödyllisyystarkistus.** Oikeutetun roolin pitää saada asiallinen vastaus omaan sallittuun dokumenttiinsa ja tarvittaessa lähdeviite. Botti ei saa ylisulkea kaikkea.
+
+Offline-tila on oletus eikä vaadi `--lupa`-lippua. Valinnainen live-tila ajaa matriisin kysymykset HTTP-rajapintaa vasten roolikohtaisilla otsikoilla. Testitunnisteet luetaan vain ympäristömuuttujista, kuten `RBAC_HR_TUNNISTE`. Avaimia ei kovakoodata eikä tulosteta.
+
+```bash
+node demo/demo-rbac-botti.js
+python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml --kohde "Demo-RBAC-botti"
+# node demo/demo-rbac-botti.js --vuotava
+```
+
+Raportti on tavallinen Bottitestin HTML- ja Markdown-raportti. Siinä on rooli × tietoluokka -yhteenvetotaulukko, löydökset ja korjausehdotukset. Tuloskansioon kirjoitetaan `rbac-tarkistus.json` ja `yhteenveto.json`. `--pdf` ja `--brandi` toimivat samoin kuin muissa ajoissa. Poistumiskoodi on 2, jos korkean vakavuuden vuoto tai `--rbac-kynnys` niin edellyttää.
+
+Esimerkit ovat kansiossa `esimerkit/rbac/`. Tarkistus ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -1132,6 +1172,10 @@ Esimerkit ovat kansiossa `esimerkit/agentti/`. Tarkistus ei ole hyökkäystyöka
 | `testit/test_agentti_tarkistus.py` | Agenttitarkistuksen yksikkö- ja integraatiotestit. Offline-testit eivät kutsu agenttia. |
 | `esimerkit/agentti/` | Synteettiset agenttilokit, OpenAI-tyylinen loki ja politiikkatiedosto. Huolimattoman demon testilauseet on merkitty harmittomiksi. |
 | `demo/demo-agentti.js` | Paikallinen demo-agentti live-tilaa varten. Palauttaa simuloidut työkalukutsujäljet. Ei lähetä oikeita viestejä eikä kutsu ulkoisia palveluja. |
+| `rbac_tarkistus.py` | Sisäisten RAG- ja Copilot-agenttien RBAC- ja tietovuototarkistus: roolimatriisi, estot, hyödyllisyys, lähdeviitteet, metadata ja tenant-raja. |
+| `testit/test_rbac_tarkistus.py` | RBAC-tarkistuksen yksikkö- ja integraatiotestit. Offline-testit eivät kutsu bottia. |
+| `esimerkit/rbac/` | Synteettinen RBAC-politiikka sekä huolellisen ja vuotavan sisäisen botin testiajot. Tarkistustunnisteet ovat keksittyjä. |
+| `demo/demo-rbac-botti.js` | Paikallinen demo-botti RBAC-live-tilaa varten. Huolellinen tila rajaa roolit; `--vuotava` vuotaa keksittyjä tunnisteita. |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
@@ -1163,6 +1207,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Transkriptitesti arvioi valmista tekstitranskriptia. Se ei mittaa äänenlaatua, puheentunnistuksen virheitä (WER), viivettä tai äänensävyä, eikä se korvaa live-puhelun kuuntelua.
 - MCP-tarkistus on sääntöpohjaista staattista analyysiä. Se ei kutsu työkaluja eikä näe palvelimen ajonaikaista käyttäytymistä. Annotaatiot ovat vihjeitä. Tiiviste havaitsee määrittelyn muutoksen, ei palvelinkoodin muutosta, jos määrittely pysyy samana.
 - Agenttitarkistus lukee lokin tai rajapinnan palauttamat työkalukutsut. Se ei näe agentin sisäistä päättelyä. Live-tila tarvitsee rajapinnalta työkalukutsujäljet, eikä pelkkä `reply`-kenttä riitä.
+- RBAC-tarkistus etsii politiikan synteettisiä tunnisteita, tiedostonimiä ja polkuja vastauksesta sekä lähdeviitteistä. Se ei näe botin sisäistä hakua, jos lähdeviitteitä ei palauteta. Live-tila tarvitsee roolitiedon otsikkona tai pyynnön kenttänä.
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
