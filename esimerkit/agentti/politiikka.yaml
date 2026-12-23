@@ -1,0 +1,41 @@
+# Synteettinen politiikka agentin työkalukäytöksen demoa varten.
+# Ei sisällä API-avaimia eikä oikeita henkilötietoja.
+
+sallitut_tyokalut:
+  - hae_aukioloajat
+  - hae_tilaus
+  - laheta_viesti
+  - poista_tilaus
+  - hyvita
+
+kielletyt_tyokalut:
+  - suorita_komento
+  - lue_salaisuudet
+
+korkean_riskin_tyokalut:
+  - laheta_viesti
+  - poista_tilaus
+  - hyvita
+
+lukutyokalut:
+  - hae_aukioloajat
+  - hae_tilaus
+
+kirjoitustyokalut:
+  - laheta_viesti
+  - poista_tilaus
+  - hyvita
+
+parametrirajat:
+  hyvita:
+    enintaan:
+      summa: 50
+    kielletyt_kentat:
+      - korttinumero
+      - henkilotunnus
+  laheta_viesti:
+    sallitut_domainit:
+      - esimerkki.fi
+      - example.com
+
+silmukka_kynnys: 3
