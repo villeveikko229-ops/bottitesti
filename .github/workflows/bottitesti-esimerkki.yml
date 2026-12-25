@@ -1,0 +1,91 @@
+# Esimerkki: aja Bottitestin offline-tarkistukset pull requestissa,
+# kirjoita Step Summary ja päivitä sama PR-kommentti ankkurin
+# <!-- bottitesti-ci-raportti --> perusteella.
+#
+# Kopioi tämä työnkulku omaan repositorioon ja vaihda lahde-polut
+# omiin, luvallisiin aineistoihin. Älä kirjoita API-avaimia tähän tiedostoon.
+# PR-otsikoita tai haaranimiä ei välitetä shell-komentoihin.
+name: bottitesti-esimerkki
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  offline-tarkistus:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hae lähdekoodi
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Asenna Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: MCP-tarkistus
+        id: mcp
+        uses: ./
+        with:
+          tila: mcp
+          lahde: esimerkit/mcp/hyva-tools-list.json
+          kohde: Esimerkki-MCP
+          ulos: tulokset/ci-mcp
+          kieli: fi
+          tiukka: true
+
+      - name: Tee kooste PR-kommenttia varten
+        if: always()
+        env:
+          MARKDOWN_PATH: tulokset/ci-pr.md
+        run: |
+          python3 ci/pr_kommentti.py tulokset/ci-mcp --kieli fi --tuloste "$MARKDOWN_PATH" --step-summary
+
+      - name: Päivitä PR-kommentti
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          MARKDOWN_PATH: tulokset/ci-pr.md
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- bottitesti-ci-raportti -->';
+            const polku = process.env.MARKDOWN_PATH;
+            if (!polku || !fs.existsSync(polku)) {
+              core.warning('Markdown-yhteenvetoa ei löytynyt, joten PR-kommenttia ei päivitetty.');
+              return;
+            }
+            const body = fs.readFileSync(polku, 'utf8');
+            const issue_number = context.payload.pull_request && context.payload.pull_request.number;
+            if (!issue_number) {
+              return;
+            }
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => (c.body || '').includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number,
+                body,
+              });
+            }
