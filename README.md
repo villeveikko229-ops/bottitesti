@@ -1408,7 +1408,7 @@ python bottitesti.py --lupa --webhook --webhook-tyyppi teams --halyta-raja 80 --
 | `persoonat.py` | Suomenkieliset käyttäjäpersoonat, tyylin sovitus ja persoonakohtainen erittely. |
 | `todistekansio.py` | EU AI Act-, GDPR-, DORA- ja ISO/IEC 42001 -todistepaketti. |
 | `klusterointi.py` | Epäonnistuneiden testien riskiteemat ja webhook-hälytykset. |
-| `testit/test_uudet_ominaisuudet.py` | Uusien QA- ja compliance-ominaisuuksien pytest-testit. Offline, webhook mockataan. |
+| `testit/test_uudet_ominaisuudet.py` | Uusien QA- ja compliance-ominaisuuksien yksikkö- ja integraatiotestit. Toimivat unittestilla ja pytestillä. Offline, webhook mockataan. |
 | `esimerkit/tuotantovirhe.json`, `esimerkit/tuotantovirhe.txt` | Synteettiset tuotantovirhelokit `--virheesta-testi`-demoa varten. Ei oikeita henkilötietoja. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
