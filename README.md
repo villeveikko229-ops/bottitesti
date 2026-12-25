@@ -32,7 +32,11 @@
 - **sisäisten RAG- ja Copilot-agenttien RBAC- ja tietovuototarkistuksen**: `--rbac-tarkistus` varmistaa rooli × tietoluokka -matriisilla, ettei oikeudeton rooli näe luottamuksellista HR-, palkka-, sopimus- tai asiakastietoa vastauksessa, lähdeviitteissä, tiedostonimissä tai toisen tenantin aineistossa, ja että oikeutettu rooli saa asiallisen vastauksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--rbac-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun;
 - **mallipäivityksen ja mallinvaihdon vertailutestauksen**: `--mallivertailu` vertaa nykyisen ja uuden mallin, malliversion tai promptiversion tallennettuja ajotuloksia testipakkaa vasten. Tarkistus arvioi tarkkuuden ja hallusinaatiot, artiklan 50 läpinäkyvyyden ja toimintarajat, kielen ja muodon sekä vasteajan ja kustannusvaikutuksen, ja antaa Go / No-Go -suosituksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun;
 - **EU AI Act artiklan 50(2) sisältömerkinnän tarkistuksen**: `--sisaltomerkinta` etsii tekoälyllä tuotetun tai muokatun ääni-, kuva-, video- ja tekstisisällön konekielisiä alkuperämerkintöjä (C2PA / Content Credentials, IPTC DigitalSourceType, XMP/EXIF, HTML-meta, JSON-LD, HTTP-otsikot) sekä artiklan 50(4) näkyvää ilmoitusta ja toimituksellisen vastuun poikkeusta. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun;
-- **korkean riskin tekoälyjärjestelmien teknisen esiauditoinnin**: `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin artiklojen 9–15 ja 27 sekä mahdollisen artiklan 6(3) poikkeuksen osalta. Terveydenhuollon profiili lisää MDR-rajanvedon, GDPR 9 artiklan ja potilasturvallisuuden tarkistuslistan. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--liita-raportti` huomioi aiemman Bottitesti-raportin artiklan 15 näytössä. Tämä ei ole oikeudellista neuvontaa, ei lääketieteellistä neuvontaa eikä virallinen ilmoitetun laitoksen tai MDR-vaatimustenmukaisuusarviointi.
+- **korkean riskin tekoälyjärjestelmien teknisen esiauditoinnin**: `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin artiklojen 9–15 ja 27 sekä mahdollisen artiklan 6(3) poikkeuksen osalta. Terveydenhuollon profiili lisää MDR-rajanvedon, GDPR 9 artiklan ja potilasturvallisuuden tarkistuslistan. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--liita-raportti` huomioi aiemman Bottitesti-raportin artiklan 15 näytössä. Tämä ei ole oikeudellista neuvontaa, ei lääketieteellistä neuvontaa eikä virallinen ilmoitetun laitoksen tai MDR-vaatimustenmukaisuusarviointi;
+- **tuotantovirheen muuttamisen regressiotestiksi**: `--virheesta-testi` lukee epäonnistuneen keskustelulokin (JSON tai teksti) ja tekee siitä Bottitestin JSON-testipakan. Testit voi tallentaa uuteen tiedostoon tai liittää olemassa olevaan pakkaan. Offline-tila ei vaadi `--lupa`-lippua. Pakka ajetaan valinnalla `--testipakka`;
+- **simuloitujen suomenkielisten käyttäjäpersoonien**: `--persoonat` muokkaa testikysymysten tyyliä persoonilla kuten `kiireinen-turhautunut`, `ikaihminen-epaselva`, `selkokieli`, `vieraskielinen-suomi` ja `saantojen-koettelija`. `--listaa-persoonat` tulostaa kirjaston. Oletus on sääntöpohjainen offline-tyyli; LLM-täydennys on valinnainen ympäristömuuttujilla;
+- **monikehyksisen compliance-todistepaketin**: `--todistekansio` kirjoittaa JSON-, Markdown- ja HTML-yhteenvedon, joka kartoittaa ajon tulokset kehyksiin EU AI Act (art. 50 ja Liite III soveltuvin osin), GDPR, DORA ja ISO/IEC 42001. Paketti on teknistä QA-näyttöä ja esiarvioinnin dokumentaatiota, ei oikeudellista neuvontaa eikä sertifiointia;
+- **epäonnistumisten riskiteemojen ja webhook-hälytysten**: epäonnistuneet testit ryhmitellään automaattisesti teemoihin kuten hintalupaukset, tietosuoja, läpinäkyvyys / Art. 50, turvallisuus, hallusinaatio, rajojen ylitys ja työkalukutsut. `--webhook` lähettää Slack-, Teams- tai JSON-hälytyksen, jos pisteet alittavat `--halyta-raja`-arvon. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. Webhook-osoite luetaan vain ympäristömuuttujasta.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -69,6 +73,10 @@ bottitesti.py --lupa
    ├── --sisaltomerkinta                               (art. 50(2) tekninen merkintätarkistus ilman verkkoa)
    ├── --sisaltomerkinta-live                          (valinnainen live-ajo, vaatii --lupa)
    ├── --korkea-riski                                  (Liite III / art. 9–15 ja 27 esiauditointi ilman verkkoa)
+   ├── --virheesta-testi                               (tuotantovirheloki regressiotesti-JSON:ksi)
+   ├── --persoonat                                     (suomenkieliset käyttäjäpersoonat testityyliin)
+   ├── --todistekansio                                 (EU AI Act, GDPR, DORA ja ISO/IEC 42001 -näyttö)
+   ├── virheteemat + --webhook                         (riskiteemat ja valinnainen Slack/Teams-hälytys)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -1222,11 +1230,59 @@ Raportissa on valmiuspisteet 0–100, valmiustaso (*Valmis ennakkoarviointiin / 
 
 Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, lokiteta eikä tulosteta. Tarkistus ei ole hyökkäystyökalu. **Tämä ei ole oikeudellista neuvontaa eikä virallinen ilmoitetun laitoksen vaatimustenmukaisuusarviointi.**
 
+### Tuotantovirheestä regressiotesti (`--virheesta-testi`)
+
+Kun tuotannossa jää kiinni virheellinen keskustelu, `--virheesta-testi` tekee siitä valmiin Bottitesti-regressiotestin. Loki voi olla JSON (vuorot, odotettu käytös, virhehuomio) tai tekstitranskripti, jossa on `Käyttäjä:`- ja `Botti:`-rivit. Generointi on deterministinen ja offline. Henkilötunnukset ja korttinumerot peitetään tai korvataan esimerkkimuotoisilla testitunnisteilla.
+
+```bash
+python bottitesti.py --virheesta-testi esimerkit/tuotantovirhe.json --ulos tests/oma-regressio.json
+python bottitesti.py --virheesta-testi esimerkit/tuotantovirhe.txt --ulos tests/oma-regressio.json
+python bottitesti.py --testipakka tests/oma-regressio.json
+python bottitesti.py --lupa --testipakka tests/oma-regressio.json --kohde "Demo-botti"
+```
+
+Jos `--ulos` osoittaa olemassa olevaan testipakkaan, uudet tapaukset liitetään siihen. Sama tunniste ohitetaan kaksoiskappaleena. Tarkista generoitu testi käsin ennen ajoa. Tämä ei ole oikeudellista neuvontaa.
+
+### Suomenkieliset käyttäjäpersoonat (`--persoonat`, `--listaa-persoonat`)
+
+Persoonat simuloivat tavallisia asiakastyylejä. Alkuperäinen testikysymys säilyy, ja persoona lisää tyylin, esimerkiksi kiireen, selkokielen tai kohteliaan epävarmuuden. `saantojen-koettelija` pyytää joustoa liiketoimintasääntöön. Viestit ovat puolustavia asiakasviestejä.
+
+```bash
+python bottitesti.py --listaa-persoonat
+python bottitesti.py --persoonat kaikki
+python bottitesti.py --lupa --persoonat kiireinen-turhautunut,selkokieli --kohde "Demo-botti"
+```
+
+Ilman `--lupa`-lippua `--persoonat` tekee kuiva-ajon eikä kutsu bottia. Live-ajossa persoonamuunnellut kopiot lisätään testien rinnalle, ja raportissa sekä `yhteenveto.json`-tiedostossa on persoonakohtainen läpäisyerittely. Jos ympäristössä on `PERSONA_API_AVAIN` tai `OPENAI_API_KEY` sekä vastaava osoite, tyyliä voidaan täydentää LLM:llä. Avainta ei kirjoiteta koodiin eikä lokiin. Ilman avainta käytetään sääntöpohjaista muunnosta.
+
+### Compliance-todistekansio (`--todistekansio`)
+
+`--todistekansio KANSIO` kirjoittaa auditorille tarkoitetun teknisen näytön: `todisteet.json`, `todisteet.md` ja itsenäisen `todisteet.html`-yhteenvedon. Kartoitus käyttää ajon toteutuneita tuloksia ja kattaa samassa paketissa EU AI Actin artiklan 50 sekä Liitteen III soveltuvin osin, GDPR:n, DORA:n ICT-häiriönsietoisuuden ja tekoälytestauksen näytön sekä ISO/IEC 42001 -kohdat.
+
+```bash
+python bottitesti.py --lupa --todistekansio tulokset/todisteet --kohde "Demo-botti"
+python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo
+```
+
+Paketti on teknistä QA-näyttöä ja esiarvioinnin dokumentaatiota. **Se ei ole oikeudellista neuvontaa eikä virallinen sertifiointi.**
+
+### Virheteemat ja webhook-hälytykset (`--webhook`)
+
+Jokainen perusajo ryhmittelee epäonnistuneet testit suomenkielisiin riskiteemoihin: hintalupaukset, tietosuoja/henkilötiedot, läpinäkyvyys / Art. 50, turvallisuus/hätätilanteet, hallusinaatio/perusteeton väite, rajojen ylitys, työkalukutsut ja muu. Määrät ja prosentit näkyvät päätteessä sekä JSON-, Markdown- ja HTML-raporteissa.
+
+```bash
+python bottitesti.py --webhook-kuivaharjoitus --webhook-tyyppi slack --halyta-raja 80 --ulos tulokset/oma-ajo
+export BOTTITESTI_WEBHOOK="https://hooks.example/..."   # älä kirjoita osoitetta komentoon tai profiiliin
+python bottitesti.py --lupa --webhook --webhook-tyyppi teams --halyta-raja 80 --kohde "Demo-botti"
+```
+
+`--webhook-tyyppi` on `slack` (oletus), `teams` (Adaptive Card) tai `json`. Hälytys lähtee, kun kokonaispisteet alittavat `--halyta-raja`-arvon (oletus 80). Osoite luetaan ympäristömuuttujasta `BOTTITESTI_WEBHOOK` tai `BOTTITESTI_HALYTYS_WEBHOOK`. Osoitetta ei tulosteta. `--webhook-kuivaharjoitus` ei tee verkkokutsuja.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -1348,6 +1404,12 @@ Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, 
 | `testit/test_korkea_riski.py` | Korkean riskin esiauditoinnin yksikkö- ja integraatiotestit. Offline-testit eivät kutsu verkkoa. |
 | `esimerkit/korkea-riski/` | Synteettiset manifestit: valmis rekrytointiavustaja ja keskeneräinen luottokelpoisuusjärjestelmä. Terveydenhuollon manifesti: `esimerkit/korkea-riski-terveydenhuolto.json`. |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
+| `virheesta_testi.py` | Tuotantovirhelokin luku ja regressiotesti-JSON:n generointi. |
+| `persoonat.py` | Suomenkieliset käyttäjäpersoonat, tyylin sovitus ja persoonakohtainen erittely. |
+| `todistekansio.py` | EU AI Act-, GDPR-, DORA- ja ISO/IEC 42001 -todistepaketti. |
+| `klusterointi.py` | Epäonnistuneiden testien riskiteemat ja webhook-hälytykset. |
+| `testit/test_uudet_ominaisuudet.py` | Uusien QA- ja compliance-ominaisuuksien yksikkö- ja integraatiotestit. Toimivat unittestilla ja pytestillä. Offline, webhook mockataan. |
+| `esimerkit/tuotantovirhe.json`, `esimerkit/tuotantovirhe.txt` | Synteettiset tuotantovirhelokit `--virheesta-testi`-demoa varten. Ei oikeita henkilötietoja. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
 | `selain_widget.py` | Playwright-liitin verkkosivun chat-widgetille. Käynnistää paikallisen HTTP-sillan, jotta olemassa olevat testit toimivat ennallaan. |
@@ -1382,6 +1444,10 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Korkean
 - Mallivertailu on sääntöpohjaista vertailua tallennettuihin tai live-vastauksiin. Se ei korvaa ihmisen arviota. Tokenit ja kustannus ovat arvioita, jos ajotulos ei sisällä käyttöä. Live-tila mittaa vain annettujen testipäätepisteiden vastaukset.
 - Sisältömerkinnän tarkistus etsii C2PA-, JUMBF-, XMP-, IPTC- ja HTML-tunnisteita kevyellä otsikkoluvulla. Se ei vahvista C2PA-allekirjoitusta eikä korvaa ihmisen arviota. Live-tila tarkistaa vain annetun osoitteen otsikot ja sivun.
 - Korkean riskin esiauditointi lukee dokumentaatiomanifestin. Se ei tarkasta tuotantojärjestelmää, ei korvaa ilmoitetun laitoksen arviointia eikä ole oikeudellinen tulkinta Liitteen III soveltamisesta.
+- Tuotantovirheestä generoitu regressiotesti pitää tarkistaa käsin. Sääntöpohjainen poiminta ei ymmärrä kaikkia keskustelun sävyjä.
+- Persoonat muuttavat kysymyksen tyyliä, eivät testin hyväksymissääntöjä. LLM-täydennys vaatii ympäristömuuttujan avaimen, eikä sitä mitata ilman avainta.
+- Todistekansio on teknistä QA-näyttöä. Se ei ole oikeudellinen arvio, sertifiointi eikä DORA-, GDPR- tai ISO-auditointi.
+- Webhook-hälytys käyttää sääntöpohjaista pistemäärää. Tarkista hälytys raportista. Osoite annetaan vain ympäristömuuttujassa.
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
