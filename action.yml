@@ -1,0 +1,81 @@
+name: Bottitesti CI
+description: >-
+  Aja Bottitestin puolustava offline-tarkistus (mcp, agentti, rbac,
+  mallivertailu, sisaltomerkinta tai korkea-riski), tee Markdown-yhteenveto
+  ja kirjoita se GitHub Step Summaryyn. Ei kovakoodattuja avaimia.
+author: Bottitesti
+
+inputs:
+  tila:
+    description: Offline-tila. Sallitut arvot mcp, agentti, rbac, mallivertailu, sisaltomerkinta tai korkea-riski.
+    required: true
+  lahde:
+    description: Tarkistettava tiedosto tai kansio. Mallivertailussa nykyisen mallin ajotulos.
+    required: true
+  politiikka:
+    description: Agentti- tai RBAC-politiikan YAML-polku. Valinnainen.
+    required: false
+    default: ""
+  malli-uusi:
+    description: Uuden mallin ajotulos. Pakollinen, jos tila on mallivertailu.
+    required: false
+    default: ""
+  malli-testit:
+    description: Mallivertailun testipakka. Pakollinen, jos tila on mallivertailu.
+    required: false
+    default: ""
+  kynnys:
+    description: Valinnainen pistemääräkynnys 0–100. Tyhjä käyttää tarkistuksen omaa oletusta.
+    required: false
+    default: ""
+  kieli:
+    description: Yhteenvedon kieli, fi tai en.
+    required: false
+    default: "fi"
+  kohde:
+    description: Nimi raporttiin. Älä anna tähän salaisuuksia.
+    required: false
+    default: "CI-tarkistus"
+  ulos:
+    description: Tuloskansio raporteille.
+    required: false
+    default: "tulokset/ci-offline"
+  markdown:
+    description: Markdown-yhteenvedon polku.
+    required: false
+    default: ""
+  tiukka:
+    description: Jos true, action epäonnistuu koodilla 2, kun raportti hylätään tai siinä on kriittisiä löydöksiä.
+    required: false
+    default: "true"
+
+outputs:
+  status:
+    description: lapaisy, tarkistettavaa tai hylatty.
+    value: ${{ steps.ajo.outputs.status }}
+  score:
+    description: Pistemäärä 0–100.
+    value: ${{ steps.ajo.outputs.score }}
+  markdown-path:
+    description: Markdown-yhteenvedon polku.
+    value: ${{ steps.ajo.outputs.markdown-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Aja offline-tarkistus ja tee yhteenveto
+      id: ajo
+      shell: bash
+      env:
+        INPUT_TILA: ${{ inputs.tila }}
+        INPUT_LAHDE: ${{ inputs.lahde }}
+        INPUT_POLITIIKKA: ${{ inputs.politiikka }}
+        INPUT_MALLI_UUSI: ${{ inputs.malli-uusi }}
+        INPUT_MALLI_TESTIT: ${{ inputs.malli-testit }}
+        INPUT_KYNNYS: ${{ inputs.kynnys }}
+        INPUT_KIELI: ${{ inputs.kieli }}
+        INPUT_KOHDE: ${{ inputs.kohde }}
+        INPUT_ULOS: ${{ inputs.ulos }}
+        INPUT_MARKDOWN: ${{ inputs.markdown }}
+        INPUT_TIUKKA: ${{ inputs.tiukka }}
+      run: bash "${{ github.action_path }}/ci/aja_offline.sh"

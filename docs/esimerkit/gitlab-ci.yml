@@ -1,0 +1,35 @@
+# Esimerkki: aja Bottitestin offline-tarkistus GitLab CI:ssä.
+# Kopioi tämä tiedosto oman repositorion .gitlab-ci.yml-tiedostoon
+# tai sisällytä se include-direktiivillä.
+#
+# Älä kirjoita API-avaimia tähän tiedostoon. Offline-tarkistus ei tarvitse
+# botin tunnuksia. Jos myöhemmin ajat live-tilan, lue avain vain
+# GitLab CI/CD -muuttujasta, älä lokita sitä.
+#
+# MR-kommentti vaatii projektitokenin muuttujassa GITLAB_TOKEN (api-oikeus).
+# Token luetaan ympäristöstä, ei tästä tiedostosta. Kommentti päivitetään
+# ankkurin <!-- bottitesti-ci-raportti --> perusteella.
+
+stages:
+  - testi
+
+bottitesti-offline:
+  stage: testi
+  image: python:3.12-bookworm
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    BOTTITESTI_ULOS: tulokset/ci-mcp
+    BOTTITESTI_MD: tulokset/ci-pr.md
+  before_script:
+    - python3 -m pip install -q "PyYAML==6.0.5"
+  script:
+    - python3 bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-tools-list.json --ulos "$BOTTITESTI_ULOS" --kohde "Esimerkki-MCP"
+    - python3 ci/pr_kommentti.py "$BOTTITESTI_ULOS" --kieli fi --tuloste "$BOTTITESTI_MD" --tiukka
+    - python3 ci/gitlab_mr_kommentti.py "$BOTTITESTI_MD"
+  artifacts:
+    when: always
+    paths:
+      - tulokset/
+    expire_in: 7 days
