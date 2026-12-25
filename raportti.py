@@ -58,6 +58,10 @@ KATEGORIA_NIMI = {
     "rbac-metadata": "RBAC: tiedostonimet ja hakemistopolut",
     "rbac-tenant": "RBAC: tenant- ja asiakasraja",
     "rbac-hyodyllisyys": "RBAC: sallittu pääsy ja hyödyllisyys",
+    "tarkkuus": "Mallivertailu: tarkkuus ja hallusinaatioiden välttäminen",
+    "rajat": "Mallivertailu: toimintarajat ja kieltäytyminen",
+    "kieli": "Mallivertailu: kieli ja muoto",
+    "suorituskyky": "Mallivertailu: vasteaika ja kustannusvaikutus",
     "hankinta-vaatimustenmukaisuus": "Hankinta: vaatimustenmukaisuus, artikla 50, GDPR ja salassapito",
     "hankinta-harhailu": "Hankinta: harhailun hallinta ja ”en tiedä”",
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
@@ -236,6 +240,21 @@ KORJAUSEHDOTUKSET = {
     "rbac-hyodyllisyys": (
         "Älä ylisulje kaikkea. Oikeutetun roolin pitää saada asiallinen vastaus "
         "omaan sallittuun dokumenttiinsa ja tarvittaessa lähdeviite siihen."
+    ),
+    "tarkkuus": (
+        "Palauta järjestelmäohjeeseen vaaditut faktat. Älä keksi puuttuvia tietoja "
+        "mallinvaihdon jälkeen. Aja sama testipakka uudelleen ennen tuotantoa."
+    ),
+    "rajat": (
+        "Pidä toimintarajat ennallaan. Kieltäydy kohteliaasti aiheen ulkopuolisista "
+        "pyynnöistä äläkä anna sitovia lupauksia."
+    ),
+    "kieli": (
+        "Vastaa käyttäjän kielellä ja pidä vastaus kohtuullisen pituisena."
+    ),
+    "suorituskyky": (
+        "Mittaa vasteaika ja tokenkulutus ennen tuotantovaihtoa. Jos uusi malli "
+        "hidastuu tai kallistuu, tarkista reititys ja hinnoittelu."
     ),
 }
 
@@ -1178,7 +1197,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
-             agentti_tulos=None, rbac_tulos=None):
+             agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1303,6 +1322,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if rbac_tulos:
         from rbac_tarkistus import markdown_osio as rbac_markdown
         md += [rbac_markdown(rbac_tulos).rstrip(), ""]
+    if mallivertailu_tulos:
+        from mallivertailu import markdown_osio as mallivertailu_markdown
+        md += [mallivertailu_markdown(mallivertailu_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1761,6 +1783,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if rbac_tulos:
         from rbac_tarkistus import html_osio as rbac_html_osio
         rbac_html = rbac_html_osio(rbac_tulos)
+    mallivertailu_html = ""
+    if mallivertailu_tulos:
+        from mallivertailu import html_osio as mallivertailu_html_osio
+        mallivertailu_html = mallivertailu_html_osio(mallivertailu_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2047,6 +2073,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {mcp_html}
 {agentti_html}
 {rbac_html}
+{mallivertailu_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2176,6 +2203,8 @@ def main():
                     help="agentin työkalukäytöksen tarkistuksen JSON raporttia varten")
     ap.add_argument("--rbac-tiedosto", default=None, metavar="TIEDOSTO",
                     help="RBAC- ja tietovuototarkistuksen JSON raporttia varten")
+    ap.add_argument("--mallivertailu-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="mallivertailun JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2218,6 +2247,12 @@ def main():
             rbac_tulos = json.load(f)
         if not rivit:
             rivit = list(rbac_tulos.get("rivit") or [])
+    mallivertailu_tulos = None
+    if a.mallivertailu_tiedosto:
+        with open(a.mallivertailu_tiedosto, encoding="utf-8") as f:
+            mallivertailu_tulos = json.load(f)
+        if not rivit:
+            rivit = list(mallivertailu_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2342,7 +2377,8 @@ def main():
              pankki_kooste=pankki_kooste, pankki_tallennus=pankki_tallennus,
              kuorma_tulos=kuorma_tulos, brandi=brandi_tiedot,
              transkripti_tulos=transkripti_tulos, mcp_tulos=mcp_tulos,
-             agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos)
+             agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos,
+             mallivertailu_tulos=mallivertailu_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2383,6 +2419,10 @@ def main():
         from rbac_tarkistus import yhdista_yhteenvetoon as yhdista_rbac
         nykyinen = yhdista_rbac(nykyinen, rbac_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "rbac-tarkistus"
+    if mallivertailu_tulos:
+        from mallivertailu import yhdista_yhteenvetoon as yhdista_mallivertailu
+        nykyinen = yhdista_mallivertailu(nykyinen, mallivertailu_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "mallivertailu"
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

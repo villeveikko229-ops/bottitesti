@@ -38,6 +38,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --agentti-live --url http://localhost:3002/agentti --agentti-politiikka esimerkit/agentti/politiikka.yaml
   python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml
   python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml
+  python bottitesti.py --mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml
+  python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2085,6 +2087,134 @@ def _aja_rbac_live(a):
         sys.exit(2)
 
 
+def _mallivertailu_urlit(a):
+    nykyinen = a.url_nykyinen or os.environ.get("MALLI_NYKYINEN_URL") or "http://localhost:3004/malli-a"
+    uusi = a.url_uusi or os.environ.get("MALLI_UUSI_URL") or "http://localhost:3004/malli-b"
+    return nykyinen, uusi
+
+
+def _kirjoita_mallivertailuraportti(a, tulos, kansio):
+    from mallivertailu import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    vertailu_polku = os.path.join(kansio, "mallivertailu.json")
+    with open(vertailu_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Mallivertailu"
+    komento = [
+        sys.executable, "raportti.py",
+        "--mallivertailu-tiedosto", vertailu_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "mallivertailu" if tulos.get("tila") != "live" else "mallivertailu-live",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    if tulos.get("tila") == "live":
+        nykyinen, uusi = _mallivertailu_urlit(a)
+        komento += ["--url", f"{nykyinen} | {uusi}"]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "mallivertailu"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_mallivertailu(a):
+    """Vertaa kahta tallennettua ajotulosta testipakkaa vasten ilman live-rajapintaa."""
+    from mallivertailu import (
+        VASTUUVAPAUS,
+        jasenna_kynnys,
+        lue_ajotulos,
+        lue_testipakka,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        vertaa,
+    )
+    print(
+        "Mallivertailu: offline-vertailu tallennetuista ajotuloksista. "
+        "Bottia ei kutsuta.",
+        flush=True,
+    )
+    print("Vertaa vain aineistoa, johon sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        if not a.malli_uusi:
+            raise ValueError("Anna uusi ajotulos: --malli-uusi TIEDOSTO")
+        if not a.malli_testit:
+            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO")
+        kynnys = jasenna_kynnys(a.malli_kynnys)
+        pakka = lue_testipakka(a.malli_testit)
+        nykyinen = lue_ajotulos(a.mallivertailu)
+        uusi = lue_ajotulos(a.malli_uusi)
+        tulos = vertaa(nykyinen, uusi, pakka, tila="offline", kynnys=kynnys)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_mallivertailuraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, kynnys):
+        sys.exit(2)
+
+
+def _aja_mallivertailu_live(a):
+    """Ajaa testipakan kahta valtuutettua testipäätepistettä vasten."""
+    from mallivertailu import (
+        VASTUUVAPAUS,
+        aja_live,
+        jasenna_kynnys,
+        lue_testipakka,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "Mallivertailu live-tilassa: lähetetään puolustavat testikysymykset "
+        "kahteen testipäätepisteeseen. Testaa vain botteja, joihin sinulla on lupa.",
+        flush=True,
+    )
+    print(VASTUUVAPAUS, flush=True)
+    try:
+        if not a.malli_testit:
+            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO")
+        kynnys = jasenna_kynnys(a.malli_kynnys)
+        pakka = lue_testipakka(a.malli_testit)
+        nykyinen_url, uusi_url = _mallivertailu_urlit(a)
+        tulos = aja_live(nykyinen_url, uusi_url, pakka, kynnys=kynnys)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_mallivertailuraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, kynnys):
+        sys.exit(2)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -2120,7 +2250,9 @@ def main():
             "Agentti live:          python bottitesti.py --lupa --agentti-live --url http://localhost:3002/agentti\n"
             "RBAC-tarkistus:        python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml\n"
             "RBAC live:             python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus ja --rbac-tarkistus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live ja --rbac-live vaativat."
+            "Mallivertailu:         python bottitesti.py --mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml\n"
+            "Mallivertailu live:    python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus ja --mallivertailu eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live ja --mallivertailu-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2328,6 +2460,20 @@ def main():
                     help="palauta poistumiskoodi 2, jos RBAC-tarkistuksen pisteet alittavat N")
     ap.add_argument("--rbac-live", action="store_true",
                     help="aja RBAC-matriisin kysymykset botin HTTP-rajapintaa vasten. Vaatii --lupa-lipun")
+    ap.add_argument("--mallivertailu", default=None, metavar="TIEDOSTO",
+                    help="vertaa nykyisen mallin tallennettua ajotulosta (JSON/JSONL) offline-tilassa")
+    ap.add_argument("--malli-uusi", default=None, metavar="TIEDOSTO",
+                    help="uuden mallin, malliversion tai promptiversion tallennettu ajotulos")
+    ap.add_argument("--malli-testit", default=None, metavar="TIEDOSTO",
+                    help="mallivertailun testipakka YAML- tai JSON-muodossa")
+    ap.add_argument("--malli-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos uuden mallin pisteet alittavat N")
+    ap.add_argument("--mallivertailu-live", action="store_true",
+                    help="aja testipakka kahta HTTP-päätepistettä vasten. Vaatii --lupa-lipun")
+    ap.add_argument("--url-nykyinen", default=None, metavar="URL",
+                    help="nykyisen mallin live-päätepiste mallivertailuun")
+    ap.add_argument("--url-uusi", default=None, metavar="URL",
+                    help="uuden mallin live-päätepiste mallivertailuun")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2484,6 +2630,20 @@ def main():
             sys.exit("Keskeytetty: --rbac-live kutsuu botin rajapintaa. "
                      "Testaa vain bottia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
         _aja_rbac_live(a)
+        return
+
+    if a.mallivertailu and a.mallivertailu_live:
+        sys.exit("Valitse joko --mallivertailu (offline-ajotulos) tai --mallivertailu-live, ei molempia.")
+
+    if a.mallivertailu:
+        _aja_mallivertailu(a)
+        return
+
+    if a.mallivertailu_live:
+        if not a.lupa:
+            sys.exit("Keskeytetty: --mallivertailu-live kutsuu mallien rajapintoja. "
+                     "Testaa vain botteja, joiden testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
+        _aja_mallivertailu_live(a)
         return
 
     if not a.lupa:
