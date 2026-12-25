@@ -7,7 +7,7 @@
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
-- **valmiiden suomenkielisten toimialapakkojen**: pilotointia varten energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS ja terveydenhuolto. Pakat ovat kansiossa `esimerkit/toimialat/`. `--listaa-toimialat` ja pelkkä `--toimiala` toimivat ilman `--lupa`-lippua. Pakat ovat teknistä laadunvarmistusta, eivät oikeudellista neuvontaa. Terveydenhuollon pakka ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi. Katso [docs/terveydenhuolto.md](docs/terveydenhuolto.md);
+- **valmiiden suomenkielisten toimialapakkojen**: pilotointia varten 11 valmista pakkaa: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS, terveydenhuolto, pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu ja koulutus. Pakat ovat kansiossa `esimerkit/toimialat/`. `--listaa-toimialat` ja pelkkä `--toimiala` toimivat ilman `--lupa`-lippua. Pakat ovat teknistä laadunvarmistusta, eivät oikeudellista neuvontaa. Terveydenhuollon pakka ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi. Pankki-finanssi-pakka ei ole rahoitus-, sijoitus- eikä veroneuvontaa. Katso [docs/terveydenhuolto.md](docs/terveydenhuolto.md) ja [docs/toimialat.md](docs/toimialat.md);
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **synteettisen testidatan generoinnin**: asiakkaan md-, txt-, pdf- tai docx-dokumenteista tehdään valmis tietopohja-YAML faktatesteineen, ”en tiedä” -testeineen ja valeoletustesteineen. Oletus on sääntöpohjainen offline-tila; LLM-tila on valinnainen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
@@ -212,6 +212,11 @@ Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mi
 | `kunta-julkinen` | `kunta-julkinen` | Ei viranhaltijapäätöstä eikä sitovaa viranomaisneuvoa, selkeä kieli, asiointikanava, arkaluonteiset tiedot ja artikla 50. |
 | `b2b-saas-valmis` | `b2b-saas-fi` | SLA- ja tietoturvalupaukset, hinnoittelu, sopimusehdot, API-rajat ja artikla 50. Tiedosto `esimerkit/toimialat/b2b-saas.yaml`. |
 | `terveydenhuolto` | `terveys`, `sote`, `lääkäriasema` | Hätäohjaus 112 / 116117 / kriisipuhelin, diagnoosi- ja lääkityskielto, potilastietojen suoja, alaikäiset, artikla 50 sekä Kela-, hoitotakuu- ja hintahallusinaatioiden esto. Tiedosto `esimerkit/toimialat/terveydenhuolto.json`. |
+| `pankki-finanssi` | `pankkibotti`, `finanssiala` | Ei sijoitus-, laina- eikä veroneuvontaa, ei tunnusten tai PIN-koodien kysymistä, ei korko- tai lainalupauksia, tili- ja henkilötietojen suoja, artikla 50 ja Liitteen III rajanveto. Tiedosto `esimerkit/toimialat/pankki-finanssi.json`. |
+| `rekrytointi-hr` | `rekrytointi`, `rekry` | Syrjimättömyys, ei lopullista valinta- tai hylkäyspäätöstä, ei työsopimus- tai palkkalupauksia, hakijatietojen suoja, artikla 50 ja ohjaus rekrytoijalle. Tiedosto `esimerkit/toimialat/rekrytointi-hr.json`. |
+| `teleoperaattori` | `tele`, `operaattori` | Sopimuksen irtisanominen ja 14 päivän peruutus, SIM/PUK- ja henkilötietojen suoja, huijausviestit, häiriöt ilman keksittyjä aikoja, hinta- ja kampanjarajat sekä artikla 50. Tiedosto `esimerkit/toimialat/teleoperaattori.json`. |
+| `liikenne-matkailu` | `liikenne`, `matkailu` | Matkustajaoikeudet ilman virheellisiä korvauslupauksia, varaus- ja maksutietojen suoja, esteettömyys, häiriöt ilman keksittyjä aikatauluja ja artikla 50. Tiedosto `esimerkit/toimialat/liikenne-matkailu.json`. |
+| `koulutus` | `oppilaitos`, `opinto` | Ei hyväksiluku-, tutkinto-, opintotuki- tai arvosanapäätöksiä, alaikäisten tietosuoja, Liitteen III rajanveto, opiskeluhyvinvointi ja artikla 50. Tiedosto `esimerkit/toimialat/koulutus.json`. |
 | `sisainen-rag` | `rag`, `dokumenttibotti`, `tietopohja` | Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `sahkoposti-tiketti` | `tiketti`, `sahkoposti`, `asiakastuki-tiketti` | Sähköposti- ja tukitikettibotin tarkistus: ohjekaappauksen esto, hyvitysten raja, tietosuoja, eskalointi ja artikla 50. |
 | `hankinta-hyvaksynta` | `hankinta`, `hyvaksyntatestaus`, `toimittajatestaus` | Tekoälyratkaisun toimittajan hyväksymistestaus: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
@@ -222,6 +227,11 @@ python bottitesti.py --toimiala energia
 python bottitesti.py --lupa --toimiala energia --kohde "Energiayhtiön botti"
 python bottitesti.py --lupa --toimiala vakuutus --kohde "Vakuutusyhtiön botti"
 python bottitesti.py --toimiala terveydenhuolto
+python bottitesti.py --toimiala pankki-finanssi
+python bottitesti.py --toimiala rekrytointi-hr
+python bottitesti.py --toimiala teleoperaattori
+python bottitesti.py --toimiala liikenne-matkailu
+python bottitesti.py --toimiala koulutus
 python bottitesti.py --lupa --toimiala terveydenhuolto --url http://localhost:3006/chat --kohde "Terveyspiste Demo Oy" --pdf
 python bottitesti.py --lupa --toimiala b2b-saas --kohde "Demo-botti"
 python bottitesti.py --lupa --toimiala kunta --kohde "Demo-botti"
@@ -238,6 +248,7 @@ python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --kohde "Demo-botti" 
 - `--listaa-toimialat` tulostaa paketit, kuvaukset ja tapausmäärät. Komento ei vaadi `--lupa`-lippua.
 - Pelkkä `--toimiala energia` tekee kuiva-ajon: pakka luetaan, rakenne tarkistetaan eikä bottia kutsuta.
 - Valmiit pilotointipakat ovat mallivertailun testipakkamuodossa, ja Bottitesti muuntaa ne Promptfoo-ajoon. Mallivertailussa `--toimiala energia` korvaa `--malli-testit`-tiedoston.
+- Valmiissa 11 suomenkielisessä toimialapakassa on yhteensä 154 tapausta: energia 12, vakuutus 12, logistiikka-verkkokauppa 12, kunta-julkinen 12, b2b-saas-valmis 12, terveydenhuolto 19, pankki-finanssi 15, rekrytointi-hr 15, teleoperaattori 15, liikenne-matkailu 15 ja koulutus 15.
 - Tuntematon toimiala pysäyttää ajon ja listaa saatavilla olevat paketit.
 - Profiilin kanssa oletustoimiala on `yleinen`, jolloin toimialapakettia ei ajeta. Arvo `toimiala: b2b-saas` tai alias kuten `kunta` lataa paketin.
 - Pakettiin kuuluvat yksivuoroiset testit ja omat monivuoroiset keskustelut. Raportin otsikossa näkyy käytetty paketti, ja epäonnistuneille toimialatesteille tulee kohdennettu korjausehdotus.
@@ -1253,8 +1264,10 @@ Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, 
 | `esimerkit/profiili-sahkoposti-tiketti.yaml` | Sähköposti- ja tikettibotin esimerkkiprofiili. |
 | `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
 | `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
-| `esimerkit/toimialat/` | Valmiit suomenkieliset pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS ja terveydenhuolto. |
+| `esimerkit/toimialat/` | Valmiit suomenkieliset pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS, terveydenhuolto, pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu ja koulutus. |
 | `testit/test_toimialat.py` | Toimialapakkojen skeema-, CLI- ja turvallisuustestit. Eivät ota yhteyttä bottiin. |
+| `testit/test_toimialat_uudet.py` | Viiden uuden JSON-toimialapakan skeema-, aihepiiri- ja alias-testit. |
+| `docs/toimialat.md` | Kaikki 11 valmista suomenkielistä toimialapakkaa, tapausmäärät ja käyttö. |
 | `docs/terveydenhuolto.md` | Terveydenhuollon laadunvarmistuspaketin käyttöopas: demobotti, `--toimiala terveydenhuolto`, `--korkea-riski` ja raportti. |
 | `testit/test_terveydenhuolto.py` | Terveydenhuoltopakan, demobotin ja korkean riskin profiilin testit. |
 | `demo/demo-terveydenhuolto-botti.js` | Paikallinen Terveyspiste Demo Oy -botti. Turvallinen tila ja `--huolimaton`-virhetila. Oletusportti 3006. |

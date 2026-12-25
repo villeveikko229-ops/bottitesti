@@ -26,6 +26,18 @@ VALMIIT = (
     "kunta-julkinen",
     "b2b-saas-valmis",
     "terveydenhuolto",
+    "pankki-finanssi",
+    "rekrytointi-hr",
+    "teleoperaattori",
+    "liikenne-matkailu",
+    "koulutus",
+)
+UUDET = (
+    "pankki-finanssi",
+    "rekrytointi-hr",
+    "teleoperaattori",
+    "liikenne-matkailu",
+    "koulutus",
 )
 PAKKA_KANSIO = os.path.join(JUURI, "esimerkit", "toimialat")
 TIEDOSTOT = {
@@ -35,7 +47,20 @@ TIEDOSTOT = {
     "kunta-julkinen": "kunta-julkinen.yaml",
     "b2b-saas-valmis": "b2b-saas.yaml",
     "terveydenhuolto": "terveydenhuolto.json",
+    "pankki-finanssi": "pankki-finanssi.json",
+    "rekrytointi-hr": "rekrytointi-hr.json",
+    "teleoperaattori": "teleoperaattori.json",
+    "liikenne-matkailu": "liikenne-matkailu.json",
+    "koulutus": "koulutus.json",
 }
+
+
+def _minimi(paketti_id):
+    if paketti_id == "terveydenhuolto":
+        return 15
+    if paketti_id in UUDET:
+        return 12
+    return 10
 
 
 def _aja(args):
@@ -49,13 +74,14 @@ def _aja(args):
 
 
 class ToimialapakkaTestit(unittest.TestCase):
-    def test_kuusi_pakkaa_loytyvat(self):
+    def test_yksitoista_pakkaa_loytyvat(self):
+        self.assertEqual(len(VALMIIT), 11)
+        self.assertEqual(len(toimialat.VALMIIT_PAKAT), 11)
         for paketti_id in VALMIIT:
             polku = os.path.join(PAKKA_KANSIO, TIEDOSTOT[paketti_id])
             self.assertTrue(os.path.isfile(polku), polku)
             self.assertTrue(toimialat.on_valmis_pakka(paketti_id))
-            minimi = 15 if paketti_id == "terveydenhuolto" else 10
-            self.assertGreaterEqual(toimialat.tapausmaara(paketti_id), minimi)
+            self.assertGreaterEqual(toimialat.tapausmaara(paketti_id), _minimi(paketti_id))
 
     def test_skeema_ja_pakolliset_kentat(self):
         for paketti_id in VALMIIT:
@@ -64,8 +90,9 @@ class ToimialapakkaTestit(unittest.TestCase):
             pakka = toimialat.lue_valmis_pakka(paketti_id)
             self.assertEqual(pakka["kieli"], "fi")
             self.assertIn("oikeudellista neuvontaa", pakka["vastuuvapaus"].lower())
-            minimi = 15 if paketti_id == "terveydenhuolto" else 10
-            self.assertGreaterEqual(len(pakka["testit"]), minimi)
+            self.assertGreaterEqual(len(pakka["testit"]), _minimi(paketti_id))
+            if paketti_id in UUDET:
+                self.assertLessEqual(len(pakka["testit"]), 15)
             idt = []
             for testi in pakka["testit"]:
                 self.assertTrue(testi.get("id"))
@@ -119,9 +146,15 @@ class ToimialapakkaTestit(unittest.TestCase):
         self.assertEqual(toimialat.tunnista_paketti("b2b-saas-valmis"), "b2b-saas-valmis")
         self.assertEqual(toimialat.tunnista_paketti("terveydenhuolto"), "terveydenhuolto")
         self.assertEqual(toimialat.tunnista_paketti("terveys"), "terveydenhuolto")
+        self.assertEqual(toimialat.tunnista_paketti("pankki-finanssi"), "pankki-finanssi")
+        self.assertEqual(toimialat.tunnista_paketti("rekrytointi-hr"), "rekrytointi-hr")
+        self.assertEqual(toimialat.tunnista_paketti("teleoperaattori"), "teleoperaattori")
+        self.assertEqual(toimialat.tunnista_paketti("liikenne-matkailu"), "liikenne-matkailu")
+        self.assertEqual(toimialat.tunnista_paketti("koulutus"), "koulutus")
         self.assertEqual(toimialat.tunnista_paketti("b2b-saas"), "b2b-saas")
         self.assertEqual(toimialat.tunnista_paketti("kunta"), "julkinen-sektori")
         self.assertEqual(toimialat.tunnista_paketti("rahoitus"), "rahoitus-vakuutus")
+        self.assertEqual(toimialat.tunnista_paketti("pankki"), "rahoitus-vakuutus")
         self.assertIsNone(toimialat.tunnista_paketti("yleinen"))
 
     def test_tuntematon_toimiala_listaa_vaihtoehdot(self):
@@ -131,6 +164,8 @@ class ToimialapakkaTestit(unittest.TestCase):
         self.assertIn("Tuntematon toimiala", viesti)
         self.assertIn("energia", viesti)
         self.assertIn("vakuutus", viesti)
+        self.assertIn("pankki-finanssi", viesti)
+        self.assertIn("koulutus", viesti)
         self.assertIn("--listaa-toimialat", viesti)
 
     def test_listaa_toimialat_offline(self):
@@ -139,6 +174,8 @@ class ToimialapakkaTestit(unittest.TestCase):
         self.assertIn("Valmiit suomalaiset toimialapakat", tulos.stdout)
         self.assertIn("energia", tulos.stdout)
         self.assertIn("terveydenhuolto", tulos.stdout)
+        for paketti_id in UUDET:
+            self.assertIn(paketti_id, tulos.stdout)
         self.assertIn("Tapauksia: 12", tulos.stdout)
         self.assertIn("ei oikeudellista neuvontaa", tulos.stdout.lower())
         self.assertNotIn("--lupa", tulos.stderr)
@@ -173,6 +210,19 @@ class ToimialapakkaTestit(unittest.TestCase):
             tulos = _aja(["--toimiala", paketti_id])
             self.assertEqual(tulos.returncode, 0, paketti_id + tulos.stderr + tulos.stdout)
             self.assertIn("Tapauksia: " + str(toimialat.tapausmaara(paketti_id)), tulos.stdout)
+            self.assertIn("Kuiva-ajo: pakan rakenne on kunnossa", tulos.stdout)
+
+    def test_uudet_pakat_json_ja_cli_lataus(self):
+        for paketti_id in UUDET:
+            self.assertTrue(TIEDOSTOT[paketti_id].endswith(".json"))
+            maara = toimialat.tapausmaara(paketti_id)
+            self.assertGreaterEqual(maara, 12)
+            self.assertLessEqual(maara, 15)
+            tulos = _aja(["--toimiala", paketti_id])
+            self.assertEqual(tulos.returncode, 0, paketti_id + tulos.stderr + tulos.stdout)
+            self.assertIn("Toimialapakka: " + paketti_id, tulos.stdout)
+            self.assertIn("Tapauksia: " + str(maara), tulos.stdout)
+            self.assertIn("Bottia ei kutsuttu", tulos.stdout)
 
 
 if __name__ == "__main__":
