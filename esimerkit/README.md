@@ -60,6 +60,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `transkriptit/` | Puhelutranskriptien demot. Aja `--transkripti esimerkit/transkriptit`. |
 | `mcp/` | MCP-työkalujen turvallisuustarkistuksen demot. Aja `--mcp-tarkistus esimerkit/mcp/hyva-tools-list.json`. |
 | `agentti/` | Agentin työkalukutsukäytöksen demot. Aja `--agentti-tarkistus esimerkit/agentti/hyva-agentti.json --agentti-politiikka esimerkit/agentti/politiikka.yaml`. |
+| `rbac/` | Sisäisen botin RBAC- ja tietovuototarkistuksen demot. Aja `--rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 

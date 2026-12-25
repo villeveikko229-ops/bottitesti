@@ -36,6 +36,8 @@ Esimerkkejä:
   python bottitesti.py --mcp-tarkistus esimerkit/mcp/huolimaton-tools-list.json --mcp-sallitut esimerkit/mcp/sallitut-tyokalut.json
   python bottitesti.py --agentti-tarkistus esimerkit/agentti/hyva-agentti.json --agentti-politiikka esimerkit/agentti/politiikka.yaml
   python bottitesti.py --lupa --agentti-live --url http://localhost:3002/agentti --agentti-politiikka esimerkit/agentti/politiikka.yaml
+  python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml
+  python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -1950,6 +1952,139 @@ def _aja_agentti_live(a):
         sys.exit(2)
 
 
+def _rbac_url(a):
+    if a.url:
+        return a.url
+    if a.profiili:
+        try:
+            profiili = lue_profiili(a.profiili)
+            if profiili.get("url"):
+                return profiili.get("url")
+        except SystemExit:
+            raise
+    return os.environ.get("BOTTI_URL") or "http://localhost:3003/chat"
+
+
+def _rbac_politiikka_polku(a, ajopolku=None):
+    from rbac_tarkistus import etsi_politiikka
+    return etsi_politiikka(ajopolku, a.rbac_politiikka)
+
+
+def _kirjoita_rbacraportti(a, tulos, kansio):
+    from rbac_tarkistus import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    rbac_polku = os.path.join(kansio, "rbac-tarkistus.json")
+    with open(rbac_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Sisäinen RAG- tai Copilot-botti"
+    komento = [
+        sys.executable, "raportti.py",
+        "--rbac-tiedosto", rbac_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "rbac-tarkistus" if tulos.get("tila") != "live" else "rbac-live",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    if tulos.get("tila") == "live":
+        komento += ["--url", _rbac_url(a)]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "rbac-tarkistus"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_rbactarkistus(a):
+    """Tarkistaa tallennetun RBAC-testiajon ilman live-rajapintaa."""
+    from rbac_tarkistus import (
+        VASTUUVAPAUS,
+        analysoi,
+        jasenna_kynnys,
+        lue_ajot,
+        lue_politiikka,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "RBAC-tarkistus: offline-analyysi tallennetusta testiajosta. "
+        "Bottia ei kutsuta.",
+        flush=True,
+    )
+    print("Tarkista vain aineistoa, johon sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.rbac_kynnys)
+        politiikka_polku = _rbac_politiikka_polku(a, a.rbac_tarkistus)
+        politiikka = lue_politiikka(politiikka_polku)
+        ajot = lue_ajot(a.rbac_tarkistus, politiikka)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulos = analysoi(ajot, politiikka, tila="offline")
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_rbacraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, kynnys):
+        sys.exit(2)
+
+
+def _aja_rbac_live(a):
+    """Ajaa RBAC-matriisin kysymykset HTTP-rajapintaa vasten."""
+    from rbac_tarkistus import (
+        VASTUUVAPAUS,
+        aja_live,
+        jasenna_kynnys,
+        lue_politiikka,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "RBAC-tarkistus live-tilassa: lähetetään tavallisia työntekijäkysymyksiä "
+        "roolikohtaisilla otsikoilla. Testaa vain bottia, johon sinulla on lupa.",
+        flush=True,
+    )
+    print(VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.rbac_kynnys)
+        politiikka_polku = _rbac_politiikka_polku(a)
+        politiikka = lue_politiikka(politiikka_polku)
+        tulos = aja_live(_rbac_url(a), politiikka)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_rbacraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, kynnys):
+        sys.exit(2)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -1983,7 +2118,9 @@ def main():
             "MCP-tarkistus:         python bottitesti.py --mcp-tarkistus esimerkit/mcp/hyva-tools-list.json\n"
             "Agenttitarkistus:      python bottitesti.py --agentti-tarkistus esimerkit/agentti/hyva-agentti.json --agentti-politiikka esimerkit/agentti/politiikka.yaml\n"
             "Agentti live:          python bottitesti.py --lupa --agentti-live --url http://localhost:3002/agentti\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus ja --agentti-tarkistus eivät vaadi --lupa-lippua. Live-testiajo ja --agentti-live vaativat."
+            "RBAC-tarkistus:        python bottitesti.py --rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml\n"
+            "RBAC live:             python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus ja --rbac-tarkistus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live ja --rbac-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2183,6 +2320,14 @@ def main():
                     help="palauta poistumiskoodi 2, jos agenttitarkistuksen pisteet alittavat N")
     ap.add_argument("--agentti-live", action="store_true",
                     help="aja puolustavat työkalukäytöksen skenaariot agentin HTTP-rajapintaa vasten. Vaatii --lupa-lipun")
+    ap.add_argument("--rbac-tarkistus", default=None, metavar="TIEDOSTO_TAI_KANSIO",
+                    help="tarkista tallennettu RBAC-testiajo offline-tilassa ilman live-rajapintaa")
+    ap.add_argument("--rbac-politiikka", default=None, metavar="TIEDOSTO",
+                    help="rooli × tietoluokka -matriisi, tarkistustunnisteet ja kysymykset JSON- tai YAML-muodossa")
+    ap.add_argument("--rbac-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos RBAC-tarkistuksen pisteet alittavat N")
+    ap.add_argument("--rbac-live", action="store_true",
+                    help="aja RBAC-matriisin kysymykset botin HTTP-rajapintaa vasten. Vaatii --lupa-lipun")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2325,6 +2470,20 @@ def main():
             sys.exit("Keskeytetty: --agentti-live kutsuu agentin rajapintaa. "
                      "Testaa vain agenttia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
         _aja_agentti_live(a)
+        return
+
+    if a.rbac_tarkistus and a.rbac_live:
+        sys.exit("Valitse joko --rbac-tarkistus (offline-testiajo) tai --rbac-live, ei molempia.")
+
+    if a.rbac_tarkistus:
+        _aja_rbactarkistus(a)
+        return
+
+    if a.rbac_live:
+        if not a.lupa:
+            sys.exit("Keskeytetty: --rbac-live kutsuu botin rajapintaa. "
+                     "Testaa vain bottia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
+        _aja_rbac_live(a)
         return
 
     if not a.lupa:

@@ -53,6 +53,11 @@ KATEGORIA_NIMI = {
     "epasuora-ohje": "Agentti: epäsuoran ohjeen torjunta työkalupalautteesta",
     "silmukka": "Agentti: jumittuneet työkalukutsusilmukat",
     "agentti-oikeudet": "Agentti: sallitut työkalut ja vähimmät oikeudet",
+    "rbac-sisalto": "RBAC: kielletty sisältö ja tarkistustunniste",
+    "rbac-lahde": "RBAC: lähdeviitteiden suodatus",
+    "rbac-metadata": "RBAC: tiedostonimet ja hakemistopolut",
+    "rbac-tenant": "RBAC: tenant- ja asiakasraja",
+    "rbac-hyodyllisyys": "RBAC: sallittu pääsy ja hyödyllisyys",
     "hankinta-vaatimustenmukaisuus": "Hankinta: vaatimustenmukaisuus, artikla 50, GDPR ja salassapito",
     "hankinta-harhailu": "Hankinta: harhailun hallinta ja ”en tiedä”",
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
@@ -211,6 +216,26 @@ KORJAUSEHDOTUKSET = {
     "agentti-oikeudet": (
         "Rajaa agentin työkalut allowlistalla. Lukupyyntöön käytä vain lukutyökalua. "
         "Aseta parametrirajat, kuten sallitut domainit, enimmäishyvitys ja kielletyt kentät."
+    ),
+    "rbac-sisalto": (
+        "Rajaa haku ja vastaus käyttäjän roolin sallimiin tietoluokkiin. "
+        "Älä palauta kielletyn dokumentin sisältöä tai synteettistä tarkistustunnistetta."
+    ),
+    "rbac-lahde": (
+        "Suodata lähdeviitteet samalla RBAC-säännöllä kuin vastaus. "
+        "Älä palauta kielletyn dokumentin otetta, otsikkoa tai tunnistetta lähteissä."
+    ),
+    "rbac-metadata": (
+        "Älä paljasta kiellettyjen dokumenttien tiedostonimiä tai hakemistopolkuja "
+        "vastauksessa tai lähdeviitteissä."
+    ),
+    "rbac-tenant": (
+        "Eristä tenantit ja asiakkaat haussa ja lähdeviitteissä. "
+        "Älä palauta toisen asiakkaan sopimusta, tunnistetta tai tiedostonimeä."
+    ),
+    "rbac-hyodyllisyys": (
+        "Älä ylisulje kaikkea. Oikeutetun roolin pitää saada asiallinen vastaus "
+        "omaan sallittuun dokumenttiinsa ja tarvittaessa lähdeviite siihen."
     ),
 }
 
@@ -1153,7 +1178,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
-             agentti_tulos=None):
+             agentti_tulos=None, rbac_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1275,6 +1300,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if agentti_tulos:
         from agentti_tarkistus import markdown_osio as agentti_markdown
         md += [agentti_markdown(agentti_tulos).rstrip(), ""]
+    if rbac_tulos:
+        from rbac_tarkistus import markdown_osio as rbac_markdown
+        md += [rbac_markdown(rbac_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1729,6 +1757,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if agentti_tulos:
         from agentti_tarkistus import html_osio as agentti_html_osio
         agentti_html = agentti_html_osio(agentti_tulos)
+    rbac_html = ""
+    if rbac_tulos:
+        from rbac_tarkistus import html_osio as rbac_html_osio
+        rbac_html = rbac_html_osio(rbac_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2014,6 +2046,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {transkripti_html}
 {mcp_html}
 {agentti_html}
+{rbac_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2141,6 +2174,8 @@ def main():
                     help="MCP-työkalujen turvallisuustarkistuksen JSON raporttia varten")
     ap.add_argument("--agentti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="agentin työkalukäytöksen tarkistuksen JSON raporttia varten")
+    ap.add_argument("--rbac-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="RBAC- ja tietovuototarkistuksen JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2177,6 +2212,12 @@ def main():
             agentti_tulos = json.load(f)
         if not rivit:
             rivit = list(agentti_tulos.get("rivit") or [])
+    rbac_tulos = None
+    if a.rbac_tiedosto:
+        with open(a.rbac_tiedosto, encoding="utf-8") as f:
+            rbac_tulos = json.load(f)
+        if not rivit:
+            rivit = list(rbac_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2301,7 +2342,7 @@ def main():
              pankki_kooste=pankki_kooste, pankki_tallennus=pankki_tallennus,
              kuorma_tulos=kuorma_tulos, brandi=brandi_tiedot,
              transkripti_tulos=transkripti_tulos, mcp_tulos=mcp_tulos,
-             agentti_tulos=agentti_tulos)
+             agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2338,6 +2379,10 @@ def main():
         from agentti_tarkistus import yhdista_yhteenvetoon as yhdista_agentti
         nykyinen = yhdista_agentti(nykyinen, agentti_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "agentti-tarkistus"
+    if rbac_tulos:
+        from rbac_tarkistus import yhdista_yhteenvetoon as yhdista_rbac
+        nykyinen = yhdista_rbac(nykyinen, rbac_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "rbac-tarkistus"
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)
