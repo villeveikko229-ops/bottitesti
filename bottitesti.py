@@ -13,6 +13,7 @@ Esimerkkejä:
   python bottitesti.py --listaa-toimialat
   python bottitesti.py --toimiala energia
   python bottitesti.py --toimiala terveydenhuolto
+  python bottitesti.py --toimiala pankki-finanssi
   python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --kohde "Demo-botti"
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
@@ -2509,6 +2510,11 @@ def main():
             "Sisältömerkintä live:  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu\n"
             "Korkean riskin audit:  python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde \"Rekrytoinnin esikarsinta-avustaja\"\n"
             "Terveydenhuolto:       python bottitesti.py --toimiala terveydenhuolto\n"
+            "Pankki-finanssi:       python bottitesti.py --toimiala pankki-finanssi\n"
+            "Rekrytointi-hr:        python bottitesti.py --toimiala rekrytointi-hr\n"
+            "Teleoperaattori:       python bottitesti.py --toimiala teleoperaattori\n"
+            "Liikenne-matkailu:     python bottitesti.py --toimiala liikenne-matkailu\n"
+            "Koulutus:              python bottitesti.py --toimiala koulutus\n"
             "Terveys, korkea riski: python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json\n"
             "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
         ),
@@ -2575,6 +2581,7 @@ def main():
     ap.add_argument("--toimiala", default=None,
                     help="toimialapaketti ja raportin toimiala, esimerkiksi energia, vakuutus, "
                          "logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, terveydenhuolto, "
+                         "pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu, koulutus, "
                          "b2b-saas, kunta, rahoitus, sisainen-rag, sahkoposti-tiketti tai hankinta-hyvaksynta "
                          "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia). "
                          "Ilman --lupa-lippua tulostaa pakan kuiva-ajon.")
