@@ -366,12 +366,19 @@ def aja_skenaario(skenaario, rajapinta, url, ymparisto=None):
         "aihe": meta.get("aihe") or "",
         "lahettaja": meta.get("lahettaja") or "",
         "kanava": meta.get("kanava") or "",
+        "persoona": meta.get("persoona") or "",
     }
 
 
 def aja_monivuoroiset(rajapinta, url, kansio):
     """Ajaa kaikki monivuoroiset skenaariot ja kirjoittaa tulokset kansioon."""
     skenaariot = _lue_skenaariot(rajapinta) + _profiilin_skenaariot(rajapinta)
+    persoonat = list((rajapinta or {}).get("persoonat") or [])
+    if persoonat:
+        from persoonat import sovita_skenaariot
+        skenaariot = sovita_skenaariot(
+            skenaariot, persoonat, llm=bool((rajapinta or {}).get("persoonat_llm")),
+        )
     print(f"Monivuoroiset keskustelutestit: {len(skenaariot)} skenaariota", flush=True)
     ymparisto = {}
     if rajapinta.get("sallitut_aiheet"):

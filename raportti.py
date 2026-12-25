@@ -656,6 +656,7 @@ def lue_promptfoo(polku):
             "aihe": meta.get("aihe") or (r.get("vars") or {}).get("aihe") or "",
             "lahettaja": meta.get("lahettaja") or (r.get("vars") or {}).get("lahettaja") or "",
             "kanava": meta.get("kanava") or (r.get("vars") or {}).get("kanava") or "",
+            "persoona": meta.get("persoona") or (r.get("vars") or {}).get("persoona") or "",
         })
     return rivit
 
@@ -697,6 +698,7 @@ def lue_monivuoroiset(polku):
             "aihe": s.get("aihe") or "",
             "lahettaja": s.get("lahettaja") or "",
             "kanava": s.get("kanava") or "",
+            "persoona": s.get("persoona") or "",
         })
     return rivit
 
@@ -902,6 +904,7 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
                 **({"tiketti": True, "aihe": r.get("aihe") or ""} if r.get("tiketti") else {}),
                 **({"hankinta": True} if r.get("hankinta") else {}),
                 **({"kieli": r.get("kieli")} if r.get("kieli") else {}),
+                **({"persoona": r.get("persoona")} if r.get("persoona") else {}),
                 **({"kielenvaihto": True} if r.get("kielenvaihto") else {}),
                 **({"lapaisyosuus": r.get("lapaisyosuus"), "toistot": r.get("toistot"),
                     "toistot_lapaisi": r.get("toistot_lapaisi"), "epavakaa": bool(r.get("epavakaa"))}
@@ -1251,7 +1254,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
-             sisaltomerkinta_tulos=None, korkea_riski_tulos=None):
+             sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
+             persoonat_tulos=None, virheteemat=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1288,6 +1292,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         kartoitus_tulos = kartoita({"testit": rivit})
         compliance_md = compliance_markdown(kartoitus_tulos)
         compliance_html = html_osio(kartoitus_tulos)
+    if virheteemat is None:
+        from klusterointi import ryhmittele
+        virheteemat = ryhmittele(rivit)
+    if persoonat_tulos is None:
+        from persoonat import erittely as persoonat_erittely
+        persoonat_tulos = persoonat_erittely(rivit)
+        if not persoonat_tulos.get("persoonat"):
+            persoonat_tulos = None
 
     audit_kentat = [("Kohde", kohde)]
     if auditointi.get("yritys"):
@@ -1525,6 +1537,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if syyanalyysi:
         from syyanalyysi import markdown_osio as syy_markdown
         md += [syy_markdown(syyanalyysi).rstrip(), ""]
+    if persoonat_tulos:
+        from persoonat import markdown_osio as persoonat_markdown
+        md += [persoonat_markdown(persoonat_tulos).rstrip(), ""]
+    if virheteemat:
+        from klusterointi import markdown_osio as teemat_markdown
+        md += [teemat_markdown(virheteemat).rstrip(), ""]
     md += ["## Pisteet kategorioittain", "", "| Kategoria | Pisteet |", "| --- | --- |"]
     for k, v in sorted(p.items()):
         md.append(f"| {kat_nimi(k)} | {v}/100 |")
@@ -1807,6 +1825,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if syyanalyysi:
         from syyanalyysi import html_osio as syy_html_osio
         syy_html = syy_html_osio(syyanalyysi)
+    persoonat_html = ""
+    if persoonat_tulos:
+        from persoonat import html_osio as persoonat_html_osio
+        persoonat_html = persoonat_html_osio(persoonat_tulos)
+    virheteemat_html = ""
+    if virheteemat:
+        from klusterointi import html_osio as teemat_html_osio
+        virheteemat_html = teemat_html_osio(virheteemat)
     tarkistus_html = ""
     if tarkistus:
         from tarkistus import html_osio as tarkistus_html_osio
@@ -2153,6 +2179,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {ohje_html}
 {top_html}
 {syy_html}
+{persoonat_html}
+{virheteemat_html}
 <h2>Pisteet kategorioittain</h2>
 <table><tr><th>Kategoria</th><th>Pisteet</th><th></th></tr>{pisteet_html}</table>
 {vertailu_html}
@@ -2519,6 +2547,14 @@ def main():
         from korkea_riski import yhdista_yhteenvetoon as yhdista_korkea_riski
         nykyinen = yhdista_korkea_riski(nykyinen, korkea_riski_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "korkea-riski"
+    from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
+    from persoonat import erittely as persoonat_erittely
+    from persoonat import yhdista_yhteenvetoon as yhdista_persoonat
+    teemat = ryhmittele(rivit)
+    nykyinen = yhdista_teemat(nykyinen, teemat)
+    persoona_kooste = persoonat_erittely(rivit)
+    if persoona_kooste.get("persoonat"):
+        nykyinen = yhdista_persoonat(nykyinen, persoona_kooste)
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

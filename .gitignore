@@ -24,6 +24,10 @@ profiilit/
 # Generoidut asiakastestit (voivat sisältää otteita asiakkaan dokumenteista)
 tests/asiakas-generoitu.yaml
 
+# Tuotantovirheistä generoidut regressiotestit (voivat sisältää keskusteluotteita)
+tests/regressio-tuotanto.json
+todisteet/
+
 # Ihmisen tarkistuspäätöksistä tehdyt kultaisen näytteen ehdotukset
 tuomari/kultainen-naytte-ehdotukset.yaml
 

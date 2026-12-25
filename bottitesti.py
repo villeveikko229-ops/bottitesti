@@ -49,6 +49,11 @@ Esimerkkejä:
   python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde "Rekrytoinnin esikarsinta-avustaja"
   python bottitesti.py --korkea-riski esimerkit/korkea-riski/keskenerainen-luottoarvio.yaml
   python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json --kohde "Terveyspiste Demo Oy"
+  python bottitesti.py --virheesta-testi esimerkit/tuotantovirhe.json --ulos tests/regressio-tuotanto.json
+  python bottitesti.py --listaa-persoonat
+  python bottitesti.py --lupa --persoonat kaikki --kohde "Demo-botti"
+  python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo
+  python bottitesti.py --webhook-kuivaharjoitus --halyta-raja 80 --ulos tulokset/oma-ajo
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2516,7 +2521,11 @@ def main():
             "Liikenne-matkailu:     python bottitesti.py --toimiala liikenne-matkailu\n"
             "Koulutus:              python bottitesti.py --toimiala koulutus\n"
             "Terveys, korkea riski: python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
+            "Virheestä testi:      python bottitesti.py --virheesta-testi esimerkit/tuotantovirhe.json --ulos tests/regressio-tuotanto.json\n"
+            "Persoonat:             python bottitesti.py --listaa-persoonat\n"
+            "Todistekansio:         python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo\n"
+            "Webhook-kuivaharjoitus: python bottitesti.py --webhook-kuivaharjoitus --ulos tulokset/oma-ajo\n"
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --todistekansio aiemmasta yhteenvedosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2754,6 +2763,28 @@ def main():
                     help="liitä aiempi Bottitesti-raportti (JSON/YAML) korkean riskin esiauditointiin")
     ap.add_argument("--riski-kynnys", default=None, metavar="N",
                     help="palauta poistumiskoodi 2, jos valmiuspisteet alittavat N (oletus 80)")
+    ap.add_argument("--virheesta-testi", default=None, metavar="TIEDOSTO",
+                    help="tee tuotannon epäonnistuneesta keskustelulokista regressiotesti-JSON. "
+                         "Ei vaadi --lupa-lippua. Jos --ulos on olemassa oleva testipakka, testit liitetään siihen")
+    ap.add_argument("--testipakka", default=None, metavar="TIEDOSTO",
+                    help="lisää JSON- tai YAML-testipakka ajoon, esimerkiksi --virheesta-testi-tuloste")
+    ap.add_argument("--persoonat", nargs="?", const="kaikki", default=None, metavar="LISTA",
+                    help="aja testit simuloiduilla suomalaisilla käyttäjäpersoonilla, "
+                         "esimerkiksi kiireinen-turhautunut,selkokieli tai kaikki")
+    ap.add_argument("--listaa-persoonat", action="store_true",
+                    help="tulosta saatavilla olevat käyttäjäpersoonat. Ei vaadi --lupa-lippua")
+    ap.add_argument("--todistekansio", default=None, metavar="KANSIO",
+                    help="kirjoita monikehyksinen compliance-todistepaketti (EU AI Act, GDPR, DORA, ISO/IEC 42001). "
+                         "Teknistä QA-näyttöä, ei oikeudellista neuvontaa eikä sertifiointia")
+    ap.add_argument("--webhook", action="store_true",
+                    help="lähetä hälytys, jos kokonaispisteet alittavat --halyta-raja. "
+                         "Osoite vain ympäristömuuttujasta BOTTITESTI_WEBHOOK tai BOTTITESTI_HALYTYS_WEBHOOK")
+    ap.add_argument("--webhook-tyyppi", default="slack", metavar="SLACK-TEAMS-JSON",
+                    help="webhook-hyötykuorman tyyppi: slack (oletus), teams tai json")
+    ap.add_argument("--halyta-raja", default=None, metavar="N",
+                    help="hälytysraja 0–100 (oletus 80). Hälytys, jos kokonaispisteet alittavat rajan")
+    ap.add_argument("--webhook-kuivaharjoitus", action="store_true",
+                    help="tulosta webhook-hyötykuorma ilman verkkokutsua")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2765,6 +2796,19 @@ def main():
     if a.listaa_kielet:
         from kielet import listaa_teksti as listaa_kielet_teksti
         print(listaa_kielet_teksti())
+        return
+
+    if a.listaa_persoonat:
+        from persoonat import listaa_teksti as listaa_persoonat_teksti
+        print(listaa_persoonat_teksti())
+        return
+
+    if a.virheesta_testi:
+        from virheesta_testi import aja_cli as aja_virheesta_testi
+        try:
+            aja_virheesta_testi(a.virheesta_testi, ulos=a.ulos)
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
         return
 
     if a.luo_profiili or a.komento in ("uusi-profiili", "luo-profiili"):
@@ -2944,6 +2988,60 @@ def main():
         _aja_korkeariski(a)
         return
 
+    try:
+        from persoonat import jasenna_valinta as jasenna_persoonat
+        from klusterointi import jasenna_raja, jasenna_tyyppi
+        a.persoonat_lista = jasenna_persoonat(a.persoonat) if a.persoonat else []
+        a.halyta_raja = jasenna_raja(a.halyta_raja)
+        a.webhook_tyyppi = jasenna_tyyppi(a.webhook_tyyppi)
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+
+    if a.persoonat_lista and not a.lupa:
+        from persoonat import kuiva_ajo
+        kuiva_ajo(a.persoonat_lista)
+        return
+
+    if (a.todistekansio or a.webhook_kuivaharjoitus) and not a.lupa:
+        lahde = a.ulos or a.vertaa
+        if not lahde:
+            sys.exit("Anna aiempi tuloskansio: --ulos tulokset/oma-ajo tai --vertaa tulokset/oma-ajo")
+        yhteenveto_polku = lahde
+        if os.path.isdir(lahde):
+            yhteenveto_polku = os.path.join(lahde, "yhteenveto.json")
+        if not os.path.exists(yhteenveto_polku):
+            sys.exit(f"Yhteenvetoa ei löydy: {yhteenveto_polku}")
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto_data = json.load(f)
+        if a.todistekansio:
+            from todistekansio import aja_cli as aja_todistekansio
+            try:
+                aja_todistekansio(a.todistekansio, yhteenveto_polku)
+            except (OSError, ValueError) as virhe:
+                sys.exit(str(virhe))
+        if a.webhook_kuivaharjoitus or a.webhook:
+            from klusterointi import kasittele_halytys
+            kasittele_halytys(
+                yhteenveto_data,
+                raja=a.halyta_raja,
+                tyyppi=a.webhook_tyyppi,
+                kuivaharjoitus=True if a.webhook_kuivaharjoitus or not a.lupa else False,
+                webhook=bool(a.webhook) and bool(a.lupa),
+            )
+        return
+
+    if a.testipakka and not a.lupa:
+        from virheesta_testi import lue_pakka
+        try:
+            pakka = lue_pakka(a.testipakka)
+        except (OSError, ValueError) as virhe:
+            sys.exit(str(virhe))
+        print(f"Testipakka: {a.testipakka}", flush=True)
+        print(f"Tapauksia: {len(pakka.get('testit') or [])}", flush=True)
+        print("Bottia ei kutsuttu. Live-ajo vaatii --lupa-lipun.", flush=True)
+        print(pakka.get("vastuuvapaus") or "Teknistä laadunvarmistusta, ei oikeudellista neuvontaa.", flush=True)
+        return
+
     if a.toimiala and not a.lupa and not (
         a.valvonta or a.kuorma or a.garak or a.garak_fi or a.tuomari
         or a.vertaile or a.hankinta_raportti or a.pankki_aja
@@ -3014,6 +3112,8 @@ def main():
         sys.exit(f"Vertailtavaa aiempaa ajoa ei löydy: {a.vertaa}. Anna aiempi tuloskansio tai sen yhteenveto.json.")
 
     rajapinta = kokoa_rajapinta(a)
+    rajapinta["persoonat"] = list(getattr(a, "persoonat_lista", None) or [])
+    rajapinta["persoonat_llm"] = bool(rajapinta["persoonat"])
     a.url = rajapinta["url"]
     a.kohde = rajapinta["kohde"]
     silta = None
@@ -3104,12 +3204,38 @@ def main():
             or a.tiketit or rajapinta.get("tikettidata")
             or a.hankinta_raportti or rajapinta.get("paketti") == "hankinta-hyvaksynta"
             or not rajapinta.get("kieli_oletuspaketti")
-            or a.pankki_mukaan):
+            or a.pankki_mukaan or a.testipakka or rajapinta.get("persoonat")):
         perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
         sovita_toimiala(perus_config, kansio, rajapinta)
         sovita_kielet(perus_config, kansio, rajapinta)
     else:
         perus_config = "promptfooconfig.yaml"
+
+    if a.testipakka:
+        from pankki import yhdista_promptfoo_configiin
+        from virheesta_testi import kirjoita_promptfoo_pakka
+        if perus_config == "promptfooconfig.yaml":
+            perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
+            sovita_toimiala(perus_config, kansio, rajapinta)
+            sovita_kielet(perus_config, kansio, rajapinta)
+        _, pakka_lkm = kirjoita_promptfoo_pakka(a.testipakka, os.path.join(kansio, "tests"))
+        yhdista_promptfoo_configiin(perus_config, "tests/regressio-tuotanto.yaml")
+        print(f"Testipakan tapauksia mukana ajossa: {pakka_lkm}.", flush=True)
+
+    if rajapinta.get("persoonat"):
+        from persoonat import llm_kaytossa, sovita_ajon_testit
+        if perus_config == "promptfooconfig.yaml":
+            perus_config = kirjoita_promptfoo_asetukset("promptfooconfig.yaml", kansio, rajapinta, "promptfooconfig.yaml")
+            sovita_toimiala(perus_config, kansio, rajapinta)
+            sovita_kielet(perus_config, kansio, rajapinta)
+        kayta_llm = llm_kaytossa()
+        lisatyt = sovita_ajon_testit(kansio, rajapinta["persoonat"], llm=kayta_llm)
+        print(
+            "Persoonat: " + ", ".join(rajapinta["persoonat"])
+            + f" · lisättyjä persoonatestejä {lisatyt}"
+            + (" · LLM-täydennys käytössä" if kayta_llm else " · sääntöpohjainen offline-tyyli"),
+            flush=True,
+        )
 
     if a.pankki_mukaan:
         from pankki import kirjoita_promptfoo_tiedosto, lue_pankki, yhdista_promptfoo_configiin
@@ -3555,6 +3681,44 @@ def main():
             tulosta_pdf_tulos(hankinta_html, os.path.join(kansio, "hankintaraportti.pdf"))
     elif a.pdf or a.pdf_polku:
         print("Huom: HTML-raporttia ei löytynyt, joten PDF:ää ei tehty.", flush=True)
+
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    yhteenveto_data = None
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto_data = json.load(f)
+        from klusterointi import ryhmittele, tulosta as tulosta_teemat
+        from persoonat import erittely as persoonat_erittely, tulosta_erittely
+        rivit_raportti = list((yhteenveto_data or {}).get("testit") or [])
+        # Yhteenvedon testiriveissä ei ole aina ok-kentän lisäksi kysymystä; klusterointi käyttää kategoriaa ja nimeä.
+        teemat = (yhteenveto_data or {}).get("virheteemat")
+        if not teemat:
+            teemat = ryhmittele(rivit_raportti)
+        else:
+            teemat = {
+                "yhteensa": teemat.get("yhteensa") or 0,
+                "ryhmat": teemat.get("ryhmat") or [],
+            }
+        tulosta_teemat(teemat)
+        persoona_kooste = (yhteenveto_data or {}).get("persoonat") or persoonat_erittely(rivit_raportti)
+        tulosta_erittely(persoona_kooste)
+        if a.todistekansio:
+            from todistekansio import kartoita, kirjoita_kansio, VASTUUVAPAUS as TODISTE_VASTUU
+            todiste = kartoita(yhteenveto_data)
+            polut = kirjoita_kansio(todiste, a.todistekansio)
+            print("Compliance-todistepaketti:", flush=True)
+            for p in polut:
+                print(f"  {p}", flush=True)
+            print(TODISTE_VASTUU, flush=True)
+        if a.webhook or a.webhook_kuivaharjoitus:
+            from klusterointi import kasittele_halytys
+            kasittele_halytys(
+                yhteenveto_data,
+                raja=a.halyta_raja,
+                tyyppi=a.webhook_tyyppi,
+                kuivaharjoitus=bool(a.webhook_kuivaharjoitus),
+                webhook=bool(a.webhook),
+            )
 
     print(f"\nValmis. Tulokset: {kansio}")
 

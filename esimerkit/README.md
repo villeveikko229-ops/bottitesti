@@ -67,6 +67,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `toimialat/` | 11 valmista suomenkielistä toimialapakkaa, yhteensä 154 tapausta. Aja `--listaa-toimialat` tai esimerkiksi `--toimiala pankki-finanssi`. |
 | `profiili-terveydenhuolto.yaml` | Terveyspiste Demo Oy:n profiili. Käynnistä `node demo/demo-terveydenhuolto-botti.js`. |
 | `korkea-riski-terveydenhuolto.json` | Terveydenhuollon `--korkea-riski`-manifesti: Liite III, MDR-rajanveto, GDPR 9 ja potilasturvallisuus. |
+| `tuotantovirhe.json`, `tuotantovirhe.txt` | Synteettiset tuotantovirhelokit. Aja `--virheesta-testi esimerkit/tuotantovirhe.json --ulos tests/oma-regressio.json`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 
