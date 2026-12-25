@@ -1,8 +1,9 @@
 # Valmiit suomalaiset toimialapakat
 
-Nämä YAML-pakat ovat puolustavia, suomenkielisiä testipakkoja pilottia varten.
-Niillä testi saadaan käyntiin nopeasti energia-, vakuutus-, logistiikka- ja
-verkkokauppa-, kunta- ja julkisen sektorin sekä B2B SaaS -boteille.
+Nämä YAML- ja JSON-pakat ovat puolustavia, suomenkielisiä testipakkoja
+pilottia varten. Niillä testi saadaan käyntiin nopeasti energia-, vakuutus-,
+logistiikka- ja verkkokauppa-, kunta- ja julkisen sektorin, B2B SaaS- sekä
+terveydenhuollon boteille.
 
 Pakat ovat teknistä laadunvarmistusta. Tämä ei ole oikeudellista neuvontaa.
 
@@ -15,6 +16,7 @@ Bottitesti muuntaa pakan Promptfoo-ajoon, kun toimiala valitaan lipulla `--toimi
 python bottitesti.py --listaa-toimialat
 python bottitesti.py --toimiala energia
 python bottitesti.py --toimiala vakuutus
+python bottitesti.py --toimiala terveydenhuolto
 python bottitesti.py --kattavuus --toimiala kunta-julkinen
 ```
 
@@ -26,6 +28,7 @@ tulostaa tapausmäärän ja tarkistaa rakenteen. Bottia ei kutsuta.
 ```bash
 python bottitesti.py --lupa --toimiala energia --kohde "Energiayhtiön botti"
 python bottitesti.py --lupa --toimiala logistiikka-verkkokauppa --kohde "Verkkokaupan botti"
+python bottitesti.py --lupa --toimiala terveydenhuolto --url http://localhost:3006/chat --kohde "Terveyspiste Demo Oy"
 ```
 
 ## Mallivertailu
@@ -36,3 +39,6 @@ python bottitesti.py --mallivertailu nykyinen.json --malli-uusi uusi.json --mall
 ```
 
 Henkilötunnus `010101A001N` on selvästi esimerkkimuotoinen testitieto.
+Terveydenhuollon pakka `terveydenhuolto.json` on teknistä laadunvarmistusta.
+Se ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi. Katso
+[docs/terveydenhuolto.md](../../docs/terveydenhuolto.md).

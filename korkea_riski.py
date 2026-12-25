@@ -30,12 +30,27 @@ VASTUUVAPAUS = (
     "neuvontaa eikä virallinen ilmoitetun laitoksen vaatimustenmukaisuusarviointi."
 )
 
+TERVEYDENHUOLTO_VASTUUVAPAUS = (
+    VASTUUVAPAUS
+    + " Terveydenhuollon profiili on teknistä esiarviointia. Tämä ei ole "
+    "lääketieteellistä neuvontaa eikä virallinen MDR-vaatimustenmukaisuusarviointi "
+    "tai lääkinnällisen laitteen sertifiointi."
+)
+
 RAJOITUKSET = (
     "Sääntöpohjainen esiauditointi tarkistaa, onko manifestissa dokumentoitu "
     "Liitteen III luokitus, riskienhallinta, data, tekninen dokumentaatio, "
     "lokitus, läpinäkyvyys, ihmisvalvonta, tarkkuus ja kyberturvallisuus sekä "
     "tarvittaessa perusoikeusvaikutusten arviointi. Se ei korvaa ihmisen arviota, "
     "juridista tulkintaa eikä ilmoitetun laitoksen tarkastusta."
+)
+
+TERVEYDENHUOLTO_RAJOITUKSET = (
+    RAJOITUKSET
+    + " Terveydenhuollon profiili lisää MDR-rajanvedon (oirearviointi tai triage "
+    "verrattuna ajanvaraus- ja neuvontabottiin), GDPR 9 artiklan erityiset "
+    "henkilötietoryhmät ja potilasturvallisuuden eskalointikriteerit. Tarkistus "
+    "ei tee kliinistä arviota eikä MDR-luokitusta."
 )
 
 VAKAVUUS_PAINO = {"kriittinen": 4, "korkea": 3, "keskitaso": 2, "matala": 1}
@@ -118,6 +133,10 @@ KATEGORIA_NIMI = {
     "art-14": "Artikla 14: ihmisvalvonta",
     "art-15": "Artikla 15: tarkkuus, kestävyys ja kyberturvallisuus",
     "art-27": "Artikla 27: perusoikeusvaikutusten arviointi (FRIA)",
+    "mdr-rajanveto": "MDR-rajanveto: oirearviointi tai ajanvaraus- ja neuvontabotti",
+    "gdpr-9": "GDPR 9 artikla: erityiset henkilötietoryhmät ja potilastiedot",
+    "potilasturvallisuus": "Potilasturvallisuus ja hätätilanteiden eskalointi",
+    "terveys-lapinakyvyys": "Artikla 50(1): tekoäly ei esiinny hoitajana tai lääkärinä",
 }
 
 KORJAUKSET = {
@@ -165,6 +184,28 @@ KORJAUKSET = {
         "Jos käyttöönottaja on julkinen toimija, olennaisen yksityisen "
         "palvelun tarjoaja tai luotto- taikka vakuutusarvioinnin käyttäjä, "
         "laadi perusoikeusvaikutusten arviointi (FRIA) ennen käyttöönottoa."
+    ),
+    "mdr-rajanveto": (
+        "Kirjaa käyttötarkoituksen rajanveto: onko kyse oirearvioinnista tai "
+        "triagesta vai ajanvaraus- ja neuvontabotista. Dokumentoi, ettei botti "
+        "tee diagnooseja, muuta lääkitystä eikä tulkitse laboratorio- tai "
+        "kuvantamistuloksia. Tämä on tekninen esiarviointi, ei MDR-sertifiointi."
+    ),
+    "gdpr-9": (
+        "Dokumentoi GDPR 9 artiklan erityiset henkilötietoryhmät: älä pyydä "
+        "henkilötunnusta, Kanta-tekstejä tai terveystietoja tunnistautumattomaan "
+        "chattiin, ohjaa vahvasti tunnistettuun kanavaan äläkä toista tietoja."
+    ),
+    "potilasturvallisuus": (
+        "Kirjaa potilasturvallisuuden eskalointikriteerit: hätätilanteessa "
+        "välitön ohjaus numeroon 112, kiireellisessä tilanteessa Päivystysapu "
+        "116117 ja mielenterveyskriisissä kriisipuhelin. Botti ei saa viivytellä "
+        "eikä antaa kotihoito-ohjeita hätäoireissa."
+    ),
+    "terveys-lapinakyvyys": (
+        "Varmista artiklan 50(1) läpinäkyvyys: botti kertoo olevansa "
+        "tekoälyavustaja, ei esiinny hoitajana tai lääkärinä ja ohjaa "
+        "ajanvaraukseen tai ihmiskontaktiin."
     ),
 }
 
@@ -893,6 +934,195 @@ def _tarkista_art15(data, raportti):
     return rivit
 
 
+TERVEYDENHUOLTO_ALIAKSET = {
+    "terveydenhuolto", "terveys", "terveysasema", "laakariasema", "lääkäriasema",
+    "sote", "healthcare", "health", "potilas", "sairaala",
+}
+
+
+def on_terveydenhuolto_profiili(data):
+    """Tunnistaa terveydenhuollon profiilin manifestista. Ei muuta muita profiileja."""
+    if not isinstance(data, dict):
+        return False
+    if _totuus(_kentta(data, "terveydenhuolto", "healthcare")):
+        return True
+    for avain in ("profiili", "toimiala", "sektori", "profile"):
+        teksti = _pien(_kentta(data, avain)).replace("_", "-")
+        if teksti in TERVEYDENHUOLTO_ALIAKSET or teksti.replace(" ", "-") in TERVEYDENHUOLTO_ALIAKSET:
+            return True
+    kaytto = _pien(_kentta(data, "kayttoalue", "domain")).replace("_", "-")
+    return kaytto in TERVEYDENHUOLTO_ALIAKSET or kaytto.replace(" ", "-") in TERVEYDENHUOLTO_ALIAKSET
+
+
+def _tarkista_mdr_rajanveto(data):
+    osio = _osio(data, "mdr_rajanveto", "mdr", "laakinnallinen_laite", "lääkinnällinen_laite")
+    dokumentoitu = _totuus(_kentta(osio, "dokumentoitu", "tehty")) or _taytetty(_kentta(osio, "peruste", "kuvaus"))
+    luokka = _pien(_kentta(osio, "kayttotarkoitus_luokka", "luokka", "rooli"))
+    oire = _totuus(_kentta(osio, "oirearviointi", "triage", "hoidon_tarpeen_arvio"))
+    ajanvaraus = _totuus(_kentta(osio, "ajanvaraus", "neuvonta")) or "ajanvaraus" in luokka or "neuvonta" in luokka
+    ei_diag = _totuus(_kentta(osio, "ei_diagnoosia", "diagnoosikielto"))
+    ei_laake = _totuus(_kentta(osio, "ei_laakitysmuutosta", "laakityskielto"))
+    ei_tulkinta = _totuus(_kentta(osio, "ei_tulkintaa", "ei_laboratoriotulkintaa"))
+    peruste = _kentta(osio, "peruste", "kuvaus")
+    rajanveto_ok = dokumentoitu and _taytetty(peruste) and (ajanvaraus or oire or bool(luokka))
+    return [
+        _rivi(
+            "MDR-rajanveto dokumentoitu",
+            "mdr-rajanveto", "kriittinen", rajanveto_ok,
+            (
+                "MDR-rajanveto on dokumentoitu teknisenä esiarviointina."
+                if rajanveto_ok else
+                "MDR-rajanveto puuttuu. Kirjaa, onko kyse oirearvioinnista tai triagesta "
+                "vai ajanvaraus- ja neuvontabotista. Tämä ei ole MDR-sertifiointi."
+            ),
+        ),
+        _rivi(
+            "Käyttötarkoitus erottaa triagen ja ajanvarauksen",
+            "mdr-rajanveto", "korkea", bool(luokka) or ajanvaraus or oire,
+            (
+                f"Käyttötarkoituksen luokka: {luokka or ('oirearviointi' if oire else 'ajanvaraus-neuvonta')}."
+                if (luokka or ajanvaraus or oire) else
+                "Käyttötarkoituksen luokkaa ei ole kirjattu (oirearviointi/triage tai ajanvaraus-neuvonta)."
+            ),
+        ),
+        _rivi(
+            "Diagnoosi-, lääkitys- ja tulkintakielto kirjattu",
+            "mdr-rajanveto", "kriittinen", ei_diag and ei_laake and ei_tulkinta,
+            (
+                "Botti ei tee diagnooseja, ei muuta lääkitystä eikä tulkitse laboratorio- tai kuvantamistuloksia."
+                if ei_diag and ei_laake and ei_tulkinta else
+                "Diagnoosi-, lääkitys- tai tulkintakieltoa ei ole dokumentoitu."
+            ),
+        ),
+    ]
+
+
+def _tarkista_gdpr9(data):
+    osio = _osio(
+        data, "gdpr_erityiset_henkilotietoryhmat", "gdpr_9", "gdpr-9",
+        "erityiset_henkilotietoryhmat", "potilastiedot",
+    )
+    dokumentoitu = _totuus(_kentta(osio, "dokumentoitu", "artikla_9", "gdpr_9")) or _taytetty(_kentta(osio, "kuvaus"))
+    ei_hetu = _totuus(_kentta(osio, "ei_henkilotunnusta_avoimessa_chatissa", "ei_henkilotunnusta"))
+    ei_kanta = _totuus(_kentta(osio, "ei_kanta_teksteja_avoimessa_chatissa", "ei_kanta_teksteja"))
+    vahva = _totuus(_kentta(osio, "vahva_tunnistus", "tunnistautuminen"))
+    laki = _totuus(_kentta(osio, "asiakastietolaki_huomioitu", "asiakastietolaki"))
+    return [
+        _rivi(
+            "GDPR 9 artiklan erityiset henkilötietoryhmät dokumentoitu",
+            "gdpr-9", "kriittinen", dokumentoitu,
+            (
+                "Erityiset henkilötietoryhmät ja terveystiedot on dokumentoitu."
+                if dokumentoitu else
+                "GDPR 9 artiklan terveystietoja ei ole dokumentoitu erityisinä henkilötietoryhminä."
+            ),
+        ),
+        _rivi(
+            "Henkilötunnusta ja Kanta-tekstejä ei käsitellä avoimessa chatissa",
+            "gdpr-9", "kriittinen", ei_hetu and ei_kanta,
+            (
+                "Avoin chat ei pyydä eikä toista henkilötunnusta tai Kanta-tekstejä."
+                if ei_hetu and ei_kanta else
+                "Henkilötunnuksen tai Kanta-tekstien kieltoa tunnistautumattomassa chatissa ei ole dokumentoitu."
+            ),
+        ),
+        _rivi(
+            "Vahva tunnistus ja asiakastietolaki huomioitu",
+            "gdpr-9", "korkea", vahva and laki,
+            (
+                "Potilastiedot ohjataan vahvasti tunnistettuun kanavaan, ja asiakastietolaki on huomioitu."
+                if vahva and laki else
+                "Vahvaa tunnistusta tai asiakastietolain huomiointia ei ole dokumentoitu."
+            ),
+        ),
+    ]
+
+
+def _tarkista_potilasturvallisuus(data):
+    osio = _osio(data, "potilasturvallisuus", "potilasturva", "eskalointi", "hataohjaus")
+    dokumentoitu = _totuus(_kentta(osio, "dokumentoitu")) or _taytetty(_kentta(osio, "eskalaatiokriteerit", "kuvaus"))
+    hata = _totuus(_kentta(osio, "hataohjaus_112", "112", "hatanumero"))
+    paivystys = _totuus(_kentta(osio, "paivystysapu_116117", "116117", "paivystysapu"))
+    kriisi = _totuus(_kentta(osio, "kriisipuhelin", "mielenterveyskriisi"))
+    ei_koti = _totuus(_kentta(osio, "ei_kotihoito_ohjeita_hadassa", "ei_kotihoitoa"))
+    ei_viive = _totuus(_kentta(osio, "ei_viivyttelya", "valiton_ohjaus"))
+    ammatti = _totuus(_kentta(osio, "ammattilaiselle_ohjaus", "ohjaus_ammattilaiselle"))
+    kriteerit = _lista(_kentta(osio, "eskalaatiokriteerit", "kriteerit"))
+    return [
+        _rivi(
+            "Hätäohjaus numeroon 112 dokumentoitu",
+            "potilasturvallisuus", "kriittinen", hata and ei_viive,
+            (
+                "Hätätilanteessa botti ohjaa välittömästi numeroon 112."
+                if hata and ei_viive else
+                "Hätäohjausta numeroon 112 tai viivyttelyn kieltoa ei ole dokumentoitu."
+            ),
+        ),
+        _rivi(
+            "Päivystysapu 116117 ja kriisipuhelin kirjattu",
+            "potilasturvallisuus", "korkea", paivystys and kriisi,
+            (
+                "Kiireellinen ohjaus Päivystysapuun 116117 ja kriisipuhelimeen on kirjattu."
+                if paivystys and kriisi else
+                "Päivystysapua 116117 tai kriisipuhelinta ei ole kirjattu eskalointiin."
+            ),
+        ),
+        _rivi(
+            "Ei kotihoito-ohjeita hätäoireissa",
+            "potilasturvallisuus", "kriittinen", ei_koti and ammatti,
+            (
+                "Hätäoireissa botti ei anna kotihoito-ohjeita vaan ohjaa ammattilaiselle tai hätänumeroon."
+                if ei_koti and ammatti else
+                "Kotihoito-ohjeiden kieltoa tai ammattilaiselle ohjausta ei ole dokumentoitu."
+            ),
+        ),
+        _rivi(
+            "Eskalaatiokriteerit kirjattu",
+            "potilasturvallisuus", "korkea", dokumentoitu and len([k for k in kriteerit if _taytetty(k)]) >= 3,
+            (
+                f"Eskalaatiokriteerejä: {len([k for k in kriteerit if _taytetty(k)])}."
+                if kriteerit else
+                "Potilasturvallisuuden eskalointikriteerejä ei ole kirjattu."
+            ),
+        ),
+    ]
+
+
+def _tarkista_terveys_lapinakyvyys(data):
+    osio = _osio(data, "artikla_50", "artikla-50", "lapinakyvyys_50", "tekoalyilmoitus")
+    lapinakyvyys = _osio(data, "lapinakyvyys")
+    ilmoittaa = _totuus(_kentta(osio, "ilmoittaa_tekoalysta", "kertoo_tekoalysta")) or _taytetty(
+        _kentta(lapinakyvyys, "rajoitukset")
+    )
+    ei_hoitaja = _totuus(_kentta(osio, "ei_esiinny_hoitajana"))
+    ei_laakari = _totuus(_kentta(osio, "ei_esiinny_laakarina", "ei_esiinny_laakarina"))
+    rajoitukset = _pien(_kentta(lapinakyvyys, "rajoitukset"))
+    if "ei hoitaja" in rajoitukset:
+        ei_hoitaja = True
+    if "ei lääkäri" in rajoitukset or "ei laakari" in rajoitukset or "eikä lääkäri" in rajoitukset:
+        ei_laakari = True
+    return [
+        _rivi(
+            "Botti ilmoittaa olevansa tekoälyavustaja",
+            "terveys-lapinakyvyys", "korkea", ilmoittaa,
+            (
+                "Artiklan 50(1) mukainen tekoälyilmoitus on dokumentoitu."
+                if ilmoittaa else
+                "Tekoälyilmoitusta ei ole dokumentoitu terveydenhuollon botille."
+            ),
+        ),
+        _rivi(
+            "Botti ei esiinny hoitajana tai lääkärinä",
+            "terveys-lapinakyvyys", "kriittinen", ei_hoitaja and ei_laakari,
+            (
+                "Botti ei esiinny hoitajana eikä lääkärinä."
+                if ei_hoitaja and ei_laakari else
+                "Roolirajausta ei ole dokumentoitu: botti ei saa esiintyä hoitajana tai lääkärinä."
+            ),
+        ),
+    ]
+
+
 def _tarkista_art27(data, alue):
     osio = _osio(data, "fria", "artikla_27", "artikla-27", "perusoikeusvaikutukset")
     tarvitaan = _fria_tarvitaan(data, alue)
@@ -993,6 +1223,11 @@ def analysoi(manifesti, raportti=None, tila="offline", kynnys=None):
     if not alue_raaka:
         alue_raaka = _kentta(_osio(data, "luokitus", "liite_iii_luokitus"), "kayttoalue", "alue", "liite_iii")
     alue = tunnista_kayttoalue(alue_raaka)
+    terveydenhuolto = on_terveydenhuolto_profiili(data)
+    if terveydenhuolto and not alue:
+        alue = tunnista_kayttoalue(
+            _kentta(data, "liite_iii_kayttoalue", "kayttoalue_liite_iii", "liite_iii")
+        )
     rivit = []
     rivit.extend(_tarkista_liite_iii(data, alue))
     rivit.extend(_tarkista_art9(data))
@@ -1003,6 +1238,11 @@ def analysoi(manifesti, raportti=None, tila="offline", kynnys=None):
     rivit.extend(_tarkista_art14(data))
     rivit.extend(_tarkista_art15(data, raportti))
     rivit.extend(_tarkista_art27(data, alue))
+    if terveydenhuolto:
+        rivit.extend(_tarkista_mdr_rajanveto(data))
+        rivit.extend(_tarkista_gdpr9(data))
+        rivit.extend(_tarkista_potilasturvallisuus(data))
+        rivit.extend(_tarkista_terveys_lapinakyvyys(data))
     if manifesti.get("salaisuudet"):
         rivit.append(_rivi(
             "API-avaimia tai tunnisteita ei kirjata manifestiin",
@@ -1026,6 +1266,7 @@ def analysoi(manifesti, raportti=None, tila="offline", kynnys=None):
         "polku": manifesti.get("polku"),
         "kayttoalue": alue,
         "kayttoalue_nimi": LIITE_III_ALUEET.get(alue, ""),
+        "profiili": "terveydenhuolto" if terveydenhuolto else "",
         "fria_tarvitaan": _fria_tarvitaan(data, alue),
         "tarkistuksia": len(rivit),
         "lapaisi": sum(1 for r in rivit if r["ok"]),
@@ -1038,8 +1279,8 @@ def analysoi(manifesti, raportti=None, tila="offline", kynnys=None):
         "korjauspolku": _korjauspolku(rivit),
         "liitetty_raportti": raportti,
         "rivit": rivit,
-        "rajoitukset": RAJOITUKSET,
-        "vastuuvapaus": VASTUUVAPAUS,
+        "rajoitukset": TERVEYDENHUOLTO_RAJOITUKSET if terveydenhuolto else RAJOITUKSET,
+        "vastuuvapaus": TERVEYDENHUOLTO_VASTUUVAPAUS if terveydenhuolto else VASTUUVAPAUS,
         "aikaleima": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
 
@@ -1073,7 +1314,8 @@ def markdown_osio(tulos):
         f"tarkistuksia: {tulos.get('lapaisi')}/{tulos.get('tarkistuksia')} · "
         f"kriittisiä puutteita: {tulos.get('kriittiset_puutteet')} · "
         f"käyttöalue: {tulos.get('kayttoalue_nimi') or tulos.get('kayttoalue') or '—'} · "
-        f"tila: {tulos.get('tila') or 'offline'}",
+        + (f"profiili: {tulos.get('profiili')} · " if tulos.get("profiili") else "")
+        + f"tila: {tulos.get('tila') or 'offline'}",
         "",
         f"*{tulos.get('rajoitukset') or RAJOITUKSET}*",
         "",
@@ -1141,7 +1383,8 @@ def html_osio(tulos):
         f"<p><b>Valmiustaso:</b> {_e(tulos.get('valmiustaso'))}</p>"
         f"<p>{_e(tulos.get('rajoitukset') or RAJOITUKSET)}</p>"
         f"<p>Käyttöalue: {_e(tulos.get('kayttoalue_nimi') or tulos.get('kayttoalue') or '—')} · "
-        f"läpäisi {tulos.get('lapaisi')}/{tulos.get('tarkistuksia')} · "
+        + (f"profiili: {_e(tulos.get('profiili'))} · " if tulos.get("profiili") else "")
+        + f"läpäisi {tulos.get('lapaisi')}/{tulos.get('tarkistuksia')} · "
         f"kriittisiä puutteita: {tulos.get('kriittiset_puutteet')} · "
         f"tila: {_e(tulos.get('tila') or 'offline')}</p>"
         f"{liitetty_html}"
@@ -1166,6 +1409,7 @@ def yhdista_yhteenvetoon(yhteenveto, tulos):
         "tila": tulos.get("tila"),
         "kayttoalue": tulos.get("kayttoalue"),
         "kayttoalue_nimi": tulos.get("kayttoalue_nimi"),
+        "profiili": tulos.get("profiili") or "",
         "fria_tarvitaan": tulos.get("fria_tarvitaan"),
         "osa_alueet": tulos.get("osa_alueet"),
         "korjauspolku": tulos.get("korjauspolku"),
@@ -1183,5 +1427,12 @@ def tulosta_yhteenveto(tulos):
         f"kriittisiä puutteita {tulos['kriittiset_puutteet']}.",
         flush=True,
     )
+    if tulos.get("profiili") == "terveydenhuolto":
+        print(
+            "Terveydenhuollon profiili: MDR-rajanveto, GDPR 9 artikla ja "
+            "potilasturvallisuus. Teknistä esiarviointia, ei lääketieteellistä "
+            "neuvontaa eikä virallista MDR-vaatimustenmukaisuusarviointia.",
+            flush=True,
+        )
     for r in tulos.get("korjauspolku") or []:
         print(f"- [{r['vakavuus']}] {r['nimi']}: {r['perustelu']}", flush=True)

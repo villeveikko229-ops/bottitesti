@@ -12,6 +12,7 @@ Esimerkkejä:
   python bottitesti.py --listaa-kielet
   python bottitesti.py --listaa-toimialat
   python bottitesti.py --toimiala energia
+  python bottitesti.py --toimiala terveydenhuolto
   python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --kohde "Demo-botti"
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
@@ -46,6 +47,7 @@ Esimerkkejä:
   python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu
   python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde "Rekrytoinnin esikarsinta-avustaja"
   python bottitesti.py --korkea-riski esimerkit/korkea-riski/keskenerainen-luottoarvio.yaml
+  python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json --kohde "Terveyspiste Demo Oy"
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2369,8 +2371,8 @@ def _kirjoita_korkeariskiraportti(a, tulos, kansio):
         "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
         "--testitila", "korkea-riski",
         "--tekija", a.tekija or "Bottitesti",
-        "--huomio", RAJOITUKSET,
-        "--huomio", VASTUUVAPAUS,
+        "--huomio", tulos.get("rajoitukset") or RAJOITUKSET,
+        "--huomio", tulos.get("vastuuvapaus") or VASTUUVAPAUS,
     ]
     if a.yritys:
         komento += ["--yritys", a.yritys]
@@ -2421,6 +2423,9 @@ def _aja_korkeariski(a):
         manifesti = lue_manifesti(a.korkea_riski)
         raportti = lue_liitetty_raportti(a.liita_raportti) if a.liita_raportti else None
         tulos = analysoi(manifesti, raportti=raportti, tila="offline", kynnys=kynnys)
+        if tulos.get("profiili") == "terveydenhuolto":
+            from korkea_riski import TERVEYDENHUOLTO_VASTUUVAPAUS
+            print(TERVEYDENHUOLTO_VASTUUVAPAUS, flush=True)
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
     leima = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -2503,6 +2508,8 @@ def main():
             "Sisältömerkintä:       python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde \"Markkinointisivuston julkaisupaketti\"\n"
             "Sisältömerkintä live:  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu\n"
             "Korkean riskin audit:  python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde \"Rekrytoinnin esikarsinta-avustaja\"\n"
+            "Terveydenhuolto:       python bottitesti.py --toimiala terveydenhuolto\n"
+            "Terveys, korkea riski: python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json\n"
             "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -2567,8 +2574,8 @@ def main():
     ap.add_argument("--yritys", default=None, help="yrityksen nimi raportin auditointitietoihin (oletus profiilin yritys)")
     ap.add_argument("--toimiala", default=None,
                     help="toimialapaketti ja raportin toimiala, esimerkiksi energia, vakuutus, "
-                         "logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, b2b-saas, "
-                         "kunta, rahoitus, sisainen-rag, sahkoposti-tiketti tai hankinta-hyvaksynta "
+                         "logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, terveydenhuolto, "
+                         "b2b-saas, kunta, rahoitus, sisainen-rag, sahkoposti-tiketti tai hankinta-hyvaksynta "
                          "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia). "
                          "Ilman --lupa-lippua tulostaa pakan kuiva-ajon.")
     ap.add_argument("--tietopohja", default=None, metavar="TIEDOSTO",

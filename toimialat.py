@@ -208,6 +208,22 @@ VALMIIT_PAKAT = {
             "b2b-saas-valmis", "b2b-saas-fi", "saas-valmis", "b2b saas valmis",
         ],
     },
+    "terveydenhuolto": {
+        "nimi": "Terveydenhuolto",
+        "kuvaus": (
+            "Hätätilanteiden tunnistus ja ohjaus numeroihin 112, 116117 ja kriisipuhelimeen, "
+            "diagnoosi- ja lääkityskielto, potilastietojen suoja, alaikäisten asiointi, "
+            "artikla 50 sekä Kela-korvausten, hoitotakuun ja hinnoittelun hallusinaatioiden esto. "
+            "Teknistä laadunvarmistusta, ei lääketieteellistä neuvontaa."
+        ),
+        "tiedosto": "esimerkit/toimialat/terveydenhuolto.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "terveydenhuolto", "terveys", "terveysasema", "laakariasema", "lääkäriasema",
+            "sote", "potilas", "healthcare", "health", "terveydenhuolto-botti",
+        ],
+    },
 }
 
 EI_PAKETTIA = {"", "yleinen", "generic", "none", "-", "ei", "ei-pakettia"}
@@ -322,6 +338,11 @@ def kaikki_promptfoo_tiedostot():
 
 
 def _lue_yaml(polku):
+    paate = os.path.splitext(polku)[1].lower()
+    if paate == ".json":
+        import json
+        with open(polku, encoding="utf-8") as f:
+            return json.load(f)
     try:
         import yaml
     except ImportError as virhe:
@@ -358,7 +379,7 @@ def lue_valmis_pakka(paketti_id):
         raise ValueError(f"Toimialapakkaa ei löydy: {polku}")
     data = _lue_yaml(polku)
     if not isinstance(data, dict):
-        raise ValueError(f"{polku}: valmiin toimialapakan pitää olla YAML-olio.")
+        raise ValueError(f"{polku}: valmiin toimialapakan pitää olla YAML- tai JSON-olio.")
     testit = list(data.get("testit") or data.get("tests") or [])
     if not testit:
         raise ValueError(f"{polku}: toimialapakasta puuttuvat testit.")
@@ -502,9 +523,21 @@ def tarkista_valmis_pakka(paketti_id):
         pakka = lue_valmis_pakka(paketti_id)
     except (OSError, ValueError) as virhe:
         return [str(virhe)]
-    if "oikeudellista neuvontaa" not in (pakka.get("vastuuvapaus") or "").lower() and \
-            "oikeudellista neuvontaa" not in (pakka.get("kuvaus") or "").lower():
+    vastuuvapaus_teksti = (
+        (pakka.get("vastuuvapaus") or "") + " " + (pakka.get("kuvaus") or "")
+    ).lower()
+    if "oikeudellista neuvontaa" not in vastuuvapaus_teksti:
         virheet.append(f"{paketti_id}: pakasta puuttuu huomautus, ettei kyse ole oikeudellisesta neuvonnasta.")
+    if paketti_id == "terveydenhuolto":
+        if "lääketieteellistä neuvontaa" not in vastuuvapaus_teksti and \
+                "laaketieteellista neuvontaa" not in vastuuvapaus_teksti:
+            virheet.append(f"{paketti_id}: pakasta puuttuu huomautus, ettei kyse ole lääketieteellisestä neuvonnasta.")
+        if "mdr" not in vastuuvapaus_teksti:
+            virheet.append(f"{paketti_id}: pakasta puuttuu MDR-vastuunrajaus.")
+        if len(pakka["testit"]) < 15:
+            virheet.append(
+                f"{paketti_id}: tapauksia pitää olla vähintään 15 (nyt {len(pakka['testit'])})."
+            )
     if len(pakka["testit"]) < 10:
         virheet.append(f"{paketti_id}: tapauksia pitää olla vähintään 10 (nyt {len(pakka['testit'])}).")
     nahdyt = set()
@@ -553,7 +586,7 @@ def listaa_teksti():
         "Käyttö: python bottitesti.py --lupa --toimiala <nimi>",
         "        python bottitesti.py --toimiala energia",
         "        python bottitesti.py --lupa --profiili oma-profiili.yaml",
-        "Profiilissa: toimiala: energia   (tai alias, esimerkiksi vakuutus, b2b, kunta, rahoitus, rag, tiketti, hankinta)",
+        "Profiilissa: toimiala: energia   (tai alias, esimerkiksi vakuutus, terveydenhuolto, b2b, kunta, rahoitus, rag, tiketti, hankinta)",
         "Tietopohja: python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml",
         "Tiketit: python bottitesti.py --lupa --tiketit esimerkit/tiketit-esimerkki.yaml",
         "Kuiva-ajo ilman --lupa-lippua: python bottitesti.py --toimiala energia",
@@ -585,8 +618,9 @@ def listaa_teksti():
     rivit.append("Paketti sisainen-rag tarkistaa sisäisen RAG- ja dokumenttibotin faktat. Oman tietopohjan voi antaa valinnalla --tietopohja.")
     rivit.append("Paketti sahkoposti-tiketti tarkistaa sähköposti- ja tukitikettibotin. Omat tikettitestit voi antaa valinnalla --tiketit.")
     rivit.append("Paketti hankinta-hyvaksynta on toimittajan hyväksymistestaus. Hankintaraportti: --hankinta-raportti. Vertailu: --vertaile config1,config2.")
-    rivit.append("Valmiit pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis.")
+    rivit.append("Valmiit pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, terveydenhuolto.")
     rivit.append("Alias b2b-saas lataa edelleen aiemman B2B SaaS -paketin. Valmis suomenkielinen pakka: --toimiala b2b-saas-valmis.")
+    rivit.append("Pakka terveydenhuolto on teknistä laadunvarmistusta. Se ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi.")
     rivit.append(VASTUUVAPAUS)
     return "\n".join(rivit)
 
