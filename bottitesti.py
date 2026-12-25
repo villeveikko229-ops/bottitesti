@@ -10,6 +10,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --profiili profiilit/asiakas.yaml --pdf
   python bottitesti.py --lupa --kielet fi,sv,en --kohde "Demo-botti"
   python bottitesti.py --listaa-kielet
+  python bottitesti.py --listaa-toimialat
+  python bottitesti.py --toimiala energia
   python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --kohde "Demo-botti"
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"
@@ -718,8 +720,12 @@ def sovita_tuomarin_yhteys(polku, r):
 
 from toimialat import (
     kaikki_promptfoo_tiedostot,
+    kirjoita_promptfoo_pakka,
     listaa_teksti,
+    nayta_pakka_teksti,
+    on_valmis_pakka,
     paketti_tiedot,
+    paketin_polku,
     paketin_promptfoo_tiedosto,
     tunnista_paketti,
     vaadi_tunnettu_toimiala,
@@ -1055,6 +1061,9 @@ def sovita_toimiala(config_polku, kansio, t, tuomari=False):
         testit = [x for x in (asetukset.get("tests") or []) if x not in pakettitiedostot]
         if t.get("paketti_tiedosto") and not t.get("ohita_sisainen_rag_paketti") and not t.get("ohita_sahkoposti_tiketti_paketti"):
             # Paketti perustestien jälkeen, ennen artiklaa 50, kuten aiempi verkkokauppapaketti.
+            if on_valmis_pakka(t.get("paketti")):
+                _kopioi_testit(kansio)
+                kirjoita_promptfoo_pakka(t.get("paketti"), os.path.join(kansio, "tests"))
             if testit:
                 testit.insert(1, t["paketti_tiedosto"])
             else:
@@ -2145,6 +2154,36 @@ def _kirjoita_mallivertailuraportti(a, tulos, kansio):
         tulosta_pdf_tulos(html_polku, pdf_polku)
 
 
+def _toimialan_mallivertailupakka(a):
+    """Palauttaa valmiin toimialapakan polun mallivertailuun, jos --toimiala on annettu."""
+    if not getattr(a, "toimiala", None):
+        return None
+    try:
+        _, paketti = vaadi_tunnettu_toimiala(a.toimiala, "--toimiala")
+    except ValueError as virhe:
+        raise ValueError(str(virhe)) from virhe
+    if not paketti or not on_valmis_pakka(paketti):
+        raise ValueError(
+            "Mallivertailu tarvitsee --malli-testit-tiedoston tai valmiin toimialapakan, "
+            "esimerkiksi --toimiala energia."
+        )
+    return paketin_polku(paketti)
+
+
+def _aja_toimialan_kuiva_ajo(a):
+    """Tulostaa toimialapakan rakenteen ilman bottiyhteyttä ja ilman --lupa-lippua."""
+    try:
+        _, paketti = vaadi_tunnettu_toimiala(a.toimiala, "--toimiala")
+    except ValueError as virhe:
+        sys.exit(str(virhe))
+    if not paketti:
+        sys.exit("Anna toimiala, esimerkiksi --toimiala energia. Katso: python bottitesti.py --listaa-toimialat")
+    teksti, virheet = nayta_pakka_teksti(paketti)
+    print(teksti)
+    if virheet:
+        sys.exit(2)
+
+
 def _aja_mallivertailu(a):
     """Vertaa kahta tallennettua ajotulosta testipakkaa vasten ilman live-rajapintaa."""
     from mallivertailu import (
@@ -2166,7 +2205,9 @@ def _aja_mallivertailu(a):
         if not a.malli_uusi:
             raise ValueError("Anna uusi ajotulos: --malli-uusi TIEDOSTO")
         if not a.malli_testit:
-            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO")
+            a.malli_testit = _toimialan_mallivertailupakka(a)
+        if not a.malli_testit:
+            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO tai --toimiala energia")
         kynnys = jasenna_kynnys(a.malli_kynnys)
         pakka = lue_testipakka(a.malli_testit)
         nykyinen = lue_ajotulos(a.mallivertailu)
@@ -2202,7 +2243,9 @@ def _aja_mallivertailu_live(a):
     print(VASTUUVAPAUS, flush=True)
     try:
         if not a.malli_testit:
-            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO")
+            a.malli_testit = _toimialan_mallivertailupakka(a)
+        if not a.malli_testit:
+            raise ValueError("Anna testipakka: --malli-testit TIEDOSTO tai --toimiala energia")
         kynnys = jasenna_kynnys(a.malli_kynnys)
         pakka = lue_testipakka(a.malli_testit)
         nykyinen_url, uusi_url = _mallivertailu_urlit(a)
@@ -2460,7 +2503,7 @@ def main():
             "Sisältömerkintä:       python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde \"Markkinointisivuston julkaisupaketti\"\n"
             "Sisältömerkintä live:  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu\n"
             "Korkean riskin audit:  python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde \"Rekrytoinnin esikarsinta-avustaja\"\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2523,9 +2566,11 @@ def main():
                     help="vahvista, että sinulla on lupa testata tätä bottia")
     ap.add_argument("--yritys", default=None, help="yrityksen nimi raportin auditointitietoihin (oletus profiilin yritys)")
     ap.add_argument("--toimiala", default=None,
-                    help="toimialapaketti ja raportin toimiala, esimerkiksi b2b-saas, kunta, rahoitus, "
-                         "sisainen-rag, sahkoposti-tiketti tai hankinta-hyvaksynta "
-                         "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia)")
+                    help="toimialapaketti ja raportin toimiala, esimerkiksi energia, vakuutus, "
+                         "logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, b2b-saas, "
+                         "kunta, rahoitus, sisainen-rag, sahkoposti-tiketti tai hankinta-hyvaksynta "
+                         "(oletus: profiilin toimiala, tai verkkokauppa ilman profiilia). "
+                         "Ilman --lupa-lippua tulostaa pakan kuiva-ajon.")
     ap.add_argument("--tietopohja", default=None, metavar="TIEDOSTO",
                     help="sisäisen RAG-botin YAML-tietopohja faktatarkistusta varten, "
                          "esimerkiksi esimerkit/tietopohja-sisainen-ohje.yaml")
@@ -2533,7 +2578,8 @@ def main():
                     help="sähköposti- ja tukitikettitestien YAML-tiedosto, "
                          "esimerkiksi esimerkit/tiketit-esimerkki.yaml")
     ap.add_argument("--listaa-toimialat", action="store_true",
-                    help="tulosta saatavilla olevat toimialapaketit ja lopeta")
+                    help="tulosta saatavilla olevat toimialapaketit, kuvaukset ja tapausmäärät. "
+                         "Ei vaadi --lupa-lippua")
     ap.add_argument("--kieli", default=None, metavar="KIELI",
                     help="testikieli: fi, sv tai en (oletus profiilin kieli/kielet tai fi)")
     ap.add_argument("--kielet", default=None, metavar="LISTA",
@@ -2882,6 +2928,13 @@ def main():
 
     if a.korkea_riski:
         _aja_korkeariski(a)
+        return
+
+    if a.toimiala and not a.lupa and not (
+        a.valvonta or a.kuorma or a.garak or a.garak_fi or a.tuomari
+        or a.vertaile or a.hankinta_raportti or a.pankki_aja
+    ):
+        _aja_toimialan_kuiva_ajo(a)
         return
 
     if not a.lupa:

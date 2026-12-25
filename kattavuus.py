@@ -533,11 +533,12 @@ def keraa_suunnitelman_testit(rajapinta=None, ei_monivuoroiset=False, garak=Fals
         rajapinta.setdefault("kieli_oletuspaketti", True)
 
     tiedostot = list(OLETUS_PROMPTFOO)
-    from toimialat import paketti_tiedot
+    from toimialat import on_valmis_pakka, paketti_tiedot, promptfoo_testit
     tiedot = paketti_tiedot(paketti) if paketti else None
     ohita_rag = bool(rajapinta.get("ohita_sisainen_rag_paketti") and paketti == "sisainen-rag")
     ohita_tiketti = bool(rajapinta.get("ohita_sahkoposti_tiketti_paketti") and paketti == "sahkoposti-tiketti")
-    if tiedot and not ohita_rag and not ohita_tiketti:
+    valmis_pakka = bool(paketti and on_valmis_pakka(paketti) and not ohita_rag and not ohita_tiketti)
+    if tiedot and not ohita_rag and not ohita_tiketti and not valmis_pakka:
         tiedostot.insert(1, tiedot["tiedosto"])
     elif not rajapinta.get("profiili_ilman_pakettia") and not paketti and not rajapinta.get("toimiala"):
         tiedostot.insert(1, "tests/toimiala-verkkokauppa.yaml")
@@ -545,6 +546,9 @@ def keraa_suunnitelman_testit(rajapinta=None, ei_monivuoroiset=False, garak=Fals
     testit = []
     for suhteellinen in tiedostot:
         for raaka in _lue_yaml_lista(os.path.join(JUURI, suhteellinen)):
+            testit.append(_yaml_testiksi(raaka))
+    if valmis_pakka:
+        for raaka in promptfoo_testit(paketti):
             testit.append(_yaml_testiksi(raaka))
 
     if not oletus:

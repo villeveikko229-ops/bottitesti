@@ -64,6 +64,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `mallivertailu/` | Mallinvaihdon vertailudemot. Aja `--mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml`. |
 | `sisaltomerkinta/` | Art. 50(2) -sisältömerkinnän demot. Aja `--sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json`. |
 | `korkea-riski/` | Liitteen III esiauditoinnin demot. Aja `--korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml`. |
+| `toimialat/` | Valmiit suomenkieliset toimialapakat. Aja `--listaa-toimialat` tai `--toimiala energia`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 
