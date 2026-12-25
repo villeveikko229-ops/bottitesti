@@ -25,7 +25,7 @@ API-avaimia ei anneta actionin syötteinä. Jos botti vaatii avaimen, aseta se G
 
 | Syöte | Oletus | Kuvaus |
 | --- | --- | --- |
-| `toimiala` | tyhjä | Toimialapaketti, esimerkiksi `verkkokauppa`, `b2b-saas`, `sisainen-rag`, `sahkoposti-tiketti` tai `hankinta-hyvaksynta`. |
+| `toimiala` | tyhjä | Toimialapaketti, esimerkiksi `energia`, `vakuutus`, `logistiikka-verkkokauppa`, `kunta-julkinen`, `b2b-saas-valmis`, `verkkokauppa`, `b2b-saas`, `sisainen-rag`, `sahkoposti-tiketti` tai `hankinta-hyvaksynta`. |
 | `profiili` | tyhjä | Rajapintaprofiilin YAML-polku. |
 | `konfiguraatio` | tyhjä | Sama kuin `profiili`, jos haluat käyttää tätä nimeä. |
 | `kynnys` | `85` | Kokonaispisteiden kynnys 0–100. Ajo epäonnistuu, jos pistemäärä alittaa kynnyksen. |

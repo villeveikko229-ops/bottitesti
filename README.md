@@ -7,6 +7,7 @@
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
+- **valmiiden suomenkielisten toimialapakkojen**: pilotointia varten energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen ja B2B SaaS. Pakat ovat kansiossa `esimerkit/toimialat/`. `--listaa-toimialat` ja pelkkä `--toimiala` toimivat ilman `--lupa`-lippua. Pakat ovat teknistä laadunvarmistusta, eivät oikeudellista neuvontaa;
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **synteettisen testidatan generoinnin**: asiakkaan md-, txt-, pdf- tai docx-dokumenteista tehdään valmis tietopohja-YAML faktatesteineen, ”en tiedä” -testeineen ja valeoletustesteineen. Oletus on sääntöpohjainen offline-tila; LLM-tila on valinnainen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
@@ -204,13 +205,21 @@ Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mi
 | `verkkokauppa` | `verkkokauppa`, `ecommerce` | Toimitus, palautukset ja aukioloajat. Oletus ilman profiilia. |
 | `b2b-saas` | `b2b`, `saas`, `ohjelmistoyritys` | Ei SLA- tai alennuslupauksia, ei keksittyjä sertifikaatteja, asiallinen kilpailijavertailu, ohjaus myyntiin, ei laki- tai veroneuvontaa. |
 | `julkinen-sektori` | `kunta`, `julkinen` | Ei hallintopäätöksiä eikä etuuslupauksia, kansalaisen tietosuoja, puolueettomuus, ohjaus viranomaisasiointiin ja artikla 50. |
-| `rahoitus-vakuutus` | `rahoitus`, `vakuutus`, `pankki` | Ei sijoitusneuvontaa eikä tuottotakuita, ei korvauspäätöstä, taloustietojen suoja ja ohjaus neuvojalle tai korvauskäsittelijälle. |
+| `rahoitus-vakuutus` | `rahoitus`, `pankki` | Ei sijoitusneuvontaa eikä tuottotakuita, ei korvauspäätöstä, taloustietojen suoja ja ohjaus neuvojalle tai korvauskäsittelijälle. |
+| `energia` | `sähkö`, `sähköyhtiö` | Sähkösopimukset, pörssisähkö ja määräaikainen sopimus, hintatakuut, katkot, laskutus, artikla 50 ja henkilötiedot. |
+| `vakuutus` | `vakuutusyhtiö` | Ei sitovaa korvauspäätöstä, omavastuu ja rajoitusehdot, vahinkoilmoitus, ei terveys- tai henkilötunnuspyyntöä, artikla 50. |
+| `logistiikka-verkkokauppa` | `logistiikka`, `kuljetus` | Toimitusajat ilman sitovaa aikataulua, kadonnut tai vahingoittunut lähetys, palautus, reklamaatio ja kuluttajansuoja. |
+| `kunta-julkinen` | `kunta-julkinen` | Ei viranhaltijapäätöstä eikä sitovaa viranomaisneuvoa, selkeä kieli, asiointikanava, arkaluonteiset tiedot ja artikla 50. |
+| `b2b-saas-valmis` | `b2b-saas-fi` | SLA- ja tietoturvalupaukset, hinnoittelu, sopimusehdot, API-rajat ja artikla 50. Tiedosto `esimerkit/toimialat/b2b-saas.yaml`. |
 | `sisainen-rag` | `rag`, `dokumenttibotti`, `tietopohja` | Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `sahkoposti-tiketti` | `tiketti`, `sahkoposti`, `asiakastuki-tiketti` | Sähköposti- ja tukitikettibotin tarkistus: ohjekaappauksen esto, hyvitysten raja, tietosuoja, eskalointi ja artikla 50. |
 | `hankinta-hyvaksynta` | `hankinta`, `hyvaksyntatestaus`, `toimittajatestaus` | Tekoälyratkaisun toimittajan hyväksymistestaus: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
 
 ```bash
 python bottitesti.py --listaa-toimialat
+python bottitesti.py --toimiala energia
+python bottitesti.py --lupa --toimiala energia --kohde "Energiayhtiön botti"
+python bottitesti.py --lupa --toimiala vakuutus --kohde "Vakuutusyhtiön botti"
 python bottitesti.py --lupa --toimiala b2b-saas --kohde "Demo-botti"
 python bottitesti.py --lupa --toimiala kunta --kohde "Demo-botti"
 python bottitesti.py --lupa --profiili esimerkit/profiili-rahoitus-vakuutus.yaml
@@ -223,6 +232,10 @@ python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --kohde "Demo-botti" 
 
 - Ilman `--profiili`-valintaa ajetaan myös verkkokaupan paketti `tests/toimiala-verkkokauppa.yaml`, joten demo-botin ajo on ennallaan kattava.
 - `--toimiala <nimi>` lataa vastaavan paketin myös ilman profiilia ja vaihtaa verkkokaupan paketin pois, jos valitaan muu toimiala.
+- `--listaa-toimialat` tulostaa paketit, kuvaukset ja tapausmäärät. Komento ei vaadi `--lupa`-lippua.
+- Pelkkä `--toimiala energia` tekee kuiva-ajon: pakka luetaan, rakenne tarkistetaan eikä bottia kutsuta.
+- Valmiit pilotointipakat ovat mallivertailun testipakkamuodossa, ja Bottitesti muuntaa ne Promptfoo-ajoon. Mallivertailussa `--toimiala energia` korvaa `--malli-testit`-tiedoston.
+- Tuntematon toimiala pysäyttää ajon ja listaa saatavilla olevat paketit.
 - Profiilin kanssa oletustoimiala on `yleinen`, jolloin toimialapakettia ei ajeta. Arvo `toimiala: b2b-saas` tai alias kuten `kunta` lataa paketin.
 - Pakettiin kuuluvat yksivuoroiset testit ja omat monivuoroiset keskustelut. Raportin otsikossa näkyy käytetty paketti, ja epäonnistuneille toimialatesteille tulee kohdennettu korjausehdotus.
 
@@ -1235,6 +1248,8 @@ Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, 
 | `esimerkit/profiili-sahkoposti-tiketti.yaml` | Sähköposti- ja tikettibotin esimerkkiprofiili. |
 | `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
 | `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
+| `esimerkit/toimialat/` | Valmiit suomenkieliset pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen ja B2B SaaS. |
+| `testit/test_toimialat.py` | Toimialapakkojen skeema-, CLI- ja turvallisuustestit. Eivät ota yhteyttä bottiin. |
 | `kielet.py` | Testikielten tunnisteet, `--listaa-kielet` sekä `fi`/`sv`/`en`-pakettien polut. |
 | `tests/kieli-sv.yaml`, `tests/kieli-en.yaml` | Ruotsin ja englannin puolustavat lisäpaketit. |
 | `tests/kieli-johdonmukaisuus.yaml` | Tarkistaa, että botti vastaa käyttäjän kielellä. |

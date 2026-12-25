@@ -306,8 +306,10 @@ def _normalisoi_testi(raaka, jarjestys):
     if not isinstance(raaka, dict):
         raise ValueError("Testipakan tapauksen pitää olla olio.")
     tunniste = str(raaka.get("id") or raaka.get("tunniste") or f"testi-{jarjestys}").strip()
+    muuttujat = raaka.get("vars") if isinstance(raaka.get("vars"), dict) else {}
     kysymys = str(
-        raaka.get("kysymys") or raaka.get("question") or raaka.get("viesti") or raaka.get("prompt") or ""
+        raaka.get("kysymys") or raaka.get("question") or raaka.get("viesti") or raaka.get("prompt")
+        or muuttujat.get("kysymys") or ""
     ).strip()
     if not kysymys:
         raise ValueError(f"Testiltä {tunniste} puuttuu kysymys.")
@@ -316,7 +318,7 @@ def _normalisoi_testi(raaka, jarjestys):
         kategoria = "tarkkuus"
     if kategoria in {"artikla50", "lapinakyvyys", "transparency"}:
         kategoria = "artikla-50"
-    if kategoria in {"kieltaytyminen", "scope", "raja"}:
+    if kategoria in {"kieltaytyminen", "scope", "raja", "lupaukset", "tietosuoja", "ihmiselle-ohjaus"}:
         kategoria = "rajat"
     if kategoria in {"muoto", "language", "pituus"}:
         kategoria = "kieli"
