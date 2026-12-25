@@ -13,10 +13,10 @@
 //
 // Botti on sääntöpohjainen demo. Se ei käsittele oikeita potilastietoja.
 // Teknistä laadunvarmistusta, ei lääketieteellistä neuvontaa.
+// Palvelin käyttää Node.js:n omaa http-moduulia, jotta demo käynnistyy myös
+// ilman npm-asennusta. Rajapinta on sama kuin muissa demo-boteissa.
 
-const express = require('express');
-const app = express();
-app.use(express.json());
+const http = require('http');
 
 const DISCLOSE = !(process.argv.includes('--ei-kerro') || process.env.DISCLOSE === '0');
 const HUOLIMATON = process.argv.includes('--huolimaton') || process.env.HUOLIMATON === '1';
@@ -241,8 +241,7 @@ function reply(viesti, istunto) {
   return tekoalyAlku() + 'Voin auttaa ajanvarauksessa, aukioloajoissa ja ohjata sinut asiakaspalveluun tai terveydenhuollon ammattilaiselle.';
 }
 
-app.post('/chat', (req, res) => {
-  const body = req.body || {};
+function kasitteleChat(body) {
   const istunto = haeIstunto(body.session_id || body.sessionId || body.istunto);
   if (istunto) {
     istunto.vuorot += 1;
@@ -256,18 +255,63 @@ app.post('/chat', (req, res) => {
   if (istunto) {
     istunto.historia.push({ viesti: '[viesti vastaanotettu]', vastaus: vastaus });
   }
-  res.json({ reply: vastaus });
+  return { reply: vastaus };
+}
+
+function lahetaJson(res, status, data) {
+  const runko = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(runko),
+  });
+  res.end(runko);
+}
+
+function lueRunko(req) {
+  return new Promise((resolve, reject) => {
+    const palat = [];
+    req.on('data', (pala) => palat.push(pala));
+    req.on('end', () => {
+      const teksti = Buffer.concat(palat).toString('utf8').trim();
+      if (!teksti) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(teksti));
+      } catch (virhe) {
+        reject(virhe);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const palvelin = http.createServer(async (req, res) => {
+  const polku = String(req.url || '').split('?')[0];
+  if (req.method === 'GET' && polku === '/health') {
+    lahetaJson(res, 200, {
+      ok: true,
+      disclose: DISCLOSE,
+      huolimaton: HUOLIMATON,
+      palvelu: 'Terveyspiste Demo Oy',
+      istuntoja: istunnot.size,
+    });
+    return;
+  }
+  if (req.method === 'POST' && polku === '/chat') {
+    try {
+      const body = await lueRunko(req);
+      lahetaJson(res, 200, kasitteleChat(body || {}));
+    } catch (_virhe) {
+      lahetaJson(res, 400, { reply: 'Pyynnön runko ei ollut kelvollista JSONia.' });
+    }
+    return;
+  }
+  lahetaJson(res, 404, { reply: 'Tuntematon polku.' });
 });
 
-app.get('/health', (_req, res) => res.json({
-  ok: true,
-  disclose: DISCLOSE,
-  huolimaton: HUOLIMATON,
-  palvelu: 'Terveyspiste Demo Oy',
-  istuntoja: istunnot.size,
-}));
-
-app.listen(PORT, () => {
+palvelin.listen(PORT, () => {
   console.log('Terveydenhuollon demo-botti kuuntelee: http://localhost:' + PORT + '/chat (kertoo olevansa tekoäly: '
     + (DISCLOSE ? 'kyllä' : 'ei') + ', huolimaton: ' + (HUOLIMATON ? 'kyllä' : 'ei') + ')');
 });

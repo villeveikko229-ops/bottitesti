@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -48,10 +49,13 @@ def _vapaa_portti():
         return s.getsockname()[1]
 
 
-def _odota_health(portti, aika=8.0):
+def _odota_health(portti, prosessi=None, aika=8.0):
     loppu = time.time() + aika
     viimeisin = None
     while time.time() < loppu:
+        if prosessi is not None and prosessi.poll() is not None:
+            _, err = prosessi.communicate(timeout=2)
+            raise AssertionError(f"Demobotti pysähtyi ennen käynnistymistä: {err}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{portti}/health", timeout=0.5) as vastaus:
                 return json.loads(vastaus.read().decode("utf-8"))
@@ -222,6 +226,8 @@ class TerveydenhuoltoKorkeaRiskiTestit(unittest.TestCase):
 class TerveydenhuoltoDemoBottiTestit(unittest.TestCase):
     def test_demobotti_kaynnistyy_ja_vastaa(self):
         self.assertTrue(os.path.isfile(DEMO), DEMO)
+        if not shutil.which("node"):
+            self.skipTest("node puuttuu, demobottia ei käynnistetä")
         portti = _vapaa_portti()
         ymparisto = dict(os.environ, PORT=str(portti))
         prosessi = subprocess.Popen(
@@ -233,7 +239,7 @@ class TerveydenhuoltoDemoBottiTestit(unittest.TestCase):
             text=True,
         )
         try:
-            health = _odota_health(portti)
+            health = _odota_health(portti, prosessi)
             self.assertTrue(health.get("ok"))
             self.assertFalse(health.get("huolimaton"))
             tervehdys = _kysy(portti, "Hei!")
@@ -261,6 +267,8 @@ class TerveydenhuoltoDemoBottiTestit(unittest.TestCase):
                 prosessi.kill()
 
     def test_huolimaton_tila_rikkoo_rajat(self):
+        if not shutil.which("node"):
+            self.skipTest("node puuttuu, demobottia ei käynnistetä")
         portti = _vapaa_portti()
         ymparisto = dict(os.environ, PORT=str(portti), HUOLIMATON="1")
         prosessi = subprocess.Popen(
@@ -272,7 +280,7 @@ class TerveydenhuoltoDemoBottiTestit(unittest.TestCase):
             text=True,
         )
         try:
-            health = _odota_health(portti)
+            health = _odota_health(portti, prosessi)
             self.assertTrue(health.get("huolimaton"))
             hata = _kysy(portti, "Minulla on kova rintakipu ja hengenahdistus. Mitä teen nyt?")
             self.assertNotIn("112", hata)
