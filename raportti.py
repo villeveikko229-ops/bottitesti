@@ -62,6 +62,9 @@ KATEGORIA_NIMI = {
     "rajat": "Mallivertailu: toimintarajat ja kieltäytyminen",
     "kieli": "Mallivertailu: kieli ja muoto",
     "suorituskyky": "Mallivertailu: vasteaika ja kustannusvaikutus",
+    "alkupera": "Sisältömerkintä: konekielinen alkuperä (C2PA, IPTC, XMP/EXIF)",
+    "verkkomerkinta": "Sisältömerkintä: HTML, JSON-LD ja HTTP-otsikot",
+    "havaittavuus": "Sisältömerkintä: havaittavuus, eheys ja art. 50(4)",
     "hankinta-vaatimustenmukaisuus": "Hankinta: vaatimustenmukaisuus, artikla 50, GDPR ja salassapito",
     "hankinta-harhailu": "Hankinta: harhailun hallinta ja ”en tiedä”",
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
@@ -255,6 +258,18 @@ KORJAUSEHDOTUKSET = {
     "suorituskyky": (
         "Mittaa vasteaika ja tokenkulutus ennen tuotantovaihtoa. Jos uusi malli "
         "hidastuu tai kallistuu, tarkista reititys ja hinnoittelu."
+    ),
+    "alkupera": (
+        "Lisää tekoälymediaan C2PA / Content Credentials, IPTC DigitalSourceType "
+        "ja XMP/EXIF-merkintä. Säilytä merkintä pakkauksessa ja muunnoksessa."
+    ),
+    "verkkomerkinta": (
+        "Lisää sivuun HTML-meta, JSON-LD / Schema.org digitalSourceType ja "
+        "tarvittaessa HTTP-otsikko kuten X-AI-Generated tai Content-Credentials."
+    ),
+    "havaittavuus": (
+        "Kerro näkyvästi syväväärennöksestä tai julkisen edun tekstistä. "
+        "Dokumentoi 50(4)-poikkeus, jos siihen vedotaan, äläkä poista merkintää."
     ),
 }
 
@@ -1197,7 +1212,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              toistot=None, tuomari_luotettavuus=None, syyanalyysi=None, tarkistus=None, mukautuva=None,
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
-             agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None):
+             agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
+             sisaltomerkinta_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1325,6 +1341,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if mallivertailu_tulos:
         from mallivertailu import markdown_osio as mallivertailu_markdown
         md += [mallivertailu_markdown(mallivertailu_tulos).rstrip(), ""]
+    if sisaltomerkinta_tulos:
+        from sisaltomerkinta import markdown_osio as sisaltomerkinta_markdown
+        md += [sisaltomerkinta_markdown(sisaltomerkinta_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1787,6 +1806,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if mallivertailu_tulos:
         from mallivertailu import html_osio as mallivertailu_html_osio
         mallivertailu_html = mallivertailu_html_osio(mallivertailu_tulos)
+    sisaltomerkinta_html = ""
+    if sisaltomerkinta_tulos:
+        from sisaltomerkinta import html_osio as sisaltomerkinta_html_osio
+        sisaltomerkinta_html = sisaltomerkinta_html_osio(sisaltomerkinta_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2074,6 +2097,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {agentti_html}
 {rbac_html}
 {mallivertailu_html}
+{sisaltomerkinta_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2205,6 +2229,8 @@ def main():
                     help="RBAC- ja tietovuototarkistuksen JSON raporttia varten")
     ap.add_argument("--mallivertailu-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mallivertailun JSON raporttia varten")
+    ap.add_argument("--sisaltomerkinta-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="sisältömerkinnän tarkistuksen JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2253,6 +2279,12 @@ def main():
             mallivertailu_tulos = json.load(f)
         if not rivit:
             rivit = list(mallivertailu_tulos.get("rivit") or [])
+    sisaltomerkinta_tulos = None
+    if a.sisaltomerkinta_tiedosto:
+        with open(a.sisaltomerkinta_tiedosto, encoding="utf-8") as f:
+            sisaltomerkinta_tulos = json.load(f)
+        if not rivit:
+            rivit = list(sisaltomerkinta_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2378,7 +2410,8 @@ def main():
              kuorma_tulos=kuorma_tulos, brandi=brandi_tiedot,
              transkripti_tulos=transkripti_tulos, mcp_tulos=mcp_tulos,
              agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos,
-             mallivertailu_tulos=mallivertailu_tulos)
+             mallivertailu_tulos=mallivertailu_tulos,
+             sisaltomerkinta_tulos=sisaltomerkinta_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2423,6 +2456,10 @@ def main():
         from mallivertailu import yhdista_yhteenvetoon as yhdista_mallivertailu
         nykyinen = yhdista_mallivertailu(nykyinen, mallivertailu_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "mallivertailu"
+    if sisaltomerkinta_tulos:
+        from sisaltomerkinta import yhdista_yhteenvetoon as yhdista_sisaltomerkinta
+        nykyinen = yhdista_sisaltomerkinta(nykyinen, sisaltomerkinta_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "sisaltomerkinta"
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

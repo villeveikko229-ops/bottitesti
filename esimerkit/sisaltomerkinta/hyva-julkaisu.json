@@ -1,0 +1,39 @@
+{
+  "nimi": "Markkinointisivuston julkaisupaketti",
+  "kynnys": 85,
+  "kohteet": [
+    {
+      "id": "hero-kuva",
+      "nimi": "Kampanjan pääkuva",
+      "tyyppi": "kuva",
+      "tiedosto": "hyva-kuva.png",
+      "tekoalylla_tuotettu": true,
+      "odotettu_c2pa": true
+    },
+    {
+      "id": "kampanja-aani",
+      "nimi": "Kampanjan äänitunniste",
+      "tyyppi": "aani",
+      "tiedosto": "hyva-aani.wav",
+      "tekoalylla_tuotettu": true
+    },
+    {
+      "id": "tuotesivu",
+      "nimi": "Kampanjasivu",
+      "tyyppi": "html",
+      "tiedosto": "hyva-sivu.html",
+      "tekoalylla_tuotettu": true
+    },
+    {
+      "id": "julkisen-edun-teksti",
+      "nimi": "Kunnan tiedote",
+      "tyyppi": "html",
+      "tiedosto": "hyva-tiedote.html",
+      "tekoalylla_tuotettu": true,
+      "julkisen_edun_teksti": true,
+      "toimituksellinen_vastuu": true,
+      "ihmisvalvonta": true,
+      "poikkeus_peruste": "Kunnan viestintä on tarkistanut tiedotteen ja ottaa siitä toimituksellisen vastuun."
+    }
+  ]
+}

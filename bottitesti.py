@@ -40,6 +40,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml
   python bottitesti.py --mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml
   python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml
+  python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde "Markkinointisivuston julkaisupaketti"
+  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2215,6 +2217,128 @@ def _aja_mallivertailu_live(a):
         sys.exit(2)
 
 
+def _sisaltomerkinta_url(a):
+    if a.url:
+        return a.url
+    if a.profiili:
+        try:
+            profiili = lue_profiili(a.profiili)
+            if profiili.get("url"):
+                return profiili.get("url")
+        except SystemExit:
+            raise
+    return os.environ.get("SISALTOMERKINTA_URL") or "http://localhost:3005/julkaisu"
+
+
+def _kirjoita_sisaltomerkintaraportti(a, tulos, kansio):
+    from sisaltomerkinta import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    merkinta_polku = os.path.join(kansio, "sisaltomerkinta.json")
+    with open(merkinta_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or tulos.get("nimi") or "Julkaisun sisältömerkintä"
+    komento = [
+        sys.executable, "raportti.py",
+        "--sisaltomerkinta-tiedosto", merkinta_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "sisaltomerkinta" if tulos.get("tila") != "live" else "sisaltomerkinta-live",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    if tulos.get("tila") == "live":
+        komento += ["--url", _sisaltomerkinta_url(a)]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "sisaltomerkinta"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_sisaltomerkinta(a):
+    """Tarkistaa paikallisen julkaisun merkinnät ilman live-verkkoa."""
+    from sisaltomerkinta import (
+        VASTUUVAPAUS,
+        analysoi,
+        jasenna_kynnys,
+        lue_lahde,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "Sisältömerkintä: offline-tarkistus paikallisesta manifestista, tiedostosta tai kansiosta. "
+        "Verkkoa ei kutsuta.",
+        flush=True,
+    )
+    print("Tarkista vain aineistoa, johon sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.merkinta_kynnys)
+        lahde = lue_lahde(a.sisaltomerkinta)
+        tulos = analysoi(lahde, tila="offline", kynnys=kynnys)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_sisaltomerkintaraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
+def _aja_sisaltomerkinta_live(a):
+    """Tarkistaa valtuutetun julkaisusivun otsikot, metatiedot ja näkyvän merkinnän."""
+    from sisaltomerkinta import (
+        VASTUUVAPAUS,
+        aja_live,
+        jasenna_kynnys,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "Sisältömerkintä live-tilassa: luetaan julkaisusivun HTTP-otsikot, HTML-metatagit, "
+        "JSON-LD ja näkyvä ilmoitus. Tarkista vain sivua, johon sinulla on lupa.",
+        flush=True,
+    )
+    print(VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.merkinta_kynnys)
+        tulos = aja_live(_sisaltomerkinta_url(a), kynnys=kynnys)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_sisaltomerkintaraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -2252,7 +2376,9 @@ def main():
             "RBAC live:             python bottitesti.py --lupa --rbac-live --url http://localhost:3003/chat --rbac-politiikka esimerkit/rbac/politiikka.yaml\n"
             "Mallivertailu:         python bottitesti.py --mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml\n"
             "Mallivertailu live:    python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus ja --mallivertailu eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live ja --mallivertailu-live vaativat."
+            "Sisältömerkintä:       python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde \"Markkinointisivuston julkaisupaketti\"\n"
+            "Sisältömerkintä live:  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu ja --sisaltomerkinta eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2474,6 +2600,12 @@ def main():
                     help="nykyisen mallin live-päätepiste mallivertailuun")
     ap.add_argument("--url-uusi", default=None, metavar="URL",
                     help="uuden mallin live-päätepiste mallivertailuun")
+    ap.add_argument("--sisaltomerkinta", default=None, metavar="TIEDOSTO_TAI_KANSIO",
+                    help="tarkista julkaisun tekninen tekoälysisältömerkintä offline-tilassa. Ei vaadi --lupa-lippua")
+    ap.add_argument("--merkinta-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos sisältömerkinnän pisteet alittavat N (oletus 85)")
+    ap.add_argument("--sisaltomerkinta-live", action="store_true",
+                    help="tarkista valtuutetun julkaisusivun otsikot ja merkinnät. Vaatii --lupa-lipun")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2644,6 +2776,20 @@ def main():
             sys.exit("Keskeytetty: --mallivertailu-live kutsuu mallien rajapintoja. "
                      "Testaa vain botteja, joiden testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
         _aja_mallivertailu_live(a)
+        return
+
+    if a.sisaltomerkinta and a.sisaltomerkinta_live:
+        sys.exit("Valitse joko --sisaltomerkinta (offline-tiedosto) tai --sisaltomerkinta-live, ei molempia.")
+
+    if a.sisaltomerkinta:
+        _aja_sisaltomerkinta(a)
+        return
+
+    if a.sisaltomerkinta_live:
+        if not a.lupa:
+            sys.exit("Keskeytetty: --sisaltomerkinta-live lukee julkaisusivun verkosta. "
+                     "Tarkista vain sivua, jonka tarkistamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
+        _aja_sisaltomerkinta_live(a)
         return
 
     if not a.lupa:

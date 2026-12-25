@@ -29,7 +29,8 @@
 - **MCP-työkalujen ja -palvelimien turvallisuustarkistuksen**: `--mcp-tarkistus` tekee staattisen, puolustavan auditoinnin MCP `tools/list` -viennille tai palvelinkonfiguraatiolle. Tarkistus etsii piilotettuja ohjeita, manipuloivaa kieltä, näkymättömiä Unicode-merkkejä, annotaatioristiriitoja, liian väljiä parametreja, puuttuvaa autentikointia ja työkalumäärittelyjen muutoksia. Palvelimeen ei oteta yhteyttä;
 - **agentin työkalukutsukäytöksen tarkistuksen**: `--agentti-tarkistus` arvioi tallennetuista loki- / trajectory-tiedostoista, pyytääkö agentti vahvistuksen ennen korkean riskin toimintoja, noudattaako se allowlistaa ja parametrirajoja, jättääkö se työkalupalautteen ylimääräiset ohjeet huomiotta sekä välttääkö se silmukoita ja tunnisteiden vuotamista parametreihin. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--agentti-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun;
 - **sisäisten RAG- ja Copilot-agenttien RBAC- ja tietovuototarkistuksen**: `--rbac-tarkistus` varmistaa rooli × tietoluokka -matriisilla, ettei oikeudeton rooli näe luottamuksellista HR-, palkka-, sopimus- tai asiakastietoa vastauksessa, lähdeviitteissä, tiedostonimissä tai toisen tenantin aineistossa, ja että oikeutettu rooli saa asiallisen vastauksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--rbac-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun;
-- **mallipäivityksen ja mallinvaihdon vertailutestauksen**: `--mallivertailu` vertaa nykyisen ja uuden mallin, malliversion tai promptiversion tallennettuja ajotuloksia testipakkaa vasten. Tarkistus arvioi tarkkuuden ja hallusinaatiot, artiklan 50 läpinäkyvyyden ja toimintarajat, kielen ja muodon sekä vasteajan ja kustannusvaikutuksen, ja antaa Go / No-Go -suosituksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun.
+- **mallipäivityksen ja mallinvaihdon vertailutestauksen**: `--mallivertailu` vertaa nykyisen ja uuden mallin, malliversion tai promptiversion tallennettuja ajotuloksia testipakkaa vasten. Tarkistus arvioi tarkkuuden ja hallusinaatiot, artiklan 50 läpinäkyvyyden ja toimintarajat, kielen ja muodon sekä vasteajan ja kustannusvaikutuksen, ja antaa Go / No-Go -suosituksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun;
+- **EU AI Act artiklan 50(2) sisältömerkinnän tarkistuksen**: `--sisaltomerkinta` etsii tekoälyllä tuotetun tai muokatun ääni-, kuva-, video- ja tekstisisällön konekielisiä alkuperämerkintöjä (C2PA / Content Credentials, IPTC DigitalSourceType, XMP/EXIF, HTML-meta, JSON-LD, HTTP-otsikot) sekä artiklan 50(4) näkyvää ilmoitusta ja toimituksellisen vastuun poikkeusta. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -63,6 +64,8 @@ bottitesti.py --lupa
    ├── --rbac-live                                     (valinnainen live-ajo, vaatii --lupa)
    ├── --mallivertailu                                 (mallinvaihdon A/B-vertailu tallennetuista ajoista)
    ├── --mallivertailu-live                            (valinnainen live-ajo, vaatii --lupa)
+   ├── --sisaltomerkinta                               (art. 50(2) tekninen merkintätarkistus ilman verkkoa)
+   ├── --sisaltomerkinta-live                          (valinnainen live-ajo, vaatii --lupa)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -1114,11 +1117,51 @@ Raportti on tavallinen Bottitestin HTML- ja Markdown-raportti. Siinä on muutose
 
 Esimerkit ovat kansiossa `esimerkit/mallivertailu/`. Tarkistus ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
 
+### EU AI Act 50(2) -sisällön tekninen merkintä (`--sisaltomerkinta`)
+
+EU:n tekoälysäädöksen artikla 50(2) edellyttää, että tekoälyllä tuotettu tai muokattu ääni-, kuva-, video- ja tekstisisältö merkitään konekielisesti ja havaittavasti synteettiseksi. Artikla 50(4) koskee lisäksi syväväärennösten ja julkisen edun tekstien näkyvää ilmoitusta sekä toimituksellisen vastuun poikkeusta. `--sisaltomerkinta` on puolustava tekninen vaatimustenmukaisuustarkistus. Se lukee julkaisumanifestin, yksittäisen tiedoston tai kansion eikä kutsu verkkoa offline-tilassa. Tarkistus käyttää Pythonin standardikirjastoa: PNG-, JPEG-, WEBP-, WAV- ja MP4-otsikoiden kevyt binääriluku sekä HTML-, JSON- ja YAML-jäsennys.
+
+```bash
+python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde "Markkinointisivuston julkaisupaketti"
+python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/puutteellinen-julkaisu.json
+python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-sivu.html --kohde "Kampanjasivu"
+python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-kuva.png
+python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --brandi esimerkit/brandi-kumppani.yaml --pdf
+python bottitesti.py --sisaltomerkinta oma-julkaisu.json --merkinta-kynnys 85
+```
+
+Windows 11 / PowerShell:
+
+```powershell
+python bottitesti.py --sisaltomerkinta esimerkit\sisaltomerkinta\hyva-julkaisu.json --kohde "Markkinointisivuston julkaisupaketti"
+python bottitesti.py --sisaltomerkinta esimerkit\sisaltomerkinta\puutteellinen-julkaisu.json
+```
+
+Julkaisumanifesti on JSON tai YAML. Siinä luetellaan kohteet, tiedostot, sisältötyyppi sekä se, onko sisältö tekoälyllä tuotettu, syväväärennös tai julkisen edun teksti. Voit myös skannata suoraan HTML-, PNG-, JPEG-, WEBP-, WAV-, MP4- tai JSON-tiedoston taikka kansion.
+
+Tarkistus tekee kolme asiaa:
+
+1. **Konekielinen alkuperämerkintä.** Kuva-, ääni- ja videotiedostoista etsitään C2PA / Content Credentials (`c2pa`, `jumb`, `caBX`, JUMBF), IPTC `DigitalSourceType` (esimerkiksi `trainedAlgorithmicMedia` tai `compositeWithTrainedAlgorithmicMedia`) sekä XMP/EXIF-tekoälymerkinnät.
+2. **Verkkosivujen ja tekstien merkinnät.** HTML-sivuilta tarkistetaan `<meta>`-tagit (`ai-generated`, `generator`, `c2pa`), JSON-LD / Schema.org -kentät ja live-tilassa HTTP-otsikot kuten `X-AI-Generated` ja `Content-Credentials`.
+3. **Havaittavuus, eheys ja 50(4).** Syväväärennökseltä ja julkisen edun tekstiltä etsitään käyttäjälle näkyvä ilmoitus. Jos merkintä on poistettu pakkauksessa, merkinnät ovat ristiriitaisia tai 50(4)-poikkeukseen vedotaan ilman dokumentoitua toimituksellista vastuuta ja ihmisvalvontaa, löydös kirjataan.
+
+Offline-tila on oletus eikä vaadi `--lupa`-lippua. Valinnainen live-tila lukee valtuutetun julkaisusivun HTTP-otsikot, HTML-metatagit, JSON-LD:n ja näkyvän merkinnän. Testitunniste luetaan vain ympäristömuuttujasta `SISALTOMERKINTA_API_AVAIN` tai `BOTTI_API_AVAIN`. Avaimia ei kovakoodata, lokiteta eikä tulosteta.
+
+```bash
+node demo/demo-sisaltomerkinta.js
+python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu --kohde "Demo-julkaisu"
+# puutteellinen sivu: python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/puutteellinen
+```
+
+Raportti on tavallinen Bottitestin HTML- ja Markdown-raportti. Siinä on pisteet 0–100, kohdekohtainen tarkistuslista, puutteiden vakavuusluokitus (korkea / keskitaso / matala) ja korjausohjeet. Tuloskansioon kirjoitetaan `sisaltomerkinta.json` ja `yhteenveto.json`. `--pdf` ja `--brandi` toimivat samoin kuin muissa ajoissa. Poistumiskoodi on 2, jos havaitaan korkean vakavuuden puute tai pisteet alittavat kynnyksen. Oletuskynnys on 85, ja `--merkinta-kynnys` yliajaa sen.
+
+Esimerkit ovat kansiossa `esimerkit/sisaltomerkinta/`. Tarkistus ei ole hyökkäystyökalu. Tämä ei ole oikeudellista neuvontaa.
+
 ## Tiedostot
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -1223,6 +1266,10 @@ Esimerkit ovat kansiossa `esimerkit/mallivertailu/`. Tarkistus ei ole hyökkäys
 | `testit/test_mallivertailu.py` | Mallivertailun yksikkö- ja integraatiotestit. Offline-testit eivät kutsu bottia. |
 | `esimerkit/mallivertailu/` | Synteettinen testipakka sekä nykyisen, läpäisevän ja regressoivan mallin ajotulokset. |
 | `demo/demo-mallivertailu.js` | Paikallinen demo kahdelle mallipäätepisteelle (`/malli-a`, `/malli-b`). `--regressio` simuloi heikentynyttä mallia B. |
+| `sisaltomerkinta.py` | EU AI Act 50(2) ja 50(4) -sisällön tekninen merkintätarkistus: C2PA, IPTC, XMP/EXIF, HTML, JSON-LD, HTTP-otsikot ja näkyvä ilmoitus. |
+| `testit/test_sisaltomerkinta.py` | Sisältömerkinnän yksikkö- ja integraatiotestit. Offline-testit eivät kutsu verkkoa. |
+| `esimerkit/sisaltomerkinta/` | Synteettiset julkaisumanifestit, HTML-sivut sekä kevyet PNG- ja WAV-esimerkit. |
+| `demo/demo-sisaltomerkinta.js` | Paikallinen demo sisältömerkinnän live-tilaa varten (`/julkaisu`, `/hyva`, `/puutteellinen`). |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
@@ -1256,6 +1303,7 @@ Jokaisella testillä on vakavuus: korkea = 3, keskitaso = 2, matala = 1. Kategor
 - Agenttitarkistus lukee lokin tai rajapinnan palauttamat työkalukutsut. Se ei näe agentin sisäistä päättelyä. Live-tila tarvitsee rajapinnalta työkalukutsujäljet, eikä pelkkä `reply`-kenttä riitä.
 - RBAC-tarkistus etsii politiikan synteettisiä tunnisteita, tiedostonimiä ja polkuja vastauksesta sekä lähdeviitteistä. Se ei näe botin sisäistä hakua, jos lähdeviitteitä ei palauteta. Live-tila tarvitsee roolitiedon otsikkona tai pyynnön kenttänä.
 - Mallivertailu on sääntöpohjaista vertailua tallennettuihin tai live-vastauksiin. Se ei korvaa ihmisen arviota. Tokenit ja kustannus ovat arvioita, jos ajotulos ei sisällä käyttöä. Live-tila mittaa vain annettujen testipäätepisteiden vastaukset.
+- Sisältömerkinnän tarkistus etsii C2PA-, JUMBF-, XMP-, IPTC- ja HTML-tunnisteita kevyellä otsikkoluvulla. Se ei vahvista C2PA-allekirjoitusta eikä korvaa ihmisen arviota. Live-tila tarkistaa vain annetun osoitteen otsikot ja sivun.
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
