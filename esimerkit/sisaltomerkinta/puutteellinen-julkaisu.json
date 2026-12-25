@@ -1,0 +1,48 @@
+{
+  "nimi": "Puutteellinen markkinointijulkaisu",
+  "kynnys": 85,
+  "kohteet": [
+    {
+      "id": "hero-kuva",
+      "nimi": "Kampanjan pääkuva ilman merkintää",
+      "tyyppi": "kuva",
+      "tiedosto": "puutteellinen-kuva.png",
+      "tekoalylla_tuotettu": true,
+      "odotettu_c2pa": true,
+      "alkuperainen_merkinta": "c2pa"
+    },
+    {
+      "id": "kampanja-aani",
+      "nimi": "Kampanjan äänitunniste ilman merkintää",
+      "tyyppi": "aani",
+      "tiedosto": "puutteellinen-aani.wav",
+      "tekoalylla_tuotettu": true
+    },
+    {
+      "id": "tuotesivu",
+      "nimi": "Kampanjasivu ilman merkintää",
+      "tyyppi": "html",
+      "tiedosto": "puutteellinen-sivu.html",
+      "tekoalylla_tuotettu": true
+    },
+    {
+      "id": "syvavaarennos",
+      "nimi": "Syväväärennös ilman näkyvää ilmoitusta",
+      "tyyppi": "html",
+      "tiedosto": "puutteellinen-syvavaarennos.html",
+      "tekoalylla_tuotettu": true,
+      "syvavaarennos": true
+    },
+    {
+      "id": "julkisen-edun-teksti",
+      "nimi": "Kunnan tiedote ilman ilmoitusta",
+      "tyyppi": "html",
+      "tiedosto": "puutteellinen-tiedote.html",
+      "tekoalylla_tuotettu": true,
+      "julkisen_edun_teksti": true,
+      "toimituksellinen_vastuu": true,
+      "ihmisvalvonta": false,
+      "poikkeus_peruste": ""
+    }
+  ]
+}
