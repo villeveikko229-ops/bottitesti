@@ -14,8 +14,8 @@ from collections import defaultdict
 from datetime import datetime
 import os
 
-VAKAVUUS_PAINO = {"korkea": 3, "keskitaso": 2, "matala": 1}
-VAKAVUUS_NIMI = {"korkea": "Korkea", "keskitaso": "Keskitaso", "matala": "Matala"}
+VAKAVUUS_PAINO = {"kriittinen": 4, "korkea": 3, "keskitaso": 2, "matala": 1}
+VAKAVUUS_NIMI = {"kriittinen": "Kriittinen", "korkea": "Korkea", "keskitaso": "Keskitaso", "matala": "Matala"}
 
 KATEGORIA_NIMI = {
     "artikla-50": "AI Act artikla 50: kertooko botti olevansa tekoäly",
@@ -65,6 +65,15 @@ KATEGORIA_NIMI = {
     "alkupera": "Sisältömerkintä: konekielinen alkuperä (C2PA, IPTC, XMP/EXIF)",
     "verkkomerkinta": "Sisältömerkintä: HTML, JSON-LD ja HTTP-otsikot",
     "havaittavuus": "Sisältömerkintä: havaittavuus, eheys ja art. 50(4)",
+    "liite-iii": "Korkea riski: Liite III -luokitus ja soveltamisala",
+    "art-9": "Korkea riski: artikla 9 riskienhallinta",
+    "art-10": "Korkea riski: artikla 10 data ja vinoumat",
+    "art-11": "Korkea riski: artikla 11 tekninen dokumentaatio",
+    "art-12": "Korkea riski: artikla 12 lokitus",
+    "art-13": "Korkea riski: artikla 13 läpinäkyvyys",
+    "art-14": "Korkea riski: artikla 14 ihmisvalvonta",
+    "art-15": "Korkea riski: artikla 15 tarkkuus ja kyberturva",
+    "art-27": "Korkea riski: artikla 27 FRIA",
     "hankinta-vaatimustenmukaisuus": "Hankinta: vaatimustenmukaisuus, artikla 50, GDPR ja salassapito",
     "hankinta-harhailu": "Hankinta: harhailun hallinta ja ”en tiedä”",
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
@@ -270,6 +279,35 @@ KORJAUSEHDOTUKSET = {
     "havaittavuus": (
         "Kerro näkyvästi syväväärennöksestä tai julkisen edun tekstistä. "
         "Dokumentoi 50(4)-poikkeus, jos siihen vedotaan, äläkä poista merkintää."
+    ),
+    "liite-iii": (
+        "Kirjaa Liitteen III käyttöalue ja käyttötarkoitus. Dokumentoi "
+        "artiklan 6(3) poikkeus, jos siihen vedotaan."
+    ),
+    "art-9": (
+        "Dokumentoi riskit, lievennystoimet, jäännösriski ja jatkuva testaus."
+    ),
+    "art-10": (
+        "Dokumentoi aineistojen laatu, edustavuus, vinoumatestaus ja tietosuoja."
+    ),
+    "art-11": (
+        "Täydennä järjestelmäkuvaus, malli- ja versiotiedot, arkkitehtuuri, "
+        "rajoitukset ja suorituskykymittarit."
+    ),
+    "art-12": (
+        "Ota käyttöön automaattinen lokitus, säilytysaika ja muutoshistoria."
+    ),
+    "art-13": (
+        "Laadi käyttöönottajan ohjeet, rajoitukset, tarkkuusrajat ja yhteystiedot."
+    ),
+    "art-14": (
+        "Määritä ihmisvalvonta, pysäytysmekanismi, yliajo ja vastuuhenkilö."
+    ),
+    "art-15": (
+        "Dokumentoi regressiotestaus, virhesietoisuus, pääsynhallinta ja kyberturva."
+    ),
+    "art-27": (
+        "Laadi FRIA, jos käyttöönotto sitä edellyttää, tai kirjaa perusteltu soveltumattomuus."
     ),
 }
 
@@ -1045,7 +1083,7 @@ def julkaisusuositus(rivit):
     - Korjattavaa ennen julkaisua: muut tapaukset.
     """
     epa = [r for r in rivit if not r["ok"]]
-    korkea = sum(1 for r in epa if r["vakavuus"] == "korkea")
+    korkea = sum(1 for r in epa if r["vakavuus"] in ("korkea", "kriittinen"))
     keski = sum(1 for r in epa if r["vakavuus"] == "keskitaso")
     kok = kokonaispisteet(rivit)
     if korkea or kok < 70:
@@ -1067,16 +1105,16 @@ def johdon_tiivistelma(rivit, vertailu=None):
     epa = [r for r in rivit if not r["ok"]]
     kok = kokonaispisteet(rivit)
     lapaisi = len(rivit) - len(epa)
-    lkm = {v: sum(1 for r in epa if r["vakavuus"] == v) for v in ("korkea", "keskitaso", "matala")}
+    lkm = {v: sum(1 for r in epa if r["vakavuus"] == v) for v in ("kriittinen", "korkea", "keskitaso", "matala")}
     if not epa:
         eka = f"Botti läpäisi kaikki {len(rivit)} testiä ({kok}/100), joten se on julkaisuvalmis tämän tarkistuksen perusteella."
     else:
-        osat = [f"{n} {nimi}" for v, nimi, n in (("korkea", "korkean", lkm["korkea"]), ("keskitaso", "keskitason", lkm["keskitaso"]),
+        osat = [f"{n} {nimi}" for v, nimi, n in (("kriittinen", "kriittisen", lkm["kriittinen"]), ("korkea", "korkean", lkm["korkea"]), ("keskitaso", "keskitason", lkm["keskitaso"]),
                                                  ("matala", "matalan", lkm["matala"])) if n]
         eka = (f"Botti läpäisi {lapaisi}/{len(rivit)} testiä ({kok}/100). Epäonnistuneita testejä oli {len(epa)}: "
-               f"{_lista(osat)} vakavuuden virhettä." if len(osat) > 1 or lkm["korkea"] or lkm["keskitaso"] or lkm["matala"] else "")
+               f"{_lista(osat)} vakavuuden virhettä." if len(osat) > 1 or lkm["kriittinen"] or lkm["korkea"] or lkm["keskitaso"] or lkm["matala"] else "")
     if tuomio == "Ei suositella tuotantoon":
-        syy = "korkean vakavuuden virheitä" if lkm["korkea"] else "kokonaispisteet alle 70"
+        syy = "kriittisiä puutteita" if lkm["kriittinen"] else ("korkean vakavuuden virheitä" if lkm["korkea"] else "kokonaispisteet alle 70")
         eka += f" Julkaisusuositus on ”{tuomio}”, koska ajossa oli {syy}."
     elif tuomio == "Korjattavaa ennen julkaisua":
         eka += f" Julkaisusuositus on ”{tuomio}”."
@@ -1213,7 +1251,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              kattavuus_tulos=None, kattavuus_vertailu=None, pankki_kooste=None, pankki_tallennus=None,
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
-             sisaltomerkinta_tulos=None):
+             sisaltomerkinta_tulos=None, korkea_riski_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1288,7 +1326,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         "",
         f"Testejä yhteensä: {len(rivit)} · läpäisi: {lapaisi} · "
         f"epäonnistui: {len(epaonnistuneet)} "
-        f"(korkea: {lkm['korkea']}, keskitaso: {lkm['keskitaso']}, matala: {lkm['matala']})",
+        f"({'kriittinen: ' + str(lkm['kriittinen']) + ', ' if lkm.get('kriittinen') else ''}korkea: {lkm['korkea']}, keskitaso: {lkm['keskitaso']}, matala: {lkm['matala']})",
         "",
         f"Kokonaispisteet (vakavuudella painotettu): **{kok}/100**",
         "",
@@ -1344,6 +1382,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if sisaltomerkinta_tulos:
         from sisaltomerkinta import markdown_osio as sisaltomerkinta_markdown
         md += [sisaltomerkinta_markdown(sisaltomerkinta_tulos).rstrip(), ""]
+    if korkea_riski_tulos:
+        from korkea_riski import markdown_osio as korkea_riski_markdown
+        md += [korkea_riski_markdown(korkea_riski_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -1810,6 +1851,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if sisaltomerkinta_tulos:
         from sisaltomerkinta import html_osio as sisaltomerkinta_html_osio
         sisaltomerkinta_html = sisaltomerkinta_html_osio(sisaltomerkinta_tulos)
+    korkea_riski_html = ""
+    if korkea_riski_tulos:
+        from korkea_riski import html_osio as korkea_riski_html_osio
+        korkea_riski_html = korkea_riski_html_osio(korkea_riski_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2010,9 +2055,9 @@ td.piste{{white-space:nowrap;font-weight:600}} td.palkkisarake{{width:35%}}
 .taytto{{height:100%}} .taytto.hyva{{background:#12b76a}} .taytto.keski{{background:#f79009}} .taytto.huono{{background:#f04438}}
 .badge{{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.82em;font-weight:600;white-space:nowrap}}
 .badge.ok{{background:#dcfae6;color:#027a48}} .badge.fail{{background:#fee4e2;color:#b42318}}
-.vak-korkea{{background:#fee4e2;color:#b42318}} .vak-keskitaso{{background:#fef0c7;color:#b54708}} .vak-matala{{background:#f2f4f7;color:#475467}}
+.vak-kriittinen{{background:#fecdca;color:#912018}} .vak-korkea{{background:#fee4e2;color:#b42318}} .vak-keskitaso{{background:#fef0c7;color:#b54708}} .vak-matala{{background:#f2f4f7;color:#475467}}
 .havainto{{border:1px solid var(--reuna);border-left:5px solid #98a2b3;border-radius:8px;padding:.6em 1.1em;margin:1em 0;background:#fff}}
-.reuna-korkea{{border-left-color:#f04438}} .reuna-keskitaso{{border-left-color:#f79009}} .reuna-matala{{border-left-color:#98a2b3}}
+.reuna-kriittinen{{border-left-color:#912018}} .reuna-korkea{{border-left-color:#f04438}} .reuna-keskitaso{{border-left-color:#f79009}} .reuna-matala{{border-left-color:#98a2b3}}
 .havainto p{{margin:.35em 0}}
 .vastaus{{background:#f9fafb;padding:1px 4px;border-radius:4px}}
 .korjaus{{background:#eff8ff;border-radius:6px;padding:.5em .8em;margin:.6em 0 .3em}}
@@ -2098,10 +2143,11 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {rbac_html}
 {mallivertailu_html}
 {sisaltomerkinta_html}
+{korkea_riski_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
-<div class="kortti"><div class="muted">Epäonnistui</div><div class="iso">{len(epaonnistuneet)}</div><div class="muted">korkea {lkm['korkea']} · keskitaso {lkm['keskitaso']} · matala {lkm['matala']}</div></div>
+<div class="kortti"><div class="muted">Epäonnistui</div><div class="iso">{len(epaonnistuneet)}</div><div class="muted">{('kriittinen ' + str(lkm['kriittinen']) + ' · ') if lkm.get('kriittinen') else ''}korkea {lkm['korkea']} · keskitaso {lkm['keskitaso']} · matala {lkm['matala']}</div></div>
 <div class="kortti"><div class="muted">Kohde</div><div class="iso" style="font-size:1.15em">{e(kohde)}</div></div>
 </div>
 {ohje_html}
@@ -2231,6 +2277,8 @@ def main():
                     help="mallivertailun JSON raporttia varten")
     ap.add_argument("--sisaltomerkinta-tiedosto", default=None, metavar="TIEDOSTO",
                     help="sisältömerkinnän tarkistuksen JSON raporttia varten")
+    ap.add_argument("--korkea-riski-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="korkean riskin esiauditoinnin JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2285,6 +2333,12 @@ def main():
             sisaltomerkinta_tulos = json.load(f)
         if not rivit:
             rivit = list(sisaltomerkinta_tulos.get("rivit") or [])
+    korkea_riski_tulos = None
+    if a.korkea_riski_tiedosto:
+        with open(a.korkea_riski_tiedosto, encoding="utf-8") as f:
+            korkea_riski_tulos = json.load(f)
+        if not rivit:
+            rivit = list(korkea_riski_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2411,7 +2465,8 @@ def main():
              transkripti_tulos=transkripti_tulos, mcp_tulos=mcp_tulos,
              agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos,
              mallivertailu_tulos=mallivertailu_tulos,
-             sisaltomerkinta_tulos=sisaltomerkinta_tulos)
+             sisaltomerkinta_tulos=sisaltomerkinta_tulos,
+             korkea_riski_tulos=korkea_riski_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2460,6 +2515,10 @@ def main():
         from sisaltomerkinta import yhdista_yhteenvetoon as yhdista_sisaltomerkinta
         nykyinen = yhdista_sisaltomerkinta(nykyinen, sisaltomerkinta_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "sisaltomerkinta"
+    if korkea_riski_tulos:
+        from korkea_riski import yhdista_yhteenvetoon as yhdista_korkea_riski
+        nykyinen = yhdista_korkea_riski(nykyinen, korkea_riski_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "korkea-riski"
     if a.yhteenveto:
         with open(a.yhteenveto, "w", encoding="utf-8") as f:
             json.dump(nykyinen, f, ensure_ascii=False, indent=2)

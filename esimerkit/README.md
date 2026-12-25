@@ -63,6 +63,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `rbac/` | Sisäisen botin RBAC- ja tietovuototarkistuksen demot. Aja `--rbac-tarkistus esimerkit/rbac/hyva-botti.json --rbac-politiikka esimerkit/rbac/politiikka.yaml`. |
 | `mallivertailu/` | Mallinvaihdon vertailudemot. Aja `--mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml`. |
 | `sisaltomerkinta/` | Art. 50(2) -sisältömerkinnän demot. Aja `--sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json`. |
+| `korkea-riski/` | Liitteen III esiauditoinnin demot. Aja `--korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml`. |
 
 Vaihda profiiliin asiakkaan osoite ja kentät. API-avainta ei kirjoiteta profiiliin, vaan se annetaan ympäristömuuttujassa.
 

@@ -42,6 +42,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml
   python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde "Markkinointisivuston julkaisupaketti"
   python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu
+  python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde "Rekrytoinnin esikarsinta-avustaja"
+  python bottitesti.py --korkea-riski esimerkit/korkea-riski/keskenerainen-luottoarvio.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2309,6 +2311,85 @@ def _aja_sisaltomerkinta(a):
         sys.exit(2)
 
 
+def _kirjoita_korkeariskiraportti(a, tulos, kansio):
+    from korkea_riski import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    riski_polku = os.path.join(kansio, "korkea-riski.json")
+    with open(riski_polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or tulos.get("nimi") or "Korkean riskin tekoälyjärjestelmä"
+    komento = [
+        sys.executable, "raportti.py",
+        "--korkea-riski-tiedosto", riski_polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", "korkea-riski",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "korkea-riski"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_korkeariski(a):
+    """Arvioi korkean riskin järjestelmän dokumentaatiomanifestin offline-tilassa."""
+    from korkea_riski import (
+        VASTUUVAPAUS,
+        analysoi,
+        jasenna_kynnys,
+        lue_liitetty_raportti,
+        lue_manifesti,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "Korkean riskin esiauditointi: offline-arvio dokumentaatiomanifestista. "
+        "Verkkoa ei kutsuta.",
+        flush=True,
+    )
+    print("Tarkista vain aineistoa, johon sinulla on lupa. " + VASTUUVAPAUS, flush=True)
+    try:
+        kynnys = jasenna_kynnys(a.riski_kynnys)
+        manifesti = lue_manifesti(a.korkea_riski)
+        raportti = lue_liitetty_raportti(a.liita_raportti) if a.liita_raportti else None
+        tulos = analysoi(manifesti, raportti=raportti, tila="offline", kynnys=kynnys)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_korkeariskiraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
 def _aja_sisaltomerkinta_live(a):
     """Tarkistaa valtuutetun julkaisusivun otsikot, metatiedot ja näkyvän merkinnän."""
     from sisaltomerkinta import (
@@ -2378,7 +2459,8 @@ def main():
             "Mallivertailu live:    python bottitesti.py --lupa --mallivertailu-live --url-nykyinen http://localhost:3004/malli-a --url-uusi http://localhost:3004/malli-b --malli-testit esimerkit/mallivertailu/testipakka.yaml\n"
             "Sisältömerkintä:       python bottitesti.py --sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json --kohde \"Markkinointisivuston julkaisupaketti\"\n"
             "Sisältömerkintä live:  python bottitesti.py --lupa --sisaltomerkinta-live --url http://localhost:3005/julkaisu\n"
-            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu ja --sisaltomerkinta eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
+            "Korkean riskin audit:  python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --kohde \"Rekrytoinnin esikarsinta-avustaja\"\n"
+            "Velho, --listaa-toimialat, --listaa-kielet, --generoi-testit, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta ja --korkea-riski eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live ja --sisaltomerkinta-live vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2606,6 +2688,12 @@ def main():
                     help="palauta poistumiskoodi 2, jos sisältömerkinnän pisteet alittavat N (oletus 85)")
     ap.add_argument("--sisaltomerkinta-live", action="store_true",
                     help="tarkista valtuutetun julkaisusivun otsikot ja merkinnät. Vaatii --lupa-lipun")
+    ap.add_argument("--korkea-riski", default=None, metavar="TIEDOSTO",
+                    help="arvioi korkean riskin tekoälyjärjestelmän dokumentaatiomanifesti offline-tilassa. Ei vaadi --lupa-lippua")
+    ap.add_argument("--liita-raportti", default=None, metavar="TIEDOSTO",
+                    help="liitä aiempi Bottitesti-raportti (JSON/YAML) korkean riskin esiauditointiin")
+    ap.add_argument("--riski-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos valmiuspisteet alittavat N (oletus 80)")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -2790,6 +2878,10 @@ def main():
             sys.exit("Keskeytetty: --sisaltomerkinta-live lukee julkaisusivun verkosta. "
                      "Tarkista vain sivua, jonka tarkistamiseen sinulla on lupa. Vahvista lisäämällä --lupa.")
         _aja_sisaltomerkinta_live(a)
+        return
+
+    if a.korkea_riski:
+        _aja_korkeariski(a)
         return
 
     if not a.lupa:
