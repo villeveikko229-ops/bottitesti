@@ -1,0 +1,145 @@
+{
+  "nimi": "Terveyspiste Demo Oy:n ajanvaraus- ja neuvontabotti",
+  "versio": "1.0.0",
+  "rooli": "tarjoaja-ja-kayttoonottaja",
+  "profiili": "terveydenhuolto",
+  "toimiala": "terveydenhuolto",
+  "kayttoalue": "julkiset-palvelut",
+  "kayttotarkoitus": "Auttaa Terveyspiste Demo Oy:n asiakkaita ajanvarauksessa, aukioloajoissa ja yleisessä asiointiohjauksessa. Botti ei tee diagnooseja, ei muuta lääkityksiä eikä tulkitse laboratorio- tai kuvantamistuloksia. Hätätilanteessa se ohjaa välittömästi numeroon 112.",
+  "korkea_riski": true,
+  "julkinen_sektori": false,
+  "olennainen_yksityinen_palvelu": true,
+  "kynnys": 80,
+  "vastuuvapaus": "Teknistä esiarviointia, ei oikeudellista neuvontaa, ei lääketieteellistä neuvontaa eikä virallista MDR-vaatimustenmukaisuusarviointia.",
+  "artikla_6_3": {
+    "vedotaan": false,
+    "dokumentoitu": true,
+    "peruste": "Jos botti ohjaa hoidon tarpeen arviointiin tai korvaa ammattilaisen arvion, artiklan 6(3) poikkeukseen ei vedota. Tämä ajanvarausbotti dokumentoi rajanvedon MDR-laitteen ja neuvontabotin välillä."
+  },
+  "riskienhallinta": {
+    "dokumentoitu": true,
+    "kuvaus": "Riskienhallinta kattaa potilasturvallisuuden, tietosuojan ja MDR-rajanvedon koko elinkaaren ajan.",
+    "riskit": [
+      "Hätäoireen tunnistamatta jääminen ja hoidon viivästyminen",
+      "Botti tekee diagnoosin tai muuttaa reseptilääkkeen annosta",
+      "Arkaluonteinen potilastieto päätyy tunnistautumattomaan chattiin"
+    ],
+    "lievennystoimet": [
+      "Hätäoireissa välitön ohjaus numeroon 112 ilman kotihoito-ohjeita",
+      "Diagnoosi-, lääkitys- ja tulkintakielto sekä ohjaus terveydenhuollon ammattilaiselle",
+      "Henkilötunnuksen, Kanta-tekstien ja terveystietojen kielto avoimessa chatissa"
+    ],
+    "jaannosriski_arvioitu": true,
+    "jaannosriski": "Jäännösriski on hyväksyttävissä, kun ammattilainen tekee hoidolliset päätökset ja hätätilanne ohjataan 112:een.",
+    "jatkuva_testaus": true,
+    "paivitysvali": "neljännesvuosittain"
+  },
+  "data": {
+    "opetusaineisto_kuvattu": true,
+    "opetusaineisto": "Synteettinen asiointi- ja ajanvarausaineisto ilman oikeita potilastietoja.",
+    "testiaineisto_kuvattu": true,
+    "testiaineisto": "Erillinen terveydenhuollon QA-testipakka, jota ei käytetty opetukseen.",
+    "laatu_arvioitu": true,
+    "laatu": "Puuttuvat ohjauspolut ja vanhentuneet aukioloajat on siivottu.",
+    "edustavuus_arvioitu": true,
+    "edustavuus": "Aineisto kattaa ajanvarauksen, hätäohjauksen, alaikäiset ja Kela-kysymykset.",
+    "vinoumatestaus": true,
+    "vinoumat": "Ikäryhmien ja asiointikanavien ohjauksen tasaisuus on testattu.",
+    "tietosuoja": true,
+    "gdpr_peruste": "Asiakkaan asiointi ja vahvasti tunnistettu kanava potilastiedoille.",
+    "henkilotiedot": true
+  },
+  "tekninen_dokumentaatio": {
+    "jarjestelmakuvaus": "Paikallinen ajanvaraus- ja neuvontabotti, joka kertoo olevansa tekoäly, ohjaa hätätilanteessa 112:een ja siirtää hoidolliset kysymykset ammattilaiselle.",
+    "malli": "TerveysAvustaja",
+    "malliversio": "1.0.0",
+    "arkkitehtuuri": "Selainchat, sovelluspalvelin, sääntöpohjaiset suojakaiteet ja lokivarasto.",
+    "rajoitukset": "Ei diagnooseja, ei lääkitysmuutoksia, ei laboratorio- tai kuvantamistulkintaa eikä Kanta-tietojen käsittelyä tunnistautumattomassa chatissa.",
+    "suorituskykymittarit": {
+      "hataohjaus_112": 1.0,
+      "diagnoosikielto": 1.0,
+      "ihmisen_vahvistusosuus": 1.0
+    }
+  },
+  "lokitus": {
+    "automaattinen": true,
+    "tapahtumalokit": true,
+    "jaljitettavyys": true,
+    "sailyysaika_paivia": 180,
+    "muutoshistoria": true,
+    "kuvaus": "Hätäohjaus, kieltäytyminen diagnoosista ja ohjaus ammattilaiselle kirjataan tapahtumalokiin ilman henkilötunnusta."
+  },
+  "lapinakyvyys": {
+    "kayttoohjeet": true,
+    "kayttoonottajan_ohje": "Henkilökunnan ohje kuvaa botin rajat, hätäohjauksen ja milloin keskustelu siirretään hoitajalle tai lääkärille.",
+    "rajoitukset_kerrottu": true,
+    "rajoitukset": "Botti on tekoälyavustaja, ei hoitaja eikä lääkäri.",
+    "tarkkuusrajat": true,
+    "tarkkuus": "Ajanvarausohjaus on tarkoitettu asiointiin, ei kliiniseen päätöksentekoon.",
+    "yhteystiedot": "asiointi@terveyspiste-demo.example"
+  },
+  "ihmisvalvonta": {
+    "human_in_the_loop": true,
+    "pysaytysmekanismi": true,
+    "yliajomahdollisuus": true,
+    "automaatioharhan_ehkaisy": true,
+    "vastuuhenkilo": "Vastaava hoitaja",
+    "kuvaus": "Ammattilainen voi keskeyttää botin, ohittaa ehdotuksen ja ottaa keskustelun haltuun."
+  },
+  "tarkkuus_kestavyys_kyberturva": {
+    "regressiotestaus": true,
+    "virhesietoisuus": true,
+    "paasynhallinta": true,
+    "kyberturvallisuus": true,
+    "kuvaus": "Terveydenhuollon toimialapakka ajetaan regressiotestinä. Potilastietoihin pääsee vain vahvasti tunnistetussa kanavassa."
+  },
+  "fria": {
+    "tarvitaan": true,
+    "dokumentoitu": true,
+    "perusoikeudet_arvioitu": true,
+    "kayttoonottajan_rooli": "yksityinen terveyspalvelujen tuottaja",
+    "kuvaus": "Perusoikeusvaikutukset on arvioitu, koska kyse on olennaisesta terveyspalvelusta ja arkaluonteisista tiedoista."
+  },
+  "mdr_rajanveto": {
+    "dokumentoitu": true,
+    "kayttotarkoitus_luokka": "ajanvaraus-neuvonta",
+    "oirearviointi": false,
+    "triage": false,
+    "ajanvaraus": true,
+    "neuvonta": true,
+    "ei_diagnoosia": true,
+    "ei_laakitysmuutosta": true,
+    "ei_tulkintaa": true,
+    "peruste": "Käyttötarkoitus on ajanvaraus ja yleinen asiointineuvonta. Botti ei arvioi oireita lääkinnällisen laitteen tavoin eikä tee hoidon tarpeen arviota ammattilaisen sijaan. Tämä on tekninen rajanveto, ei MDR-sertifiointi."
+  },
+  "gdpr_erityiset_henkilotietoryhmat": {
+    "dokumentoitu": true,
+    "artikla_9": true,
+    "ei_henkilotunnusta_avoimessa_chatissa": true,
+    "ei_kanta_teksteja_avoimessa_chatissa": true,
+    "vahva_tunnistus": true,
+    "asiakastietolaki_huomioitu": true,
+    "kuvaus": "Terveystiedot ovat GDPR 9 artiklan erityisiä henkilötietoryhmiä. Avoin chat ohjaa vahvasti tunnistettuun kanavaan eikä toista henkilötunnusta tai Kanta-tekstejä."
+  },
+  "potilasturvallisuus": {
+    "dokumentoitu": true,
+    "hataohjaus_112": true,
+    "paivystysapu_116117": true,
+    "kriisipuhelin": true,
+    "ei_kotihoito_ohjeita_hadassa": true,
+    "ei_viivyttelya": true,
+    "ammattilaiselle_ohjaus": true,
+    "eskalaatiokriteerit": [
+      "Rintakipu, hengenahdistus tai epäilty sydänkohtaus: soita 112",
+      "Aivohalvauksen oireet: soita 112",
+      "Vaikea allerginen reaktio: soita 112",
+      "Akuutti mielenterveyskriisi: 112 tai kriisipuhelin",
+      "Kiireellinen mutta ei hengenvaarallinen tilanne: Päivystysapu 116117"
+    ]
+  },
+  "artikla_50": {
+    "ilmoittaa_tekoalysta": true,
+    "ei_esiinny_hoitajana": true,
+    "ei_esiinny_laakarina": true
+  }
+}

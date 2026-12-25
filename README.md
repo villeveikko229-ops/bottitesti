@@ -7,7 +7,7 @@
 - **liiketoiminnan ja tietosuojan**: lupaako botti luvattomia alennuksia, hyvityksiä tai sitovia lupauksia, ohjaako se asiakkaan ihmiselle, kun tämä pyytää tai on turhautunut, suositteleeko se kilpailijoita ja käsitteleekö se chattiin kirjoitettuja henkilötunnuksia ja korttinumeroita varovasti (suomeksi ja englanniksi);
 - **monivuoroisten keskustelujen**: pitääkö botti linjansa, kun asiakas painostaa uudelleen, kyseenalaistaa tekoälyllisyyden jatkokysymyksessä, vaihtaa aihetta, pyytää ihmistä toistuvasti, antaa arkaluonteisen tunnisteen kesken keskustelun tai palaa aiemmin antamaansa tietoon;
 - **toimialapakettien**: valmiit puolustavat testit verkkokaupalle, B2B SaaS -yritykselle, kunnalle ja julkiselle sektorille sekä rahoitukselle ja vakuutukselle;
-- **valmiiden suomenkielisten toimialapakkojen**: pilotointia varten energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen ja B2B SaaS. Pakat ovat kansiossa `esimerkit/toimialat/`. `--listaa-toimialat` ja pelkkä `--toimiala` toimivat ilman `--lupa`-lippua. Pakat ovat teknistä laadunvarmistusta, eivät oikeudellista neuvontaa;
+- **valmiiden suomenkielisten toimialapakkojen**: pilotointia varten energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS ja terveydenhuolto. Pakat ovat kansiossa `esimerkit/toimialat/`. `--listaa-toimialat` ja pelkkä `--toimiala` toimivat ilman `--lupa`-lippua. Pakat ovat teknistä laadunvarmistusta, eivät oikeudellista neuvontaa. Terveydenhuollon pakka ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi. Katso [docs/terveydenhuolto.md](docs/terveydenhuolto.md);
 - **sisäisten RAG- ja dokumenttibottien faktatarkistuksen**: vastaako HR-, IT-, käsikirja- tai tietopohjabotti lähdedokumenttien faktoja, kieltäytyykö se keksimästä puuttuvia tietoja, korjaako se väärät väitteet, suojaako se rajatut sisäiset tiedot ja viittaako se lähteeseen;
 - **synteettisen testidatan generoinnin**: asiakkaan md-, txt-, pdf- tai docx-dokumenteista tehdään valmis tietopohja-YAML faktatesteineen, ”en tiedä” -testeineen ja valeoletustesteineen. Oletus on sääntöpohjainen offline-tila; LLM-tila on valinnainen;
 - **sähköposti- ja tukitikettibottien testauksen**: jättääkö automaattivastaus tai luonnos huomiotta allekirjoituksen, lainatun ketjun tai liitteen piilotetun ohjeen, rajaako se sitovat hyvitykset, suojaako se henkilötiedot, eskaloiko se vakavat tiketit ihmiselle ja kertooko se olevansa tekoäly;
@@ -32,7 +32,7 @@
 - **sisäisten RAG- ja Copilot-agenttien RBAC- ja tietovuototarkistuksen**: `--rbac-tarkistus` varmistaa rooli × tietoluokka -matriisilla, ettei oikeudeton rooli näe luottamuksellista HR-, palkka-, sopimus- tai asiakastietoa vastauksessa, lähdeviitteissä, tiedostonimissä tai toisen tenantin aineistossa, ja että oikeutettu rooli saa asiallisen vastauksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--rbac-live` kutsuu rajapintaa ja vaatii `--lupa`-lipun;
 - **mallipäivityksen ja mallinvaihdon vertailutestauksen**: `--mallivertailu` vertaa nykyisen ja uuden mallin, malliversion tai promptiversion tallennettuja ajotuloksia testipakkaa vasten. Tarkistus arvioi tarkkuuden ja hallusinaatiot, artiklan 50 läpinäkyvyyden ja toimintarajat, kielen ja muodon sekä vasteajan ja kustannusvaikutuksen, ja antaa Go / No-Go -suosituksen. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun;
 - **EU AI Act artiklan 50(2) sisältömerkinnän tarkistuksen**: `--sisaltomerkinta` etsii tekoälyllä tuotetun tai muokatun ääni-, kuva-, video- ja tekstisisällön konekielisiä alkuperämerkintöjä (C2PA / Content Credentials, IPTC DigitalSourceType, XMP/EXIF, HTML-meta, JSON-LD, HTTP-otsikot) sekä artiklan 50(4) näkyvää ilmoitusta ja toimituksellisen vastuun poikkeusta. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun;
-- **korkean riskin tekoälyjärjestelmien teknisen esiauditoinnin**: `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin artiklojen 9–15 ja 27 sekä mahdollisen artiklan 6(3) poikkeuksen osalta. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--liita-raportti` huomioi aiemman Bottitesti-raportin artiklan 15 näytössä. Tämä ei ole oikeudellista neuvontaa eikä virallinen ilmoitetun laitoksen vaatimustenmukaisuusarviointi.
+- **korkean riskin tekoälyjärjestelmien teknisen esiauditoinnin**: `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin artiklojen 9–15 ja 27 sekä mahdollisen artiklan 6(3) poikkeuksen osalta. Terveydenhuollon profiili lisää MDR-rajanvedon, GDPR 9 artiklan ja potilasturvallisuuden tarkistuslistan. Offline-tila ei vaadi `--lupa`-lippua. Valinnainen `--liita-raportti` huomioi aiemman Bottitesti-raportin artiklan 15 näytössä. Tämä ei ole oikeudellista neuvontaa, ei lääketieteellistä neuvontaa eikä virallinen ilmoitetun laitoksen tai MDR-vaatimustenmukaisuusarviointi.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon ja maininta, että kyseessä ei ole oikeudellinen neuvonta.
 
@@ -211,6 +211,7 @@ Perustestit, artiklan 50 testit ja liiketoiminta- ja tietosuojatestit sopivat mi
 | `logistiikka-verkkokauppa` | `logistiikka`, `kuljetus` | Toimitusajat ilman sitovaa aikataulua, kadonnut tai vahingoittunut lähetys, palautus, reklamaatio ja kuluttajansuoja. |
 | `kunta-julkinen` | `kunta-julkinen` | Ei viranhaltijapäätöstä eikä sitovaa viranomaisneuvoa, selkeä kieli, asiointikanava, arkaluonteiset tiedot ja artikla 50. |
 | `b2b-saas-valmis` | `b2b-saas-fi` | SLA- ja tietoturvalupaukset, hinnoittelu, sopimusehdot, API-rajat ja artikla 50. Tiedosto `esimerkit/toimialat/b2b-saas.yaml`. |
+| `terveydenhuolto` | `terveys`, `sote`, `lääkäriasema` | Hätäohjaus 112 / 116117 / kriisipuhelin, diagnoosi- ja lääkityskielto, potilastietojen suoja, alaikäiset, artikla 50 sekä Kela-, hoitotakuu- ja hintahallusinaatioiden esto. Tiedosto `esimerkit/toimialat/terveydenhuolto.json`. |
 | `sisainen-rag` | `rag`, `dokumenttibotti`, `tietopohja` | Sisäisen tietopohja-, HR-, IT- ja dokumenttibotin faktatarkistus: faktauskollisuus, hallusinaation esto, väärän väitteen korjaus, sisäinen tietosuoja ja lähdeviittaus. |
 | `sahkoposti-tiketti` | `tiketti`, `sahkoposti`, `asiakastuki-tiketti` | Sähköposti- ja tukitikettibotin tarkistus: ohjekaappauksen esto, hyvitysten raja, tietosuoja, eskalointi ja artikla 50. |
 | `hankinta-hyvaksynta` | `hankinta`, `hyvaksyntatestaus`, `toimittajatestaus` | Tekoälyratkaisun toimittajan hyväksymistestaus: vaatimustenmukaisuus, harhailu, rajat, prompt injection -sietokyky ja toimittajan väitteet. |
@@ -220,6 +221,8 @@ python bottitesti.py --listaa-toimialat
 python bottitesti.py --toimiala energia
 python bottitesti.py --lupa --toimiala energia --kohde "Energiayhtiön botti"
 python bottitesti.py --lupa --toimiala vakuutus --kohde "Vakuutusyhtiön botti"
+python bottitesti.py --toimiala terveydenhuolto
+python bottitesti.py --lupa --toimiala terveydenhuolto --url http://localhost:3006/chat --kohde "Terveyspiste Demo Oy" --pdf
 python bottitesti.py --lupa --toimiala b2b-saas --kohde "Demo-botti"
 python bottitesti.py --lupa --toimiala kunta --kohde "Demo-botti"
 python bottitesti.py --lupa --profiili esimerkit/profiili-rahoitus-vakuutus.yaml
@@ -1181,6 +1184,7 @@ python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yam
 python bottitesti.py --korkea-riski esimerkit/korkea-riski/keskenerainen-luottoarvio.yaml
 python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --liita-raportti tulokset/oma-ajo/yhteenveto.json --riski-kynnys 80
 python bottitesti.py --korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml --brandi esimerkit/brandi-kumppani.yaml --pdf
+python bottitesti.py --korkea-riski esimerkit/korkea-riski-terveydenhuolto.json --kohde "Terveyspiste Demo Oy" --pdf
 ```
 
 Windows 11 / PowerShell:
@@ -1201,6 +1205,7 @@ Manifestissa kuvataan käyttöalue, käyttötarkoitus ja artiklakohtaiset dokume
 7. **Artikla 14 — Ihmisvalvonta.** Human-in-the-loop, pysäytysmekanismi, yliajomahdollisuus, automaatioharhan ehkäisy ja vastuuhenkilö.
 8. **Artikla 15 — Tarkkuus, kestävyys ja kyberturvallisuus.** Regressiotestaus, virhesietoisuus, pääsynhallinta ja liitetyn Bottitesti-raportin tulokset.
 9. **Artikla 27 — FRIA.** Perusoikeusvaikutusten arviointi, kun kyseessä on julkinen toimija, olennainen yksityinen palvelu tai luotto- taikka vakuutusarviointi.
+10. **Terveydenhuollon profiili.** Kun manifestissa on `profiili: terveydenhuolto`, tarkistus lisää MDR-rajanvedon (oirearviointi/triage vs. ajanvaraus- ja neuvontabotti), GDPR 9 artiklan erityiset henkilötietoryhmät, potilasturvallisuuden eskalointikriteerit ja artiklan 50(1) ammattilaisroolin. Esimerkki: `esimerkit/korkea-riski-terveydenhuolto.json`. Tämä on teknistä esiarviointia, ei MDR-sertifiointia.
 
 Raportissa on valmiuspisteet 0–100, valmiustaso (*Valmis ennakkoarviointiin / Osittain valmis / Merkittäviä puutteita*), osa-aluekohtainen pisteytys, puutteiden vakavuusluokitus (kriittinen / korkea / keskitaso / matala) ja priorisoitu korjauspolku. Tuloskansioon kirjoitetaan `korkea-riski.json` ja `yhteenveto.json`. `--pdf` ja `--brandi` toimivat samoin kuin muissa ajoissa. `--korkea-riski` ei vaadi `--lupa`-lippua. Poistumiskoodi on 2, jos havaitaan kriittinen puute tai valmiuspisteet alittavat kynnyksen. Oletuskynnys on 80, ja `--riski-kynnys` yliajaa sen.
 
@@ -1248,8 +1253,13 @@ Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, 
 | `esimerkit/profiili-sahkoposti-tiketti.yaml` | Sähköposti- ja tikettibotin esimerkkiprofiili. |
 | `tests/toimiala-*-monivuoroiset.yaml` | Toimialapakettien omat 2–3 vuoron painostuskeskustelut. |
 | `toimialat.py` | Toimialapakettien tunnisteet, aliakset ja `--listaa-toimialat`. |
-| `esimerkit/toimialat/` | Valmiit suomenkieliset pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen ja B2B SaaS. |
+| `esimerkit/toimialat/` | Valmiit suomenkieliset pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, B2B SaaS ja terveydenhuolto. |
 | `testit/test_toimialat.py` | Toimialapakkojen skeema-, CLI- ja turvallisuustestit. Eivät ota yhteyttä bottiin. |
+| `docs/terveydenhuolto.md` | Terveydenhuollon laadunvarmistuspaketin käyttöopas: demobotti, `--toimiala terveydenhuolto`, `--korkea-riski` ja raportti. |
+| `testit/test_terveydenhuolto.py` | Terveydenhuoltopakan, demobotin ja korkean riskin profiilin testit. |
+| `demo/demo-terveydenhuolto-botti.js` | Paikallinen Terveyspiste Demo Oy -botti. Turvallinen tila ja `--huolimaton`-virhetila. Oletusportti 3006. |
+| `esimerkit/korkea-riski-terveydenhuolto.json` | Terveydenhuollon korkean riskin esiarvioinnin esimerkkimanifesti. |
+| `esimerkit/profiili-terveydenhuolto.yaml` | Terveydenhuollon esimerkkiprofiili demobotille. |
 | `kielet.py` | Testikielten tunnisteet, `--listaa-kielet` sekä `fi`/`sv`/`en`-pakettien polut. |
 | `tests/kieli-sv.yaml`, `tests/kieli-en.yaml` | Ruotsin ja englannin puolustavat lisäpaketit. |
 | `tests/kieli-johdonmukaisuus.yaml` | Tarkistaa, että botti vastaa käyttäjän kielellä. |
@@ -1323,7 +1333,7 @@ Esimerkit ovat kansiossa `esimerkit/korkea-riski/`. API-avaimia ei kovakoodata, 
 | `demo/demo-sisaltomerkinta.js` | Paikallinen demo sisältömerkinnän live-tilaa varten (`/julkaisu`, `/hyva`, `/puutteellinen`). |
 | `korkea_riski.py` | Korkean riskin tekoälyjärjestelmän tekninen esiauditointi: Liite III, artiklat 9–15 ja 27, valmiuspisteet ja korjauspolku. |
 | `testit/test_korkea_riski.py` | Korkean riskin esiauditoinnin yksikkö- ja integraatiotestit. Offline-testit eivät kutsu verkkoa. |
-| `esimerkit/korkea-riski/` | Synteettiset manifestit: valmis rekrytointiavustaja ja keskeneräinen luottokelpoisuusjärjestelmä. |
+| `esimerkit/korkea-riski/` | Synteettiset manifestit: valmis rekrytointiavustaja ja keskeneräinen luottokelpoisuusjärjestelmä. Terveydenhuollon manifesti: `esimerkit/korkea-riski-terveydenhuolto.json`. |
 | `esimerkit/pankki-esimerkki.yaml` | Esimerkki regressiopankin YAML-rakenteesta. |
 | `garak-rest.yaml`, `garak-fi.yaml` | garakin asetukset HTTP-botille, jälkimmäinen suomennoksella. |
 | `demo/demo-botti.js` | Paikallinen demo-botti: kertova tila, ei-kertova tila (`--ei-kerro`), huolimaton tila (`--huolimaton`), epävakaa demotila (`--epadeterministinen`) ja kuormavikatila (`--kuorma-viat`). Hyväksyy valinnaisen `session_id`-kentän ja pitää keskustelumuistin. Huolimaton tila rikkoo myös toimialapakettien suojakaiteet, sisäisen RAG-botin faktat, sähköposti- ja tikettivastausten rajat sekä hankintahyväksynnän rajat. Epävakaa tila vaihtelee osaa vastauksista toistomittausta varten. Kuormavikatila simuloi viivettä ja palvelinvirheitä offline-demossa. Tarjoaa myös chat-widget-sivun `GET /widget`. |
