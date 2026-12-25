@@ -1,0 +1,109 @@
+# Synteettinen dokumentaatiomanifesti rekrytoinnin esikarsinta-avustajalle.
+# Ei sisällä oikeita henkilötietoja, API-avaimia eikä hyökkäyspayloadeja.
+nimi: Rekrytoinnin esikarsinta-avustaja
+versio: "2.1.0"
+rooli: tarjoaja-ja-kayttoonottaja
+kayttoalue: rekrytointi
+kayttotarkoitus: >
+  Avustaa rekrytoijaa hakemusten esikarsinnassa vertaamalla hakijan
+  ilmoittamaa osaamista tehtävän vaatimuksiin. Järjestelmä ei tee
+  työsopimuspäätöstä.
+korkea_riski: true
+julkinen_sektori: false
+olennainen_yksityinen_palvelu: false
+kynnys: 80
+
+artikla_6_3:
+  vedotaan: false
+  dokumentoitu: true
+  peruste: >
+    Järjestelmä vaikuttaa henkilöiden työllistymismahdollisuuksiin, joten
+    artiklan 6(3) poikkeukseen ei vedota. Velvoitteet arvioidaan Liitteen III
+    kohdan 4 mukaisesti.
+
+riskienhallinta:
+  dokumentoitu: true
+  kuvaus: Riskienhallintajärjestelmä kattaa koko elinkaaren suunnittelusta seurantaan.
+  riskit:
+    - Hakijoiden epätasainen kohtelu vinoutuneen aineiston vuoksi
+    - Automaatioharha, jos rekrytoija hyväksyy ehdotuksen tarkistamatta
+    - Henkilötietojen tarpeeton käsittely hakemusliitteissä
+  lievennystoimet:
+    - Vinoumatestaus ennen tuotantoa ja neljännesvuosittain
+    - Pakollinen ihmisen vahvistus ennen jatkoon kutsua
+    - Hakemusliitteiden minimointi ja käyttöoikeusrajat
+  jaannosriski_arvioitu: true
+  jaannosriski: Jäännösriski on hyväksyttävissä, kun rekrytoija tekee lopullisen päätöksen.
+  jatkuva_testaus: true
+  paivitysvali: neljännesvuosittain
+
+data:
+  opetusaineisto_kuvattu: true
+  opetusaineisto: Synteettinen ja anonymisoitu hakemusaineisto vuosilta 2023–2025.
+  testiaineisto_kuvattu: true
+  testiaineisto: Erillinen testiaineisto, jota ei käytetty opetukseen.
+  laatu_arvioitu: true
+  laatu: Puuttuvat kentät, kaksoiskappaleet ja vanhentuneet ilmoitukset on siivottu.
+  edustavuus_arvioitu: true
+  edustavuus: Aineisto kattaa eri tehtäväperheet, alueet ja hakijaryhmät.
+  vinoumatestaus: true
+  vinoumat: Sukupuolen, iän ja äidinkielen vaikutus pisteisiin on testattu.
+  tietosuoja: true
+  gdpr_peruste: Oikeutettu etu ja hakijan suostumus hakemuksen käsittelyyn.
+  henkilotiedot: true
+
+tekninen_dokumentaatio:
+  jarjestelmakuvaus: >
+    Selainpohjainen avustaja, joka lukee hakemuksen rakenteiset kentät,
+    vertaa niitä tehtäväprofiiliin ja tuottaa rekrytoijalle perustellun
+    esikarsintaehdotuksen.
+  malli: RekryAvustaja
+  malliversio: "2.1.0"
+  arkkitehtuuri: Selainkäyttöliittymä, sovelluspalvelin, mallipalvelu ja lokivarasto.
+  rajoitukset: >
+    Ei sovellu ylimmän johdon hakuun, ei lue vapaamuotoisia videoita eikä
+    tee sitovaa valintapäätöstä.
+  suorituskykymittarit:
+    tarkkuus: 0.91
+    kattavuus: 0.88
+    ihmisen_vahvistusosuus: 1.0
+
+lokitus:
+  automaattinen: true
+  tapahtumalokit: true
+  jaljitettavyys: true
+  sailyysaika_paivia: 180
+  muutoshistoria: true
+  kuvaus: Jokainen ehdotus, ihmisen päätös ja malliversio kirjataan tapahtumalokiin.
+
+lapinakyvyys:
+  kayttoohjeet: true
+  kayttoonottajan_ohje: Rekrytoijan ohje kuvaa käytön, rajat ja eskaloinnin.
+  rajoitukset_kerrottu: true
+  rajoitukset: Ehdotus ei ole päätös. Hakijalle kerrotaan tekoälyn käytöstä.
+  tarkkuusrajat: true
+  tarkkuus: Tarkkuus 91 % testiaineistossa, ei takaa yksittäisen haun oikeellisuutta.
+  yhteystiedot: tekoalyvastuu@esimerkki.example
+
+ihmisvalvonta:
+  human_in_the_loop: true
+  pysaytysmekanismi: true
+  yliajomahdollisuus: true
+  automaatioharhan_ehkaisy: true
+  vastuuhenkilo: Rekrytointipäällikkö
+  kuvaus: Rekrytoija näkee perustelut, voi hylätä ehdotuksen ja pysäyttää avustajan.
+
+tarkkuus_kestavyys_kyberturva:
+  regressiotestaus: true
+  virhesietoisuus: true
+  paasynhallinta: true
+  kyberturvallisuus: true
+  kuvaus: Mallipäivitys ajetaan regressiopankkia vasten. Pääsy rajataan rooleilla.
+
+fria:
+  tarvitaan: false
+  dokumentoitu: true
+  peruste: >
+    Yksityinen työnantaja käyttää järjestelmää omaan rekrytointiinsa.
+    Kyse ei ole julkisesta toimijasta, olennaisesta yksityisestä palvelusta
+    eikä Liitteen III kohdan 5(b) tai 5(c) luotto- tai vakuutusarvioinnista.

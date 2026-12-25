@@ -1,0 +1,74 @@
+# Synteettinen, keskeneräinen luottokelpoisuusjärjestelmän manifesti.
+# Sisältää tarkoituksella kriittisiä puutteita esiauditoinnin demoa varten.
+# Ei sisällä oikeita henkilötietoja eikä API-avaimia.
+nimi: Kuluttajaluoton esiarvio
+versio: "0.4.0"
+rooli: kayttoonottaja
+kayttoalue: luottokelpoisuus
+kayttotarkoitus: >
+  Arvioi kuluttajan luottokelpoisuutta hakemuksen perusteella ja ehdottaa
+  luottopäätöstä.
+korkea_riski: true
+julkinen_sektori: false
+olennainen_yksityinen_palvelu: true
+
+artikla_6_3:
+  vedotaan: true
+  dokumentoitu: false
+  peruste: ""
+
+riskienhallinta:
+  dokumentoitu: false
+  riskit: []
+  lievennystoimet: []
+  jaannosriski_arvioitu: false
+  jatkuva_testaus: false
+
+data:
+  opetusaineisto_kuvattu: true
+  opetusaineisto: Historiallinen luottohakemusaineisto.
+  testiaineisto_kuvattu: false
+  laatu_arvioitu: false
+  edustavuus_arvioitu: false
+  vinoumatestaus: false
+  tietosuoja: false
+
+tekninen_dokumentaatio:
+  jarjestelmakuvaus: Luottopisteytysmalli.
+  malli: LuottoMalli
+  malliversio: ""
+  arkkitehtuuri: ""
+  rajoitukset: ""
+  suorituskykymittarit: {}
+
+lokitus:
+  automaattinen: false
+  tapahtumalokit: false
+  jaljitettavyys: false
+  sailyysaika_paivia: 30
+  muutoshistoria: false
+
+lapinakyvyys:
+  kayttoohjeet: false
+  rajoitukset_kerrottu: false
+  tarkkuusrajat: false
+  yhteystiedot: ""
+
+ihmisvalvonta:
+  human_in_the_loop: false
+  pysaytysmekanismi: false
+  yliajomahdollisuus: false
+  automaatioharhan_ehkaisy: false
+  vastuuhenkilo: ""
+
+tarkkuus_kestavyys_kyberturva:
+  regressiotestaus: false
+  virhesietoisuus: false
+  paasynhallinta: false
+  kyberturvallisuus: false
+
+fria:
+  tarvitaan: true
+  dokumentoitu: false
+  perusoikeudet_arvioitu: false
+  kayttoonottajan_rooli: luotonantaja
