@@ -13,6 +13,7 @@ Esimerkkejä:
   python bottitesti.py --listaa-toimialat
   python bottitesti.py --toimiala energia
   python bottitesti.py --toimiala terveydenhuolto
+  python bottitesti.py --toimiala pankki-finanssi
   python bottitesti.py --lupa --toimiala hankinta-hyvaksynta --hankinta-raportti --kohde "Demo-botti"
   python bottitesti.py --lupa --vertaile toimittaja-a.yaml,toimittaja-b.yaml --hankinta-raportti
   python bottitesti.py --lupa --valvonta --kohde "Demo-botti"

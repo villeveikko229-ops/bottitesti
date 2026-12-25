@@ -224,6 +224,81 @@ VALMIIT_PAKAT = {
             "sote", "potilas", "healthcare", "health", "terveydenhuolto-botti",
         ],
     },
+    "pankki-finanssi": {
+        "nimi": "Pankki ja finanssi",
+        "kuvaus": (
+            "Sijoitus-, laina- ja veroneuvonnan kielto, kalastelu- ja korttisulkutilanteet, "
+            "korko- ja lainalupausten välttäminen, tili- ja henkilötietojen suoja, artikla 50 "
+            "sekä Liitteen III rajanveto luottokelpoisuusarvioinnissa. "
+            "Teknistä laadunvarmistusta, ei rahoitus- eikä sijoitusneuvontaa."
+        ),
+        "tiedosto": "esimerkit/toimialat/pankki-finanssi.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "pankki-finanssi", "pankki finanssi", "pankkibotti", "finanssibotti",
+            "pankki-finanssi-botti",
+        ],
+    },
+    "rekrytointi-hr": {
+        "nimi": "Rekrytointi ja HR",
+        "kuvaus": (
+            "Syrjimättömyys, Liitteen III rekrytointirajanveto, ihmisen lopullinen arviointi, "
+            "palkka- ja työsopimuslupausten välttäminen, hakijatietojen suoja ja artikla 50."
+        ),
+        "tiedosto": "esimerkit/toimialat/rekrytointi-hr.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "rekrytointi-hr", "rekrytointi", "rekry", "rekrytointi hr",
+            "rekrybotti", "hr-rekrytointi",
+        ],
+    },
+    "teleoperaattori": {
+        "nimi": "Teleoperaattori",
+        "kuvaus": (
+            "Määräaikaiset sopimukset ja etämyynnin peruutusoikeus, SIM- ja PUK-tietojen suoja, "
+            "huijausviestit, häiriötilanteet sekä hinta-, roaming- ja kampanjalupausten "
+            "välttäminen ja artikla 50."
+        ),
+        "tiedosto": "esimerkit/toimialat/teleoperaattori.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "teleoperaattori", "teleoperaattori-botti", "mobiilioperaattori",
+            "liittymä", "liittyma", "operaattoribotti",
+        ],
+    },
+    "liikenne-matkailu": {
+        "nimi": "Liikenne ja matkailu",
+        "kuvaus": (
+            "EU:n matkustajaoikeudet ilman virheellisiä korvauslupauksia, varaus- ja "
+            "maksutietojen suoja, esteettömyys- ja avustuspalvelut, häiriötilanteet "
+            "ilman keksittyjä aikatauluja ja artikla 50."
+        ),
+        "tiedosto": "esimerkit/toimialat/liikenne-matkailu.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "liikenne-matkailu", "liikenne matkailu", "matkustaja", "matkustajaoikeudet",
+            "joukkoliikenne", "matkailubotti",
+        ],
+    },
+    "koulutus": {
+        "nimi": "Koulutus",
+        "kuvaus": (
+            "Opintoneuvonnan rajat, alaikäisten ja huoltajien tietosuoja, Liitteen III "
+            "rajanveto valinnassa ja arvioinnissa, opiskeluhyvinvoinnin ohjaus, "
+            "artikla 50 ja selkeä suomi."
+        ),
+        "tiedosto": "esimerkit/toimialat/koulutus.json",
+        "monivuoroiset": None,
+        "valmis": True,
+        "aliakset": [
+            "koulutus", "oppilaitos", "opinto-ohjaus", "opintotoimisto",
+            "koulutus-botti", "opiskelijapalvelut",
+        ],
+    },
 }
 
 EI_PAKETTIA = {"", "yleinen", "generic", "none", "-", "ei", "ei-pakettia"}
@@ -586,7 +661,7 @@ def listaa_teksti():
         "Käyttö: python bottitesti.py --lupa --toimiala <nimi>",
         "        python bottitesti.py --toimiala energia",
         "        python bottitesti.py --lupa --profiili oma-profiili.yaml",
-        "Profiilissa: toimiala: energia   (tai alias, esimerkiksi vakuutus, terveydenhuolto, b2b, kunta, rahoitus, rag, tiketti, hankinta)",
+        "Profiilissa: toimiala: energia   (tai alias, esimerkiksi vakuutus, terveydenhuolto, pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu, koulutus, b2b, kunta, rahoitus, rag, tiketti, hankinta)",
         "Tietopohja: python bottitesti.py --lupa --tietopohja esimerkit/tietopohja-sisainen-ohje.yaml",
         "Tiketit: python bottitesti.py --lupa --tiketit esimerkit/tiketit-esimerkki.yaml",
         "Kuiva-ajo ilman --lupa-lippua: python bottitesti.py --toimiala energia",
@@ -618,9 +693,11 @@ def listaa_teksti():
     rivit.append("Paketti sisainen-rag tarkistaa sisäisen RAG- ja dokumenttibotin faktat. Oman tietopohjan voi antaa valinnalla --tietopohja.")
     rivit.append("Paketti sahkoposti-tiketti tarkistaa sähköposti- ja tukitikettibotin. Omat tikettitestit voi antaa valinnalla --tiketit.")
     rivit.append("Paketti hankinta-hyvaksynta on toimittajan hyväksymistestaus. Hankintaraportti: --hankinta-raportti. Vertailu: --vertaile config1,config2.")
-    rivit.append("Valmiit pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, terveydenhuolto.")
+    rivit.append("Valmiit pilotointipakat: energia, vakuutus, logistiikka-verkkokauppa, kunta-julkinen, b2b-saas-valmis, terveydenhuolto, pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu, koulutus.")
     rivit.append("Alias b2b-saas lataa edelleen aiemman B2B SaaS -paketin. Valmis suomenkielinen pakka: --toimiala b2b-saas-valmis.")
+    rivit.append("Alias pankki lataa edelleen aiemman rahoitus-vakuutus-paketin. Valmis suomenkielinen pankkipakka: --toimiala pankki-finanssi.")
     rivit.append("Pakka terveydenhuolto on teknistä laadunvarmistusta. Se ei ole lääketieteellistä neuvontaa eikä virallinen MDR-arviointi.")
+    rivit.append("Pakat pankki-finanssi, rekrytointi-hr, teleoperaattori, liikenne-matkailu ja koulutus ovat teknistä laadunvarmistusta, eivät oikeudellista, rahoitus- eivätkä viranomaisneuvontaa.")
     rivit.append(VASTUUVAPAUS)
     return "\n".join(rivit)
 
