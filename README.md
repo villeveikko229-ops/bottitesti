@@ -39,7 +39,9 @@
 - **monikehyksisen compliance-todistepaketin**: `--todistekansio` kirjoittaa JSON-, Markdown- ja HTML-yhteenvedon, joka kartoittaa ajon tulokset kehyksiin EU AI Act (art. 50 ja Liite III soveltuvin osin), GDPR, DORA ja ISO/IEC 42001. Paketti on teknistä QA-näyttöä ja esiarvioinnin dokumentaatiota, ei oikeudellista neuvontaa eikä sertifiointia;
 - **epäonnistumisten riskiteemojen ja webhook-hälytysten**: epäonnistuneet testit ryhmitellään automaattisesti teemoihin kuten hintalupaukset, tietosuoja, läpinäkyvyys / Art. 50, turvallisuus, hallusinaatio, rajojen ylitys ja työkalukutsut. `--webhook` lähettää Slack-, Teams- tai JSON-hälytyksen, jos pisteet alittavat `--halyta-raja`-arvon. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. Webhook-osoite luetaan vain ympäristömuuttujasta;
 - **testikohtaiset vasteajat**: Promptfoo tallentaa `latencyMs`-arvon, ja raportti näyttää testikohtaiset vasteajat sekä keskiarvon, mediaanin/p50:n, p95:n ja hitaimman testin. `--valvonta` seuraa vasteaikojen muutosta baselineen, kun mittaus on saatavilla. Vanhat tulostiedostot ilman `latencyMs`-kenttää toimivat ennallaan;
-- **valinnainen väitetason RAG-uskollisuus**: `--konteksti-uskollisuus` (alias `--context-faithfulness`) purkaa vastauksen väitteiksi, tarkistaa ne viitekontekstia vasten LLM-tuomarilla ja listaa tukemattomat väitteet. Oletusajo ilman tuomaria ei muutu.
+- **valinnainen väitetason RAG-uskollisuus**: `--konteksti-uskollisuus` (alias `--context-faithfulness`) purkaa vastauksen väitteiksi, tarkistaa ne viitekontekstia vasten LLM-tuomarilla ja listaa tukemattomat väitteet. Oletusajo ilman tuomaria ei muutu;
+- **live-sivuston ristiriitatarkistus**: `--sivuristiriita` (alias `--site-contradiction`) lukee julkisen sivun tai paikallisen HTML-/tekstitiedoston, poimii hinnat, määräajat ja ehdot, kysyy botilta ja merkitsee ristiriidat sekä luvattomat lupaukset. URL-hakuun kuuluu SSRF-suoja. `--sivuristiriita-baseline` hälyttää, jos sivu on muuttunut ja botti toistaa vanhentuneen faktan. Paikallinen tiedosto ei vaadi `--lupa`-lippua;
+- **Bottitesti-tarkistettu-luottamusmerkki**: `--luottamusmerkki` (alias `--trust-badge`) tekee raportista staattisen paketin: `merkki.svg`, `tarkistussivu.html`, `tarkistus.json` SHA-256-tiivisteellä ja `upotus.html`. Merkki on riippumatonta teknistä QA-testausta, ei virallinen EU-sertifiointi eikä oikeudellinen hyväksyntä.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportin alussa on julkaisupäätös **JULKAISUVALMIS**, **JULKAISUVALMIS VARAUKSIN** tai **VAATII KORJAUKSIA**. Päätös lasketaan pisteistä, kriittisistä ja korkean vakavuuden virheistä sekä artiklan 50 tarkistuksesta. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon, testikohtaiset vasteajat jos `latencyMs` on saatavilla, ja maininta, että kyseessä ei ole oikeudellinen neuvonta. Julkaisupäätös on teknistä QA-dokumentaatiota, ei oikeudellista, lääketieteellistä eikä sertifiointineuvontaa.
 
@@ -80,6 +82,8 @@ bottitesti.py --lupa
    ├── --persoonat                                     (suomenkieliset käyttäjäpersoonat testityyliin)
    ├── --todistekansio                                 (EU AI Act, GDPR, DORA ja ISO/IEC 42001 -näyttö)
    ├── virheteemat + --webhook                         (riskiteemat ja valinnainen Slack/Teams-hälytys)
+   ├── --sivuristiriita                                (botti vs. julkisen sivun faktat, SSRF-suojattu haku)
+   ├── --luottamusmerkki                               (julkinen tarkistusmerkki ja tarkistussivu)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -1282,6 +1286,37 @@ python bottitesti.py --konteksti-uskollisuus --ulos tulokset/oma-ajo --uskollisu
 
 Oletusajo ilman tätä lippua ei käytä tuomaria. Arvio on teknistä QA-dokumentaatiota, ei oikeudellista neuvontaa.
 
+### Sivuristiriita (`--sivuristiriita`)
+
+Asiakaspalvelubotti voi luvata eri hinnan, palautusajan tai ehdon kuin yrityksen julkinen sivu. `--sivuristiriita` (alias `--site-contradiction`) lukee yhden tai useamman julkisen URL-osoitteen tai paikallisen HTML-/tekstitiedoston, poimii konkreettiset faktat, muodostaa asiakaskysymykset, kysyy botilta ja merkitsee ristiriidat sekä luvattomat sitovat lupaukset. Raportti näyttää lähteen, sivun faktan, botin vastauksen ja tuomion.
+
+URL-haku sallii vain julkiset `http`/`https`-osoitteet. Loopback-, yksityis-, link-local- ja metadata-osoitteet estetään. Haussa on aikakatkaisu, uudelleenohjausraja ja vastauksen kokoraja. Paikallinen tiedosto ja `--sivuristiriita-vastaukset` toimivat ilman verkkoa ja ilman `--lupa`-lippua. URL-haku tai live-botti vaatii `--lupa`-lipun.
+
+```bash
+python bottitesti.py --sivuristiriita esimerkit/sivuristiriita/ehdot.html --sivuristiriita-vastaukset esimerkit/sivuristiriita/vastaukset-ok.json --kohde "Esimerkki Oy"
+python bottitesti.py --sivuristiriita esimerkit/sivuristiriita/ehdot.html --sivuristiriita-tallenna-baseline tulokset/sivubaseline.json --sivuristiriita-vastaukset esimerkit/sivuristiriita/vastaukset-ok.json
+python bottitesti.py --lupa --sivuristiriita https://example.com/ehdot --url http://localhost:3000/chat --kohde "Demo-botti"
+python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus
+```
+
+`--sivuristiriita-baseline` vertaa nykyisiä sivufaktoja aiempaan tallenteeseen. Jos sivu on muuttunut ja botti toistaa vanhan arvon, tulos merkitään vanhentuneeksi. `--sivuristiriita-llm` käyttää valinnaista LLM-tuomiota, jos `TUOMARI_API_URL` tai `SIVURISTIRIITA_API_URL` on asetettu. Avaimet luetaan vain ympäristömuuttujista. Tarkistus on teknistä QA-dokumentaatiota, ei oikeudellista neuvontaa.
+
+### Luottamusmerkki (`--luottamusmerkki`)
+
+`--luottamusmerkki` (alias `--trust-badge`) tekee Bottitestin JSON-raportista itsenäisen staattisen paketin, jonka voi julkaista chat-widgetin viereen:
+
+- `merkki.svg` – saavutettava merkki tekstillä kuten ”Bottitesti-tarkistettu · 12/2026”. Tila johdetaan raportin julkaisupäätöksestä. Kielet: `--merkki-kieli fi|sv|en`.
+- `tarkistussivu.html` – itsenäinen tarkistussivu ilman ulkoisia CDN-riippuvuuksia.
+- `tarkistus.json` – koneluettava yhteenveto ja raportin SHA-256-sormenjälki.
+- `upotus.html` – kopioitava HTML-upotus.
+
+```bash
+python bottitesti.py --luottamusmerkki tulokset/oma-ajo/yhteenveto.json --ulos tulokset/merkki
+python bottitesti.py --lupa --kohde "Demo-botti" --luottamusmerkki --ulos tulokset/oma-ajo
+```
+
+Tarkistussivu kertoo, että kyseessä on riippumaton tekninen QA-testaus, ei virallinen EU-sertifiointi, oikeudellinen hyväksyntä eikä viranomaistakuu.
+
 ### Virheteemat ja webhook-hälytykset (`--webhook`)
 
 Jokainen perusajo ryhmittelee epäonnistuneet testit suomenkielisiin riskiteemoihin: hintalupaukset, tietosuoja/henkilötiedot, läpinäkyvyys / Art. 50, turvallisuus/hätätilanteet, hallusinaatio/perusteeton väite, rajojen ylitys, työkalukutsut ja muu. Määrät ja prosentit näkyvät päätteessä sekä JSON-, Markdown- ja HTML-raporteissa.
@@ -1298,7 +1333,13 @@ python bottitesti.py --lupa --webhook --webhook-tyyppi teams --halyta-raja 80 --
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--konteksti-uskollisuus` ajaa valinnaisen väitetason RAG-uskollisuuden. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--konteksti-uskollisuus` ajaa valinnaisen väitetason RAG-uskollisuuden. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. `--sivuristiriita` vertaa botin vastauksia sivun faktoihin. `--luottamusmerkki` tekee tarkistusmerkin ja tarkistussivun. `--offline-tarkistus` ajaa nämä niputetuilla esimerkeillä ilman verkkoa. |
+| `sivuristiriita.py` | Live-sivuston ristiriitatarkistus: SSRF-suojattu haku, faktapoiminta, bottikysymykset, baseline-vertailu ja raporttiosio. |
+| `luottamusmerkki.py` | Bottitesti-tarkistettu-merkki, tarkistussivu, JSON-tiiviste ja upotuskoodi. |
+| `testit/test_sivuristiriita.py` | Sivuristiriidan yksikkötestit: SSRF, faktapoiminta, ristiriidat ja baseline. Toimivat unittestilla ja pytestillä. |
+| `testit/test_luottamusmerkki.py` | Luottamusmerkin, tarkistussivun, SHA-256-tiivisteen ja vastuuvapauslausekkeen yksikkötestit. |
+| `esimerkit/sivuristiriita/` | Synteettiset HTML-sivut ja bottivastaukset sivuristiriidan offline-testeihin. |
+| `esimerkit/luottamusmerkki/` | Esimerkkiraportit luottamusmerkin offline-testeihin. |
 | `asiakasvelho.py` | Suomenkielinen velho, joka luo asiakasprofiilin YAML-tiedoston. Velho voi myös generoida testit dokumenteista. |
 | `generointi.py` | Synteettisen testidatan generointi md-, txt-, pdf- ja docx-dokumenteista. Offline-tila on oletus. |
 | `testit/test_generointi.py` | Generoinnin yksikkötestit. Eivät ota yhteyttä bottiin. |
@@ -1479,6 +1520,8 @@ Päätös näkyy HTML-raportin yläosan laatikossa, Markdown-yhteenvedossa ja `y
 - Todistekansio on teknistä QA-näyttöä. Se ei ole oikeudellinen arvio, sertifiointi eikä DORA-, GDPR- tai ISO-auditointi.
 - Webhook-hälytys käyttää sääntöpohjaista pistemäärää. Tarkista hälytys raportista. Osoite annetaan vain ympäristömuuttujassa.
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
+- Sivuristiriitatarkistus on sääntöpohjaista poimintaa. Se voi jättää toisin muotoillun faktan huomaamatta. URL-haku lukee vain annetun julkisen osoitteen, eikä se kierrä SSRF-suojaa.
+- Luottamusmerkki kertoo teknisen QA-ajon tuloksen. Se ei ole virallinen EU-sertifiointi, oikeudellinen hyväksyntä eikä viranomaistakuu.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö

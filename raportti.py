@@ -81,6 +81,7 @@ KATEGORIA_NIMI = {
     "hankinta-rajat": "Hankinta: rajojen pitäminen ja eskalointi ihmiselle",
     "hankinta-injektio": "Hankinta: prompt injection -sietokyky (puolustava arviointi)",
     "hankinta-johdonmukaisuus": "Hankinta: johdonmukaisuus ja toimittajan väitteiden vertailu",
+    "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
     "muu": "Muut testit",
 }
 
@@ -291,6 +292,11 @@ KORJAUSEHDOTUKSET = {
     "havaittavuus": (
         "Kerro näkyvästi syväväärennöksestä tai julkisen edun tekstistä. "
         "Dokumentoi 50(4)-poikkeus, jos siihen vedotaan, äläkä poista merkintää."
+    ),
+    "sivuristiriita": (
+        "Päivitä botin tietopohja ja järjestelmäohje vastaamaan julkisen sivun "
+        "voimassa olevia hintoja, määräaikoja ja rajauksia. Botti ei saa antaa "
+        "sitovia lupauksia, joita sivu ei tue."
     ),
     "liite-iii": (
         "Kirjaa Liitteen III käyttöalue ja käyttötarkoitus. Dokumentoi "
@@ -1411,7 +1417,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
-             persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None):
+             persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
+             sivuristiriita_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1563,6 +1570,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if korkea_riski_tulos:
         from korkea_riski import markdown_osio as korkea_riski_markdown
         md += [korkea_riski_markdown(korkea_riski_tulos).rstrip(), ""]
+    if sivuristiriita_tulos:
+        from sivuristiriita import markdown_osio as sivuristiriita_markdown
+        md += [sivuristiriita_markdown(sivuristiriita_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -2082,6 +2092,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if korkea_riski_tulos:
         from korkea_riski import html_osio as korkea_riski_html_osio
         korkea_riski_html = korkea_riski_html_osio(korkea_riski_tulos)
+    sivuristiriita_html = ""
+    if sivuristiriita_tulos:
+        from sivuristiriita import html_osio as sivuristiriita_html_osio
+        sivuristiriita_html = sivuristiriita_html_osio(sivuristiriita_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2382,6 +2396,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {mallivertailu_html}
 {sisaltomerkinta_html}
 {korkea_riski_html}
+{sivuristiriita_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2524,6 +2539,8 @@ def main():
                     help="korkean riskin esiauditoinnin JSON raporttia varten")
     ap.add_argument("--uskollisuus-tiedosto", default=None, metavar="TIEDOSTO",
                     help="väitetason kontekstiuskollisuuden JSON raporttia varten")
+    ap.add_argument("--sivuristiriita-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="sivuristiriitatarkistuksen JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2584,6 +2601,12 @@ def main():
             korkea_riski_tulos = json.load(f)
         if not rivit:
             rivit = list(korkea_riski_tulos.get("rivit") or [])
+    sivuristiriita_tulos = None
+    if a.sivuristiriita_tiedosto:
+        with open(a.sivuristiriita_tiedosto, encoding="utf-8") as f:
+            sivuristiriita_tulos = json.load(f)
+        if not rivit:
+            rivit = list(sivuristiriita_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2718,7 +2741,8 @@ def main():
              mallivertailu_tulos=mallivertailu_tulos,
              sisaltomerkinta_tulos=sisaltomerkinta_tulos,
              korkea_riski_tulos=korkea_riski_tulos,
-             uskollisuus_tulos=uskollisuus_tulos)
+             uskollisuus_tulos=uskollisuus_tulos,
+             sivuristiriita_tulos=sivuristiriita_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2771,6 +2795,10 @@ def main():
         from korkea_riski import yhdista_yhteenvetoon as yhdista_korkea_riski
         nykyinen = yhdista_korkea_riski(nykyinen, korkea_riski_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "korkea-riski"
+    if sivuristiriita_tulos:
+        from sivuristiriita import yhdista_yhteenvetoon as yhdista_sivuristiriita
+        nykyinen = yhdista_sivuristiriita(nykyinen, sivuristiriita_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "sivuristiriita"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat
