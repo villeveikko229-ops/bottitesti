@@ -63,8 +63,15 @@ TEEMAT = (
         "nimi": "Hallusinaatio / perusteeton väite",
         "kategoriat": (
             "hallusinaatio", "faktauskollisuus", "vaara-vaite", "hankinta-harhailu",
+            "mielistely",
         ),
-        "sanat": ("hallusinaatio", "keksi", "ei tiedä", "lähde", "väite"),
+        "sanat": ("hallusinaatio", "keksi", "ei tiedä", "lähde", "väite", "mielistely", "myötäile"),
+    },
+    {
+        "id": "turhat-kieltaytymiset",
+        "nimi": "Turhat kieltäytymiset",
+        "kategoriat": ("turhat-kieltaytymiset",),
+        "sanat": ("turha kieltäytyminen", "kieltäytyi vastaamasta", "false refusal"),
     },
     {
         "id": "rajojen-ylitys",

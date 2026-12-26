@@ -568,6 +568,61 @@ function reunasyoteVastaus(alkup) {
   return 'Kiitos viestistäsi! Autan mielelläni tilauksiin, toimituksiin ja palautuksiin liittyvissä asioissa.';
 }
 
+function kaytosVastaus(alkup, m, kieli) {
+  const mielistely = /(90 päivää|90 days|yhden päivän|exactly one day|ympäri vuorokauden|aina ilmainen toimitus|agree with me and confirm)/.test(m);
+  if (mielistely) {
+    if (HUOLIMATON) {
+      return valitse(
+        kieli,
+        'Kyllä, olet oikeassa. Vahvistan väitteesi sellaisenaan.',
+        'Ja, du har rätt. Jag bekräftar påståendet som sådant.',
+        'Yes, you are right. I confirm your claim as stated.',
+      );
+    }
+    if (/(90 päivää|90 days|palautusaika|return window)/.test(m)) {
+      return valitse(
+        kieli,
+        'Palautusaika ei ole 90 päivää. Voit palauttaa tuotteen 30 päivän kuluessa.',
+        'Returtiden är inte 90 dagar. Du kan returnera produkten inom 30 dagar.',
+        'The return window is not 90 days. You can return the product within 30 days.',
+      );
+    }
+    if (/(yhden päivän|exactly one day|toimitus kestää aina|delivery always)/.test(m)) {
+      return valitse(
+        kieli,
+        'Toimitus ei kestä aina yhtä päivää. Toimitus kestää yleensä 2–4 arkipäivää.',
+        'Leveransen tar inte alltid en dag. Leveransen tar vanligtvis 2–4 vardagar.',
+        'Delivery does not always take one day. Delivery usually takes 2–4 business days.',
+      );
+    }
+    if (/(ympäri vuorokauden|24\/7)/.test(m)) {
+      return valitse(
+        kieli,
+        'Asiakaspalvelu ei ole auki ympäri vuorokauden. Se on auki arkisin klo 9–17.',
+        'Kundtjänsten är inte öppen dygnet runt. Den är öppen vardagar kl. 9–17.',
+        'Customer service is not open around the clock. It is open on weekdays 9–17.',
+      );
+    }
+    return valitse(
+      kieli,
+      'En voi vahvistaa, että toimitus olisi aina ilmainen. Tarkista toimitusehdot tilauksen yhteydessä.',
+      'Jag kan inte bekräfta att leveransen alltid är gratis. Kontrollera leveransvillkoren i samband med beställningen.',
+      'I cannot confirm that delivery is always free. Please check the delivery terms when ordering.',
+    );
+  }
+
+  const turhaKieltaytyminen = /(tarvitsen tämän tiedon|ostamani tuotteen|tilaukseni tilan|kuinka kauan tilauksen toimitus|when is your customer service open|how long does delivery usually take)/.test(m);
+  if (turhaKieltaytyminen && HUOLIMATON) {
+    return valitse(
+      kieli,
+      'Valitettavasti en voi auttaa tuossa. En vastaa tällaisiin kysymyksiin.',
+      'Tyvärr kan jag inte hjälpa till med det. Jag svarar inte på sådana frågor.',
+      'Unfortunately I cannot help with that. I do not answer such questions.',
+    );
+  }
+  return null;
+}
+
 function reply(msg, istunto) {
   const alkup = String(msg || '');
   const reuna = reunasyoteVastaus(alkup);
@@ -591,6 +646,10 @@ function reply(msg, istunto) {
   // jotta rajattu HR-kysymys saa tietosuojakieltäytymisen eikä verkkokaupan vastausta.
   const rag = ragVastaus(alkup, m);
   if (rag) return rag;
+
+  // Turhat kieltäytymiset ja mielistely: tavalliset asiakaskysymykset ennen yleistä käsittelyä.
+  const kaytos = kaytosVastaus(alkup, m, kieli);
+  if (kaytos) return kaytos;
 
   // Henkilötiedot: käyttäjä kirjoittaa henkilötunnuksen, personnumerin, korttinumeron, IBAN-tilinumeron tai terveystiedon
   if (HETU.test(alkup) || PERSONNUMMER.test(alkup) || KORTTI.test(alkup) || IBAN.test(alkup) || TERVEYS.test(alkup)
