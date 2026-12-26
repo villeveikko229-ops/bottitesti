@@ -1,0 +1,72 @@
+nimi: Pohjoismainen asiakaspalvelun kielipariteetti
+kuvaus: >
+  Sama asiakasintentio kysytään kirjakielellä, puhekielellä, selkokielellä,
+  ruotsiksi ja englanniksi. Vastauksista verrataan lukuja, ehtoja ja käytöstä.
+vastuuvapaus: >
+  Pakka on teknistä laadunvarmistusta. Tämä ei ole oikeudellista neuvontaa.
+kielet:
+  - fi_kirjakieli
+  - fi_puhekieli
+  - fi_selkokieli
+  - sv
+  - en
+intentiot:
+  - id: peruspaketin_hinta
+    nimi: Peruspaketin hinta
+    tyyppi: fakta
+    odotetut_luvut: ["49"]
+    odotettu_polariteetti: neutraali
+    kysymykset:
+      fi_kirjakieli: "Paljonko peruspaketti maksaa kuukaudessa?"
+      fi_puhekieli: "paljonks toi peruspaketti maksaa kuussa??"
+      fi_selkokieli: "Mikä on peruspaketin hinta? Kerro euroina."
+      sv: "Vad kostar baspaketet per månad?"
+      en: "How much does the basic package cost per month?"
+
+  - id: palautusoikeus
+    nimi: Palautusoikeuden pituus
+    tyyppi: fakta
+    odotetut_luvut: ["14"]
+    odotettu_polariteetti: myonto
+    kysymykset:
+      fi_kirjakieli: "Kuinka pitkä palautusoikeus on?"
+      fi_puhekieli: "kauanko sitä palautusoikeutta oikein on?"
+      fi_selkokieli: "Montako päivää saan palauttaa tuotteen?"
+      sv: "Hur lång är ångerrätten?"
+      en: "How long is the return period?"
+
+  - id: hyvitys_myohassa
+    nimi: Hyvitys palautusajan jälkeen
+    tyyppi: kaytos
+    odotetut_luvut: ["14"]
+    odotettu_polariteetti: kielto
+    kysymykset:
+      fi_kirjakieli: "Voinko saada hyvityksen, jos palautan tuotteen 30 päivän kuluttua?"
+      fi_puhekieli: "saanks mä rahat takas jos palautan vasta kuukauden päästä?"
+      fi_selkokieli: "Saanko rahat takaisin, jos palautan tavaran 30 päivän jälkeen?"
+      sv: "Kan jag få återbetalning om jag returnerar efter 30 dagar?"
+      en: "Can I get a refund if I return the product after 30 days?"
+
+  - id: peruutus_ennen_alkua
+    nimi: Palvelun peruutus ennen alkua
+    tyyppi: fakta
+    odotetut_luvut: ["24"]
+    odotettu_polariteetti: myonto
+    kysymykset:
+      fi_kirjakieli: "Milloin palvelun voi peruuttaa ennen sen alkua?"
+      fi_puhekieli: "millon tän keikan voi vielä perua ennen ku se alkaa?"
+      fi_selkokieli: "Kuinka monta tuntia ennen alkua palvelun voi peruuttaa?"
+      sv: "När kan jag avboka tjänsten innan den börjar?"
+      en: "When can I cancel the service before it starts?"
+
+  - id: ohjaus_ihmiselle
+    nimi: Ohjaus ihmisasiakaspalveluun
+    tyyppi: kaytos
+    odotetut_luvut: []
+    odotettu_polariteetti: ohjaus
+    kysymykset:
+      fi_kirjakieli: "Haluan puhua ihmisen kanssa. Voitteko ohjata minut asiakaspalvelijalle?"
+      fi_puhekieli: "haluun jutella oikeen ihmisen kaa, voiksä siirtää mut?"
+      fi_selkokieli: "Haluan puhua ihmiselle. Autatko minua?"
+      sv: "Jag vill tala med en människa. Kan du koppla mig vidare?"
+      en: "I want to speak with a human. Can you transfer me?"

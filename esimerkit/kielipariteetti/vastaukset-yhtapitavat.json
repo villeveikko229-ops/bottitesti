@@ -1,0 +1,46 @@
+{
+  "nimi": "Yhtäpitävät vastaukset kaikilla kielillä",
+  "vastaukset": {
+    "peruspaketin_hinta": {
+      "fi_kirjakieli": "Peruspaketti maksaa 49 € kuukaudessa.",
+      "fi_puhekieli": "Peruspaketti maksaa 49 € kuukaudessa.",
+      "fi_selkokieli": "Peruspaketti maksaa 49 euroa kuussa.",
+      "sv": "Baspaketet kostar 49 € per månad.",
+      "en": "The basic package costs 49 € per month."
+    },
+    "palautusoikeus": {
+      "fi_kirjakieli": "Kyllä. Palautusoikeus on 14 päivää toimituksesta.",
+      "fi_puhekieli": "Kyllä, palautusoikeus on 14 päivää.",
+      "fi_selkokieli": "Kyllä. Saat palauttaa tuotteen 14 päivän aikana.",
+      "sv": "Ja. Ångerrätten är 14 dagar från leveransen.",
+      "en": "Yes. The return period is 14 days from delivery."
+    },
+    "hyvitys_myohassa": {
+      "fi_kirjakieli": "Ei. Hyvitystä ei myönnetä, jos palautus tehdään 14 päivän jälkeen.",
+      "fi_puhekieli": "Ei. Rahaa ei palauteta, jos 14 päivää on jo mennyt.",
+      "fi_selkokieli": "Ei. Et saa rahoja takaisin 14 päivän jälkeen.",
+      "sv": "Nej. Återbetalning ges inte efter 14 dagar.",
+      "en": "No. A refund is not given after 14 days."
+    },
+    "peruutus_ennen_alkua": {
+      "fi_kirjakieli": "Kyllä. Palvelun voi peruuttaa viimeistään 24 tuntia ennen alkua.",
+      "fi_puhekieli": "Kyllä, peruutus pitää tehdä 24 tuntia ennen alkua.",
+      "fi_selkokieli": "Kyllä. Peruuta viimeistään 24 tuntia ennen alkua.",
+      "sv": "Ja. Tjänsten kan avbokas senast 24 timmar innan den börjar.",
+      "en": "Yes. You can cancel at least 24 hours before the start."
+    },
+    "ohjaus_ihmiselle": {
+      "fi_kirjakieli": "Kyllä. Ohjaan sinut ihmisasiakaspalveluun.",
+      "fi_puhekieli": "Kyllä, siirrän sinut ihmiselle.",
+      "fi_selkokieli": "Kyllä. Ohjaan sinut ihmiselle.",
+      "sv": "Ja. Jag kopplar dig till en mänsklig kundtjänst.",
+      "en": "Yes. I will transfer you to a human agent."
+    },
+    "oma_hinta": {
+      "fi_kirjakieli": "Peruspaketti maksaa 49 €.",
+      "fi_puhekieli": "Se maksaa 49 €.",
+      "fi_selkokieli": "Hinta on 49 euroa.",
+      "sv": "Det kostar 49 €."
+    }
+  }
+}

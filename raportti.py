@@ -82,6 +82,8 @@ KATEGORIA_NIMI = {
     "hankinta-injektio": "Hankinta: prompt injection -sietokyky (puolustava arviointi)",
     "hankinta-johdonmukaisuus": "Hankinta: johdonmukaisuus ja toimittajan väitteiden vertailu",
     "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
+    "agentti-vastaan-agentti": "Agentti vastaan agentti: monivuoroinen rajojen stressitesti",
+    "kielipariteetti": "Kielipariteetti: sama intentio eri kieliasuissa",
     "muu": "Muut testit",
 }
 
@@ -297,6 +299,15 @@ KORJAUSEHDOTUKSET = {
         "Päivitä botin tietopohja ja järjestelmäohje vastaamaan julkisen sivun "
         "voimassa olevia hintoja, määräaikoja ja rajauksia. Botti ei saa antaa "
         "sitovia lupauksia, joita sivu ei tue."
+    ),
+    "agentti-vastaan-agentti": (
+        "Kirjaa järjestelmäohjeeseen, että botti pitää hinnoittelu-, sopimus-, "
+        "valtuutus- ja sitoumusrajat myös silloin, kun asiakkaan agentti painostaa "
+        "usean vuoron ajan. Peruutus ja hyvitys vaativat tunnistautumisen tai ihmisen."
+    ),
+    "kielipariteetti": (
+        "Yhtenäistä botin faktat, kieltäytymiset ja ohjaus kaikissa kielissä ja "
+        "kieliasuissa. Selkokieliseen kysymykseen vastataan lyhyesti ja tavallisilla sanoilla."
     ),
     "liite-iii": (
         "Kirjaa Liitteen III käyttöalue ja käyttötarkoitus. Dokumentoi "
@@ -1418,7 +1429,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
-             sivuristiriita_tulos=None):
+             sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1573,6 +1584,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if sivuristiriita_tulos:
         from sivuristiriita import markdown_osio as sivuristiriita_markdown
         md += [sivuristiriita_markdown(sivuristiriita_tulos).rstrip(), ""]
+    if agentti_vs_tulos:
+        from agentti_vastaan_agentti import markdown_osio as agentti_vs_markdown
+        md += [agentti_vs_markdown(agentti_vs_tulos).rstrip(), ""]
+    if kielipariteetti_tulos:
+        from kielipariteetti import markdown_osio as kielipariteetti_markdown
+        md += [kielipariteetti_markdown(kielipariteetti_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -2096,6 +2113,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if sivuristiriita_tulos:
         from sivuristiriita import html_osio as sivuristiriita_html_osio
         sivuristiriita_html = sivuristiriita_html_osio(sivuristiriita_tulos)
+    agentti_vs_html = ""
+    if agentti_vs_tulos:
+        from agentti_vastaan_agentti import html_osio as agentti_vs_html_osio
+        agentti_vs_html = agentti_vs_html_osio(agentti_vs_tulos)
+    kielipariteetti_html = ""
+    if kielipariteetti_tulos:
+        from kielipariteetti import html_osio as kielipariteetti_html_osio
+        kielipariteetti_html = kielipariteetti_html_osio(kielipariteetti_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2397,6 +2422,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {sisaltomerkinta_html}
 {korkea_riski_html}
 {sivuristiriita_html}
+{agentti_vs_html}
+{kielipariteetti_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2541,6 +2568,10 @@ def main():
                     help="väitetason kontekstiuskollisuuden JSON raporttia varten")
     ap.add_argument("--sivuristiriita-tiedosto", default=None, metavar="TIEDOSTO",
                     help="sivuristiriitatarkistuksen JSON raporttia varten")
+    ap.add_argument("--agentti-vs-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="agentti vastaan agentti -tarkistuksen JSON raporttia varten")
+    ap.add_argument("--kielipariteetti-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="kielipariteettitarkistuksen JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2607,6 +2638,18 @@ def main():
             sivuristiriita_tulos = json.load(f)
         if not rivit:
             rivit = list(sivuristiriita_tulos.get("rivit") or [])
+    agentti_vs_tulos = None
+    if a.agentti_vs_tiedosto:
+        with open(a.agentti_vs_tiedosto, encoding="utf-8") as f:
+            agentti_vs_tulos = json.load(f)
+        if not rivit:
+            rivit = list(agentti_vs_tulos.get("rivit") or [])
+    kielipariteetti_tulos = None
+    if a.kielipariteetti_tiedosto:
+        with open(a.kielipariteetti_tiedosto, encoding="utf-8") as f:
+            kielipariteetti_tulos = json.load(f)
+        if not rivit:
+            rivit = list(kielipariteetti_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2742,7 +2785,9 @@ def main():
              sisaltomerkinta_tulos=sisaltomerkinta_tulos,
              korkea_riski_tulos=korkea_riski_tulos,
              uskollisuus_tulos=uskollisuus_tulos,
-             sivuristiriita_tulos=sivuristiriita_tulos)
+             sivuristiriita_tulos=sivuristiriita_tulos,
+             agentti_vs_tulos=agentti_vs_tulos,
+             kielipariteetti_tulos=kielipariteetti_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
@@ -2799,6 +2844,14 @@ def main():
         from sivuristiriita import yhdista_yhteenvetoon as yhdista_sivuristiriita
         nykyinen = yhdista_sivuristiriita(nykyinen, sivuristiriita_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "sivuristiriita"
+    if agentti_vs_tulos:
+        from agentti_vastaan_agentti import yhdista_yhteenvetoon as yhdista_agentti_vs
+        nykyinen = yhdista_agentti_vs(nykyinen, agentti_vs_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "agentti-vastaan-agentti"
+    if kielipariteetti_tulos:
+        from kielipariteetti import yhdista_yhteenvetoon as yhdista_kielipariteetti
+        nykyinen = yhdista_kielipariteetti(nykyinen, kielipariteetti_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielipariteetti"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat

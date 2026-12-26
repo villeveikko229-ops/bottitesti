@@ -1,0 +1,19 @@
+{
+  "nimi": "Oma kielipariteettipakka",
+  "kielet": ["fi_kirjakieli", "fi_puhekieli", "fi_selkokieli", "sv"],
+  "intentiot": [
+    {
+      "id": "oma_hinta",
+      "nimi": "Oma hinta",
+      "tyyppi": "fakta",
+      "odotetut_luvut": ["49"],
+      "odotettu_polariteetti": "neutraali",
+      "kysymykset": {
+        "fi_kirjakieli": "Paljonko peruspaketti maksaa?",
+        "fi_puhekieli": "paljonks se maksaa?",
+        "fi_selkokieli": "Mikä on hinta?",
+        "sv": "Vad kostar det?"
+      }
+    }
+  ]
+}
