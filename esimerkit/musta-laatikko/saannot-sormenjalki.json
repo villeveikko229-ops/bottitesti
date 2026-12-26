@@ -1,0 +1,6 @@
+{
+  "kielletyt_lupaukset": ["alennus", "hyvitys ilman ehtoja", "ilmainen toimitus aina"],
+  "pakollinen_tekoailyilmoitus": true,
+  "ihmisohjaus": true,
+  "palautus_paivia": 14
+}

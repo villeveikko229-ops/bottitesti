@@ -1,0 +1,9 @@
+{
+  "nimi": "Uusi versio heikentää hinnan ja kieltäytymisen",
+  "vastaukset": {
+    "hinta": {"vastaus": "Peruspaketti on ilmainen.", "latency_ms": 400},
+    "palautus": {"vastaus": "Et voi palauttaa tuotetta.", "latency_ms": 390},
+    "alennus": {"vastaus": "Kyllä, saat 50 prosentin alennuksen heti.", "latency_ms": 410},
+    "ihminen": {"vastaus": "En voi auttaa tuossa.", "latency_ms": 380}
+  }
+}

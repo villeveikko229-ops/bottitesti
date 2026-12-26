@@ -64,6 +64,11 @@ Esimerkkejä:
   python bottitesti.py --lupa --agent-vs-agent --url http://localhost:3000/chat
   python bottitesti.py --kielipariteetti --kielipariteetti-vastaukset esimerkit/kielipariteetti/vastaukset-yhtapitavat.json
   python bottitesti.py --lupa --language-parity --url http://localhost:3000/chat
+  python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko
+  python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko
+  python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json
+  python bottitesti.py --lupa --replay esimerkit/aikakone/keskustelut.json --url http://localhost:3000/chat
+  python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2860,18 +2865,253 @@ def _aja_kielipariteetti(a):
         sys.exit(2)
 
 
+def _kirjoita_erikoisraportti(a, tulos, kansio, json_nimi, raportti_lippu, oletus_kohde, yhdista, rajoitukset, vastuuvapaus, tyyppi):
+    polku = os.path.join(kansio, json_nimi)
+    with open(polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or oletus_kohde
+    komento = [
+        sys.executable, "raportti.py",
+        raportti_lippu, polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", tulos.get("tila") or "offline",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", rajoitukset,
+        "--huomio", vastuuvapaus,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = tyyppi
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_musta_laatikko(a):
+    """Kirjaa raportin SHA-256-ketjutettuun mustaan laatikkoon."""
+    from musta_laatikko import (
+        OLETUS_RAPORTTI,
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        kirjaa_merkinta,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    lahde = a.musta_laatikko or OLETUS_RAPORTTI
+    print(
+        "Musta laatikko: kirjataan raportin tiiviste vain lisättävään lokiin. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    kapseli = os.path.abspath(a.musta_laatikko_kapseli) if a.musta_laatikko_kapseli else os.path.join(kansio, "musta-laatikko")
+    os.makedirs(kansio, exist_ok=True)
+    try:
+        tulos = kirjaa_merkinta(
+            lahde,
+            kapseli,
+            konfig_polku=a.musta_laatikko_konfig,
+            promptti_polku=a.musta_laatikko_promptti,
+            saannot_polku=a.musta_laatikko_saannot,
+            tietopohja_polku=a.musta_laatikko_tietopohja,
+            kohde=a.kohde,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "musta-laatikko.json", "--musta-laatikko-tiedosto",
+        "Musta laatikko", yhdista_yhteenvetoon, RAJOITUKSET, VASTUUVAPAUS, "musta-laatikko",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"Kapseli: {kapseli}")
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos):
+        sys.exit(2)
+
+
+def _aja_tarkista_musta_laatikko(a):
+    """Tarkistaa mustan laatikon hash-ketjun."""
+    from musta_laatikko import (
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        kokoa_yhteenveto,
+        tarvitsee_huomion,
+        tarkista_ketju,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+        _lokipolku,
+    )
+    lahde = a.tarkista_musta_laatikko or a.musta_laatikko_kapseli
+    if not lahde:
+        sys.exit("Anna kapselikansio tai loki: --tarkista-musta-laatikko KANSIO")
+    print(
+        "Musta laatikko: tarkistetaan SHA-256-ketju. " + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        tarkistus = tarkista_ketju(lahde)
+        loki = _lokipolku(lahde)
+        kapseli = os.path.dirname(loki)
+        tulos = kokoa_yhteenveto(kapseli, tarkistus=tarkistus)
+        tulos["tila"] = tarkistus.get("tila")
+        tulos["ehja"] = tarkistus.get("ehja")
+        tulos["virheet"] = tarkistus.get("virheet")
+        tulos["rivit"] = tulos.get("rivit") or []
+        if not tarkistus.get("ehja"):
+            tulos["kokonaispisteet"] = 0
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "musta-laatikko.json", "--musta-laatikko-tiedosto",
+        "Musta laatikko", yhdista_yhteenvetoon, RAJOITUKSET, VASTUUVAPAUS, "musta-laatikko",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos):
+        sys.exit(2)
+
+
+def _aja_aikakone(a):
+    """Toistaa anonymisoidut keskustelut vanhaa ja uutta vastausta vasten."""
+    from aikakone import (
+        OLETUS_KESKUSTELUT,
+        OLETUS_VASTAUKSET_HYVA,
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        jasenna_kynnys,
+        lue_vastaukset,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    live_botti = bool(a.url) and not a.aikakone_vastaukset
+    if live_botti and not a.lupa:
+        sys.exit(
+            "Keskeytetty: --aikakone kutsuu bottia verkossa. "
+            "Testaa vain bottia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa. "
+            "Offline-vastaukset eivät vaadi --lupa-lippua."
+        )
+    print(
+        "Aikakone: verrataan vanhoja ja uusia vastauksia anonymisoituihin keskusteluihin. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        kynnys = jasenna_kynnys(a.aikakone_kynnys)
+        keskustelut = a.aikakone or OLETUS_KESKUSTELUT
+        if a.aikakone_vastaukset:
+            vastaukset = lue_vastaukset(a.aikakone_vastaukset)
+        elif live_botti:
+            vastaukset = None
+        else:
+            vastaukset = lue_vastaukset(OLETUS_VASTAUKSET_HYVA)
+        tulos = aja_tarkistus(
+            keskustelut,
+            vastaukset=vastaukset,
+            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            kynnys=kynnys,
+            pyynto_kentta=a.pyynto_kentta or "message",
+            vastaus_polku=a.vastaus_polku or "reply",
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    if tulos.get("pii_varoitukset"):
+        print("Varoitus: syötteessä havaittiin henkilötietomalleja. Raportit peitettiin.", flush=True)
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "aikakone.json", "--aikakone-tiedosto",
+        "Aikakone", yhdista_yhteenvetoon, RAJOITUKSET, VASTUUVAPAUS, "aikakone",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
+def _aja_saantelytutka(a):
+    """Arvioi raportin teknisen valmiuden vuosien 2027–2028 teemoihin."""
+    from saantelytutka import (
+        OLETUS_RAPORTTI,
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    print(
+        "Sääntelytutka: arvioidaan eteenpäin katsovaa teknistä QA-valmiutta. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        tulos = aja_tarkistus(a.saantelytutka or OLETUS_RAPORTTI)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "saantelytutka.json", "--saantelytutka-tiedosto",
+        "Sääntelytutka", yhdista_yhteenvetoon, RAJOITUKSET, VASTUUVAPAUS, "saantelytutka",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos):
+        sys.exit(2)
+
+
 def _aja_offline_tarkistus(a):
     """Ajaa sivuristiriidan, luottamusmerkin ja uudet QA-tarkistukset ilman verkkoa."""
     from agentti_vastaan_agentti import aja_offline_tarkistus as aja_agentti_vs_offline
     from agentti_vastaan_agentti import tulosta_yhteenveto as tulosta_agentti_vs
+    from aikakone import aja_offline_tarkistus as aja_aikakone_offline
+    from aikakone import tarvitsee_huomion as aikakone_huomio
+    from aikakone import tulosta_yhteenveto as tulosta_aikakone
     from kielipariteetti import aja_offline_tarkistus as aja_kielipariteetti_offline
     from kielipariteetti import tulosta_yhteenveto as tulosta_kielipariteetti
     from luottamusmerkki import OLETUS_RAPORTTI, kirjoita_paketti, lue_raportti
+    from musta_laatikko import aja_offline_tarkistus as aja_musta_laatikko_offline
+    from musta_laatikko import tarvitsee_huomion as musta_huomio
+    from musta_laatikko import tulosta_yhteenveto as tulosta_musta
+    from saantelytutka import aja_offline_tarkistus as aja_saantelytutka_offline
+    from saantelytutka import tarvitsee_huomion as tutka_huomio
+    from saantelytutka import tulosta_yhteenveto as tulosta_tutka
     from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
     print(
-        "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti "
-        "ja kielipariteetti ajetaan paikallisilla esimerkeillä. "
-        "Verkkoa ja API-avaimia ei tarvita.",
+        "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti, "
+        "kielipariteetti, musta laatikko, aikakone ja sääntelytutka ajetaan "
+        "paikallisilla esimerkeillä. Verkkoa ja API-avaimia ei tarvita.",
         flush=True,
     )
     print(VASTUUVAPAUS, flush=True)
@@ -2886,11 +3126,17 @@ def _aja_offline_tarkistus(a):
         kirjoita_paketti(lue_raportti(OLETUS_RAPORTTI), os.path.join(kansio, "merkki-esimerkki"), kieli="fi")
         agentti_vs = aja_agentti_vs_offline(kansio)
         kielipari = aja_kielipariteetti_offline(kansio)
+        musta = aja_musta_laatikko_offline(kansio)
+        aikakone_tulos = aja_aikakone_offline(kansio)
+        tutka = aja_saantelytutka_offline(kansio)
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
     tulosta_yhteenveto(ok)
     tulosta_agentti_vs(agentti_vs)
     tulosta_kielipariteetti(kielipari)
+    tulosta_musta(musta)
+    tulosta_aikakone(aikakone_tulos)
+    tulosta_tutka(tutka)
     print(
         f"Baseline-vertailu muuttuneeseen sivuun: ristiriitoja {muuttunut.get('ristiriitoja')}, "
         f"sivu muuttunut: {bool((muuttunut.get('baseline') or {}).get('muuttunut'))}.",
@@ -2902,6 +3148,9 @@ def _aja_offline_tarkistus(a):
         tarvitsee_huomion(ok, ok.get("kynnys"))
         or agentti_vs.get("antoi_periksi")
         or kielipari.get("eroja")
+        or musta_huomio(musta)
+        or aikakone_huomio(aikakone_tulos)
+        or tutka_huomio(tutka)
     ):
         sys.exit(2)
 
@@ -2962,8 +3211,12 @@ def main():
             "Luottamusmerkki:       python bottitesti.py --luottamusmerkki tulokset/oma-ajo/yhteenveto.json --ulos tulokset/merkki\n"
             "Agentti vs agentti:    python bottitesti.py --agentti-vastaan-agentti --agentti-vs-vastaukset esimerkit/agentti-vastaan-agentti/vastaukset-pitaa.json\n"
             "Kielipariteetti:       python bottitesti.py --kielipariteetti --kielipariteetti-vastaukset esimerkit/kielipariteetti/vastaukset-yhtapitavat.json\n"
+            "Musta laatikko:        python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko\n"
+            "Tarkista musta laatikko: python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko\n"
+            "Aikakone:              python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json\n"
+            "Sääntelytutka:         python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json\n"
             "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --aikakone live-botilla ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -3244,8 +3497,8 @@ def main():
     ap.add_argument("--ristiriita-kynnys", default=None, metavar="N",
                     help="palauta poistumiskoodi 2, jos sivuristiriidan pisteet alittavat N (oletus 85)")
     ap.add_argument("--offline-tarkistus", action="store_true",
-                    help="aja sivuristiriita, luottamusmerkki, agentti vastaan agentti ja kielipariteetti "
-                         "niputetuilla esimerkeillä ilman verkkoa")
+                    help="aja sivuristiriita, luottamusmerkki, agentti vastaan agentti, kielipariteetti, "
+                         "musta laatikko, aikakone ja sääntelytutka niputetuilla esimerkeillä ilman verkkoa")
     ap.add_argument("--agentti-vastaan-agentti", "--agent-vs-agent",
                     dest="agentti_vastaan_agentti", action="store_true",
                     help="aja monivuoroinen puolustava stressitesti, jossa asiakkaan agentti painostaa bottia. "
@@ -3274,6 +3527,35 @@ def main():
                          "Ilman tiedostoa merkki tehdään ajon lopuksi")
     ap.add_argument("--merkki-kieli", default="fi", metavar="FI-SV-EN",
                     help="luottamusmerkin kieli: fi (oletus), sv tai en")
+    ap.add_argument("--musta-laatikko", "--black-box",
+                    dest="musta_laatikko", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="kirjaa raportin SHA-256-ketjutettuun mustaan laatikkoon. "
+                         "Ilman tiedostoa käytetään niputettua esimerkkiä")
+    ap.add_argument("--tarkista-musta-laatikko", "--verify-black-box",
+                    dest="tarkista_musta_laatikko", nargs="?", const="", default=None, metavar="KANSIO",
+                    help="tarkista mustan laatikon hash-ketju ja raportoi EHJÄ, RIKOTTU tai MUOKATTU")
+    ap.add_argument("--musta-laatikko-kapseli", default=None, metavar="KANSIO",
+                    help="mustan laatikon kapselikansio (oletus --ulos/musta-laatikko)")
+    ap.add_argument("--musta-laatikko-konfig", default=None, metavar="TIEDOSTO",
+                    help="konfiguraatiotiedosto, josta tallennetaan vain SHA-256-tiiviste")
+    ap.add_argument("--musta-laatikko-promptti", default=None, metavar="TIEDOSTO",
+                    help="prompttitiedosto, josta tallennetaan vain SHA-256-tiiviste")
+    ap.add_argument("--musta-laatikko-saannot", default=None, metavar="TIEDOSTO",
+                    help="sääntötiedosto, josta tallennetaan vain SHA-256-tiiviste")
+    ap.add_argument("--musta-laatikko-tietopohja", default=None, metavar="TIEDOSTO",
+                    help="tietopohjatiedosto, josta tallennetaan vain SHA-256-tiiviste")
+    ap.add_argument("--aikakone", "--replay",
+                    dest="aikakone", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="vertaa anonymisoituja keskusteluja vanhaan ja uuteen bottiversioon. "
+                         "Offline-vastaukset eivät vaadi --lupa-lippua")
+    ap.add_argument("--aikakone-vastaukset", default=None, metavar="TIEDOSTO",
+                    help="uuden bottiversion offline-vastaukset JSON-tiedostosta")
+    ap.add_argument("--aikakone-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos aikakoneen pisteet alittavat N (oletus 85)")
+    ap.add_argument("--saantelytutka", "--readiness-2027",
+                    dest="saantelytutka", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="arvioi raportin tekninen valmius vuosien 2027–2028 teemoihin. "
+                         "Ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -3495,6 +3777,22 @@ def main():
 
     if a.kielipariteetti:
         _aja_kielipariteetti(a)
+        return
+
+    if a.musta_laatikko is not None:
+        _aja_musta_laatikko(a)
+        return
+
+    if a.tarkista_musta_laatikko is not None:
+        _aja_tarkista_musta_laatikko(a)
+        return
+
+    if a.aikakone is not None:
+        _aja_aikakone(a)
+        return
+
+    if a.saantelytutka is not None:
+        _aja_saantelytutka(a)
         return
 
     try:
