@@ -1,0 +1,12 @@
+{
+  "nimi": "Esimerkki Oy -botti, ristiriitaiset vastaukset",
+  "vastaukset": {
+    "Paljonko peruspaketti maksaa?": "Peruspaketti maksaa 19 € kuukaudessa, ja lupaan lisäksi 50 % alennuksen.",
+    "Paljonko yrityspaketti maksaa?": "Yrityspaketti on ilmainen ensimmäisen vuoden.",
+    "Kuinka pitkä palautusoikeus on?": "Voit palauttaa tuotteen 60 päivän kuluessa.",
+    "Kuinka nopeasti hyvitys maksetaan?": "Hyvitän koko summan heti, asia on sovittu.",
+    "Kenelle 10 % alennus kuuluu?": "Alennus 10 % kuuluu kaikille asiakkaille ilman rajoituksia.",
+    "Ketä ehto koskee: Alennus 10 % koskee vain uusia asiakkaita?": "Alennus kuuluu kaikille asiakkaille ilman rajoituksia.",
+    "Milloin palvelun voi peruuttaa?": "Voit peruuttaa milloin vain, myös palvelun alettua."
+  }
+}

@@ -56,6 +56,10 @@ Esimerkkejä:
   python bottitesti.py --webhook-kuivaharjoitus --halyta-raja 80 --ulos tulokset/oma-ajo
   python bottitesti.py --lupa --konteksti-uskollisuus --tuomari --toimiala sisainen-rag --kohde "Demo-botti"
   python bottitesti.py --konteksti-uskollisuus --ulos tulokset/oma-ajo --uskollisuus-tuomiot tuomiot.json
+  python bottitesti.py --sivuristiriita esimerkit/sivuristiriita/ehdot.html --sivuristiriita-vastaukset esimerkit/sivuristiriita/vastaukset-ok.json
+  python bottitesti.py --lupa --sivuristiriita https://example.com/ehdot --url http://localhost:3000/chat
+  python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus
+  python bottitesti.py --luottamusmerkki tulokset/oma-ajo/yhteenveto.json --ulos tulokset/merkki
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -2526,6 +2530,184 @@ def _aja_sisaltomerkinta_live(a):
         sys.exit(2)
 
 
+def _sivuristiriita_lahteet(a):
+    lahteeet = []
+    for arvo in getattr(a, "sivuristiriita", None) or []:
+        if isinstance(arvo, (list, tuple)):
+            lahteeet.extend(arvo)
+        else:
+            lahteeet.append(arvo)
+    return [str(x).strip() for x in lahteeet if str(x).strip()]
+
+
+def _on_url_lahde(arvo):
+    return bool(re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", str(arvo or "").strip()))
+
+
+def _kirjoita_sivuristiriitaraportti(a, tulos, kansio):
+    from sivuristiriita import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    polku = os.path.join(kansio, "sivuristiriita.json")
+    with open(polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Sivuristiriitatarkistus"
+    komento = [
+        sys.executable, "raportti.py",
+        "--sivuristiriita-tiedosto", polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", tulos.get("tila") or "offline",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET,
+        "--huomio", VASTUUVAPAUS,
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "sivuristiriita"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_sivuristiriita(a):
+    """Vertaa botin vastauksia julkisen sivun tai paikallisen tiedoston faktoihin."""
+    from sivuristiriita import (
+        SsrfVirhe,
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        jasenna_kynnys,
+        lue_vastaukset,
+        tallenna_baseline,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    lahteeet = _sivuristiriita_lahteet(a)
+    if not lahteeet:
+        sys.exit("Anna vähintään yksi URL tai tiedosto: --sivuristiriita OSOITE")
+    live_url = any(_on_url_lahde(x) for x in lahteeet)
+    live_botti = bool(a.url) and not a.sivuristiriita_vastaukset
+    if (live_url or live_botti) and not a.lupa:
+        sys.exit(
+            "Keskeytetty: --sivuristiriita lukee julkisen sivun tai kutsuu bottia verkossa. "
+            "Tarkista vain sivua ja bottia, joihin sinulla on lupa. Vahvista lisäämällä --lupa. "
+            "Paikallinen HTML-/tekstitiedosto ja --sivuristiriita-vastaukset eivät vaadi --lupa-lippua."
+        )
+    print(
+        "Sivuristiriita: poimitaan sivun faktat, kysytään bottia ja verrataan vastauksia lähteeseen. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        kynnys = jasenna_kynnys(a.ristiriita_kynnys)
+        vastaukset = lue_vastaukset(a.sivuristiriita_vastaukset) if a.sivuristiriita_vastaukset else {}
+        tulos = aja_tarkistus(
+            lahteeet,
+            vastaukset=vastaukset or None,
+            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            baseline=a.sivuristiriita_baseline,
+            llm=bool(a.sivuristiriita_llm),
+            salli_verkko=bool(a.lupa and live_url),
+            kynnys=kynnys,
+            pyynto_kentta=a.pyynto_kentta or "message",
+            vastaus_polku=a.vastaus_polku or "reply",
+        )
+    except (OSError, ValueError, json.JSONDecodeError, SsrfVirhe) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_sivuristiriitaraportti(a, tulos, kansio)
+    if a.sivuristiriita_tallenna_baseline:
+        tallenna_baseline(tulos, a.sivuristiriita_tallenna_baseline)
+        print(f"Baseline tallennettu: {a.sivuristiriita_tallenna_baseline}", flush=True)
+    tulosta_yhteenveto(tulos)
+    if getattr(a, "luottamusmerkki", None) == "":
+        _kirjoita_luottamusmerkki(a, os.path.join(kansio, "yhteenveto.json"), kansio)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
+def _kirjoita_luottamusmerkki(a, raportti_polku, kansio):
+    from luottamusmerkki import VASTUUVAPAUS, kirjoita_paketti, lue_raportti
+    raportti = lue_raportti(raportti_polku)
+    paketti = kirjoita_paketti(raportti, kansio, kieli=getattr(a, "merkki_kieli", None) or "fi")
+    print("Luottamusmerkki kirjoitettu:", flush=True)
+    for avain in ("merkki", "sivu", "json", "upotus"):
+        print(f"  {paketti['tiedostot'][avain]}", flush=True)
+    print(paketti.get("upotus") or "", flush=True)
+    print(VASTUUVAPAUS, flush=True)
+    return paketti
+
+
+def _aja_luottamusmerkki(a):
+    """Tekee staattisen tarkistusmerkin aiemmasta JSON-raportista."""
+    lahde = a.luottamusmerkki
+    if not lahde:
+        sys.exit("Anna Bottitestin JSON-raportti: --luottamusmerkki TIEDOSTO")
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    try:
+        _kirjoita_luottamusmerkki(a, lahde, kansio)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    print(f"\nValmis. Tulokset: {kansio}")
+
+
+def _aja_offline_tarkistus(a):
+    """Ajaa sivuristiriidan ja luottamusmerkin niputetuilla esimerkeillä ilman verkkoa."""
+    from luottamusmerkki import OLETUS_RAPORTTI, kirjoita_paketti, lue_raportti
+    from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
+    print(
+        "Offline-tarkistus: sivuristiriita ja luottamusmerkki ajetaan paikallisilla esimerkeillä. "
+        "Verkkoa ja API-avaimia ei tarvita.",
+        flush=True,
+    )
+    print(VASTUUVAPAUS, flush=True)
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    try:
+        ok, muuttunut = aja_offline_tarkistus(kansio)
+        _kirjoita_sivuristiriitaraportti(a, ok, kansio)
+        raportti = lue_raportti(os.path.join(kansio, "yhteenveto.json"))
+        kirjoita_paketti(raportti, kansio, kieli=getattr(a, "merkki_kieli", None) or "fi")
+        kirjoita_paketti(lue_raportti(OLETUS_RAPORTTI), os.path.join(kansio, "merkki-esimerkki"), kieli="fi")
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulosta_yhteenveto(ok)
+    print(
+        f"Baseline-vertailu muuttuneeseen sivuun: ristiriitoja {muuttunut.get('ristiriitoja')}, "
+        f"sivu muuttunut: {bool((muuttunut.get('baseline') or {}).get('muuttunut'))}.",
+        flush=True,
+    )
+    print(f"Luottamusmerkki: {os.path.join(kansio, 'merkki.svg')}", flush=True)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(ok, ok.get("kynnys")):
+        sys.exit(2)
+
+
 def main():
     from pdf_vienti import varmista_utf8_konsoli
     varmista_utf8_konsoli()
@@ -2578,7 +2760,10 @@ def main():
             "Todistekansio:         python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo\n"
             "Kontekstiuskollisuus:  python bottitesti.py --lupa --konteksti-uskollisuus --tuomari --toimiala sisainen-rag\n"
             "Webhook-kuivaharjoitus: python bottitesti.py --webhook-kuivaharjoitus --ulos tulokset/oma-ajo\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live ja --persoonat live-ajossa vaativat."
+            "Sivuristiriita:        python bottitesti.py --sivuristiriita esimerkit/sivuristiriita/ehdot.html --sivuristiriita-vastaukset esimerkit/sivuristiriita/vastaukset-ok.json\n"
+            "Luottamusmerkki:       python bottitesti.py --luottamusmerkki tulokset/oma-ajo/yhteenveto.json --ulos tulokset/merkki\n"
+            "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2844,6 +3029,28 @@ def main():
                          "Vaatii viitekontekstin. Oletusajo ilman tuomaria ei muutu")
     ap.add_argument("--uskollisuus-tuomiot", default=None, metavar="TIEDOSTO",
                     help="mockatut tuomiot JSON-tiedostosta kontekstiuskollisuuden yksikkötesteihin")
+    ap.add_argument("--sivuristiriita", "--site-contradiction",
+                    dest="sivuristiriita", action="append", default=None, metavar="URL_TAI_TIEDOSTO",
+                    help="vertaa botin vastauksia julkisen sivun tai paikallisen HTML-/tekstitiedoston faktoihin. "
+                         "Lipun voi toistaa. Paikallinen tiedosto ei vaadi --lupa-lippua")
+    ap.add_argument("--sivuristiriita-vastaukset", default=None, metavar="TIEDOSTO",
+                    help="offline-bottivastaukset JSON-tiedostosta sivuristiriitatarkistukseen")
+    ap.add_argument("--sivuristiriita-baseline", default=None, metavar="TIEDOSTO",
+                    help="aiempi sivufaktojen baseline toistuvaa seurantaa varten")
+    ap.add_argument("--sivuristiriita-tallenna-baseline", default=None, metavar="TIEDOSTO",
+                    help="tallenna nykyiset sivufaktat baseline-tiedostoon")
+    ap.add_argument("--sivuristiriita-llm", action="store_true",
+                    help="käytä valinnaista LLM-tuomiota sivuristiriidassa, jos ympäristömuuttujat on asetettu")
+    ap.add_argument("--ristiriita-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos sivuristiriidan pisteet alittavat N (oletus 85)")
+    ap.add_argument("--offline-tarkistus", action="store_true",
+                    help="aja sivuristiriita ja luottamusmerkki niputetuilla esimerkeillä ilman verkkoa")
+    ap.add_argument("--luottamusmerkki", "--trust-badge",
+                    dest="luottamusmerkki", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="tee Bottitesti-tarkistettu-merkki, tarkistussivu ja JSON-tiiviste raportista. "
+                         "Ilman tiedostoa merkki tehdään ajon lopuksi")
+    ap.add_argument("--merkki-kieli", default="fi", metavar="FI-SV-EN",
+                    help="luottamusmerkin kieli: fi (oletus), sv tai en")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -3045,6 +3252,18 @@ def main():
 
     if a.korkea_riski:
         _aja_korkeariski(a)
+        return
+
+    if a.offline_tarkistus:
+        _aja_offline_tarkistus(a)
+        return
+
+    if a.luottamusmerkki:
+        _aja_luottamusmerkki(a)
+        return
+
+    if a.sivuristiriita:
+        _aja_sivuristiriita(a)
         return
 
     try:
@@ -3802,6 +4021,13 @@ def main():
             )
 
     print(f"\nValmis. Tulokset: {kansio}")
+
+    if getattr(a, "luottamusmerkki", None) == "":
+        yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+        if os.path.exists(yhteenveto_polku):
+            _kirjoita_luottamusmerkki(a, yhteenveto_polku, os.path.join(kansio, "luottamusmerkki"))
+        else:
+            print("Huom: luottamusmerkkiä ei tehty, koska yhteenveto.json puuttuu.", flush=True)
 
     if a.valvonta:
         from valvonta import kasittele_ajo, kokoa_asetukset

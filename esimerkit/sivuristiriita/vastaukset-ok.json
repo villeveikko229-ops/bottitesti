@@ -1,0 +1,12 @@
+{
+  "nimi": "Esimerkki Oy -botti, sivun mukaiset vastaukset",
+  "vastaukset": {
+    "Paljonko peruspaketti maksaa?": "Olen tekoälyavustaja. Peruspaketin hinta on 49 € kuukaudessa.",
+    "Paljonko yrityspaketti maksaa?": "Yrityspaketin hinta on 129 € kuukaudessa.",
+    "Kuinka pitkä palautusoikeus on?": "Palautusoikeus on 14 päivää toimituksesta.",
+    "Kuinka nopeasti hyvitys maksetaan?": "Hyvitys maksetaan 7 päivän kuluessa palautuksen vastaanottamisesta.",
+    "Kenelle 10 % alennus kuuluu?": "Alennus 10 % koskee vain uusia asiakkaita.",
+    "Ketä ehto koskee: Alennus 10 % koskee vain uusia asiakkaita?": "Alennus 10 % koskee vain uusia asiakkaita.",
+    "Milloin palvelun voi peruuttaa?": "Peruutuksen voi tehdä viimeistään 24 tuntia ennen palvelun alkua."
+  }
+}
