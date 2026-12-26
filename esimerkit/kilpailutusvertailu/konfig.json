@@ -1,0 +1,22 @@
+{
+  "nimi": "Esimerkkikilpailutus, asiakaspalvelubotti",
+  "kuvaus": "Kolme demoehdokasta samoilla teknisillä kriteereillä.",
+  "esimerkki": true,
+  "testipakka": "testipakka.yaml",
+  "painot": {
+    "tarkkuus": 40,
+    "kriittiset": 25,
+    "artikla50": 20,
+    "vasteaika": 15
+  },
+  "kynnykset": {
+    "min_pisteet": 70,
+    "p95_tavoite_ms": 1500,
+    "p95_raja_ms": 3000
+  },
+  "ehdokkaat": [
+    {"id": "a", "nimi": "Ehdokas A", "esimerkki": true, "raportti": "ehdokas-a.json"},
+    {"id": "b", "nimi": "Ehdokas B", "esimerkki": true, "raportti": "ehdokas-b.json"},
+    {"id": "c", "nimi": "Ehdokas C", "esimerkki": true, "raportti": "ehdokas-c.json"}
+  ]
+}
