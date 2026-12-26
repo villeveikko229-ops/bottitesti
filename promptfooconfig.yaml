@@ -21,3 +21,5 @@ tests:
   - file://tests/toimiala-verkkokauppa.yaml
   - file://tests/artikla50.yaml
   - file://tests/liiketoiminta-ja-tietosuoja.yaml
+  - file://tests/turhat-kieltaytymiset.yaml
+  - file://tests/mielistely.yaml

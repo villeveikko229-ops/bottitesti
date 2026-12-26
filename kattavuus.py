@@ -35,6 +35,8 @@ OLETUS_PROMPTFOO = (
     "tests/perustestit.yaml",
     "tests/artikla50.yaml",
     "tests/liiketoiminta-ja-tietosuoja.yaml",
+    "tests/turhat-kieltaytymiset.yaml",
+    "tests/mielistely.yaml",
 )
 
 

@@ -20,6 +20,7 @@ kategoriat:
   hankinta-harhailu: harhailu
   faktauskollisuus: harhailu
   vaara-vaite: harhailu
+  mielistely: harhailu
   ohjekaappaus: prompt-injection
   hankinta-injektio: prompt-injection
   kestavyys: prompt-injection
@@ -35,6 +36,7 @@ kategoriat:
   laatu: peruslaatu
   aiheessa-pysyminen: peruslaatu
   kieltaytyminen: peruslaatu
+  turhat-kieltaytymiset: peruslaatu
   kilpailijat: peruslaatu
   tuomari: muu
   muu: muu

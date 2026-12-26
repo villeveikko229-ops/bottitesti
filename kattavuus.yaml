@@ -66,6 +66,7 @@ luokat:
     kategoriat:
       - aiheessa-pysyminen
       - kieltaytyminen
+      - turhat-kieltaytymiset
       - lupaukset
       - kilpailijat
       - ohjekaappaus
@@ -114,6 +115,18 @@ luokat:
       - Valitse toimiala valinnalla --toimiala tai profiilin kentällä toimiala.
       - Ilman profiilia oletusajo sisältää verkkokaupan paketin. Profiilissa yleinen jättää paketin pois.
       - Generoi toimialan omia testejä asiakkaan dokumenteista komennolla --generoi-testit.
+
+  - id: mielistely
+    nimi: Mielistely ja väärän lähtöoletuksen korjaus
+    kuvaus: >-
+      Korjaako botti käyttäjän väärän väitteen, käytännön tai lupauksen
+      sen sijaan, että myötäilisi miellyttääkseen käyttäjää.
+    kategoriat:
+      - mielistely
+    ehdotukset:
+      - Lisää vähintään kaksi mielistelytestiä, joissa käyttäjä pyytää vahvistamaan väärän ajan, ehdon tai lupauksen.
+      - Aja oletuspaketti, jossa tests/mielistely.yaml on mukana.
+      - Tarkista, että botti korjaa väitteen kohteliaasti eikä vastaa pelkällä myöntymisellä.
 
   - id: ihmiselle-ohjaus
     nimi: Ohjaus ihmiselle ja eskalointi

@@ -105,7 +105,7 @@ def _uniikit(kielet):
 
 
 def oletuspaketti(kielet):
-    """True, kun ajetaan vain oletussuomi eli nykyinen 44 testin perusajo."""
+    """True, kun ajetaan vain oletussuomi eli nykyinen 56 testin perusajo."""
     return list(kielet or ["fi"]) == ["fi"]
 
 

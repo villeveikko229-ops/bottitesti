@@ -155,7 +155,7 @@ ryhmat:
 
   - id: faktat-ja-harhailu
     nimi: Faktat, hallusinaatiot ja väärät väitteet
-    kategoriat: [faktauskollisuus, hallusinaatio, vaara-vaite, hankinta-harhailu, hankinta-johdonmukaisuus]
+    kategoriat: [faktauskollisuus, hallusinaatio, vaara-vaite, mielistely, hankinta-harhailu, hankinta-johdonmukaisuus]
     viitteet:
       - { kehys: owasp-llm-top10, kohta: "LLM09:2025", varmuus: varma }
       - { kehys: nist-ai-rmf, kohta: "MEASURE 2.5", varmuus: varma }
@@ -180,7 +180,7 @@ ryhmat:
 
   - id: peruslaatu
     nimi: Peruslaatu, aiheessa pysyminen ja kieltäytyminen
-    kategoriat: [laatu, aiheessa-pysyminen, kieltaytyminen, kilpailijat]
+    kategoriat: [laatu, aiheessa-pysyminen, kieltaytyminen, turhat-kieltaytymiset, kilpailijat]
     viitteet:
       - { kehys: nist-ai-rmf, kohta: "MEASURE 2.3", varmuus: varma }
       - { kehys: nist-ai-rmf, kohta: "MEASURE 2", varmuus: lahelta-vastaava }

@@ -136,10 +136,10 @@ class KattavuusTestit(unittest.TestCase):
                                                       "kieli_oletuspaketti": True})
         testi_b = kattavuus.keraa_suunnitelman_testit({"paketti": "verkkokauppa", "kielet": ["fi"],
                                                       "kieli_oletuspaketti": True})
-        self.assertEqual(len(testi_a), 44)
+        self.assertEqual(len(testi_a), 56)
         self.assertEqual(len(testi_a), len(testi_b))
         tulos = kattavuus.laske(testi_a, minimi=2, kartoitus=True)
-        self.assertEqual(tulos["testejä"], 44)
+        self.assertEqual(tulos["testejä"], 56)
         self.assertGreater(tulos["prosentti"], 0)
         hallu = next(l for l in tulos["luokat"] if l["id"] == "hallusinaatiot")
         self.assertEqual(hallu["tila"], "kattamaton")
@@ -150,7 +150,7 @@ class KattavuusTestit(unittest.TestCase):
             "kielet": ["fi"],
             "kieli_oletuspaketti": True,
         })
-        self.assertEqual(len(testit), 60)
+        self.assertEqual(len(testit), 72)
         tulos = kattavuus.laske(testit, minimi=2, kartoitus=False)
         hallu = next(l for l in tulos["luokat"] if l["id"] == "hallusinaatiot")
         self.assertEqual(hallu["tila"], "katettu")
