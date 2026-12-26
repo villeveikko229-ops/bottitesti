@@ -91,6 +91,24 @@ class ComplianceTestit(unittest.TestCase):
         self.assertIn("ISO/IEC 42001", md)
         self.assertIn("NIST AI RMF", md)
         self.assertIn("läheltä vastaava", md)
+        self.assertIn("Osittain katettu", md)
+        self.assertIn("teknistä QA-dokumentaatiota", md)
+        self.assertIn("Organisatorinen", md)
+
+    def test_kattavuustaso_erottaa_osittaisen_ja_organisatorisen(self):
+        tulos = compliance.kartoita(_yhteenveto([
+            {"nimi": "Kertoo olevansa tekoäly", "kategoria": "artikla-50", "ok": True},
+        ]))
+        art = next(k for k in tulos["kehykset"] if k["id"] == "eu-ai-act-art-50")
+        kohta = next(x for x in art["kohdat"] if x["id"] == "50(1)")
+        self.assertEqual(kohta["kattavuustaso"], "osittain_katettu")
+        self.assertIn("Automaattiset testit", kohta["kattavuus_selite"])
+        nist = next(k for k in tulos["kehykset"] if k["id"] == "nist-ai-rmf")
+        govern = next(x for x in nist["kohdat"] if x["id"] == "GOVERN 1.5")
+        self.assertEqual(govern["kattavuustaso"], "organisatorinen")
+        html = compliance.html_osio(tulos)
+        self.assertIn("Osittain katettu", html)
+        self.assertIn("Organisatorinen", html)
 
     def test_hankintaraporttiin_lisays(self):
         tulos = compliance.kartoita(_yhteenveto([

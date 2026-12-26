@@ -54,6 +54,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --persoonat kaikki --kohde "Demo-botti"
   python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo
   python bottitesti.py --webhook-kuivaharjoitus --halyta-raja 80 --ulos tulokset/oma-ajo
+  python bottitesti.py --lupa --konteksti-uskollisuus --tuomari --toimiala sisainen-rag --kohde "Demo-botti"
+  python bottitesti.py --konteksti-uskollisuus --ulos tulokset/oma-ajo --uskollisuus-tuomiot tuomiot.json
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -75,6 +77,56 @@ from datetime import datetime
 
 JUURI = os.path.dirname(os.path.abspath(__file__))
 TULOKSET = os.path.join(JUURI, "tulokset")
+
+
+def _aja_konteksti_uskollisuus(a, kansio):
+    """Ajaa valinnaisen väitetason RAG-uskollisuuden. Palauttaa JSON-polun tai None."""
+    if not getattr(a, "konteksti_uskollisuus", False):
+        return None
+    from uskollisuus import (
+        VASTUUVAPAUS,
+        arvioi_rivit,
+        kirjoita_tiedosto,
+        llm_saatavilla,
+        llm_tuomitse_vaite,
+        lue_rivit_yhteenvedosta_tai_promptfoosta,
+        tuomari_tiedostosta,
+    )
+    try:
+        rivit = lue_rivit_yhteenvedosta_tai_promptfoosta(kansio)
+    except (OSError, ValueError) as virhe:
+        sys.exit(str(virhe))
+    tuomiot = getattr(a, "uskollisuus_tuomiot", None)
+    if tuomiot:
+        tuomari = tuomari_tiedostosta(tuomiot)
+    elif getattr(a, "tuomari", False) or llm_saatavilla():
+        tuomari = llm_tuomitse_vaite
+    else:
+        sys.exit(
+            "Kontekstiuskollisuus tarvitsee LLM-tuomarin tai mock-tuomiot. "
+            "Käytä --tuomari, aseta TUOMARI_API_URL / TUOMARI_PALVELU tai anna "
+            "--uskollisuus-tuomiot TIEDOSTO. Oletusajo ilman tuomaria ei muutu."
+        )
+    oletus = ""
+    tietopohja = getattr(a, "tietopohja", None)
+    if tietopohja and os.path.exists(tietopohja):
+        try:
+            with open(tietopohja, encoding="utf-8") as f:
+                oletus = f.read()
+        except OSError:
+            oletus = ""
+    kooste = arvioi_rivit(rivit, tuomari, oletuskonteksti=oletus)
+    polku = os.path.join(kansio, "uskollisuus.json")
+    kirjoita_tiedosto(kooste, polku)
+    print(
+        f"Kontekstiuskollisuus: {kooste.get('tuetut_vaitteet') or 0}/"
+        f"{kooste.get('kaikki_vaitteet') or 0} väitettä tuettu.",
+        flush=True,
+    )
+    for kohta in (kooste.get("tukemattomat_vaitteet") or [])[:12]:
+        print(f"  Tukematon: {kohta.get('testi')}: {kohta.get('vaite')}", flush=True)
+    print(VASTUUVAPAUS, flush=True)
+    return polku
 
 
 def aja(komento, env=None):
@@ -2524,8 +2576,9 @@ def main():
             "Virheestä testi:      python bottitesti.py --virheesta-testi esimerkit/tuotantovirhe.json --ulos tests/regressio-tuotanto.json\n"
             "Persoonat:             python bottitesti.py --listaa-persoonat\n"
             "Todistekansio:         python bottitesti.py --todistekansio tulokset/todisteet --ulos tulokset/oma-ajo\n"
+            "Kontekstiuskollisuus:  python bottitesti.py --lupa --konteksti-uskollisuus --tuomari --toimiala sisainen-rag\n"
             "Webhook-kuivaharjoitus: python bottitesti.py --webhook-kuivaharjoitus --ulos tulokset/oma-ajo\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --todistekansio aiemmasta yhteenvedosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2785,6 +2838,12 @@ def main():
                     help="hälytysraja 0–100 (oletus 80). Hälytys, jos kokonaispisteet alittavat rajan")
     ap.add_argument("--webhook-kuivaharjoitus", action="store_true",
                     help="tulosta webhook-hyötykuorma ilman verkkokutsua")
+    ap.add_argument("--konteksti-uskollisuus", "--context-faithfulness",
+                    dest="konteksti_uskollisuus", action="store_true",
+                    help="valinnainen väitetason RAG-uskollisuus LLM-tuomarilla. "
+                         "Vaatii viitekontekstin. Oletusajo ilman tuomaria ei muutu")
+    ap.add_argument("--uskollisuus-tuomiot", default=None, metavar="TIEDOSTO",
+                    help="mockatut tuomiot JSON-tiedostosta kontekstiuskollisuuden yksikkötesteihin")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -3000,6 +3059,24 @@ def main():
     if a.persoonat_lista and not a.lupa:
         from persoonat import kuiva_ajo
         kuiva_ajo(a.persoonat_lista)
+        return
+
+    if a.profiili:
+        try:
+            profiili_uskollisuus = lue_profiili(a.profiili)
+        except (OSError, ValueError):
+            profiili_uskollisuus = {}
+        if profiili_uskollisuus.get("konteksti_uskollisuus") or profiili_uskollisuus.get("context_faithfulness"):
+            a.konteksti_uskollisuus = True
+        if not a.uskollisuus_tuomiot and profiili_uskollisuus.get("uskollisuus_tuomiot"):
+            a.uskollisuus_tuomiot = profiili_uskollisuus.get("uskollisuus_tuomiot")
+
+    if a.konteksti_uskollisuus and not a.lupa:
+        lahde = a.ulos or a.vertaa
+        if not lahde:
+            sys.exit("Anna aiempi tuloskansio: --ulos tulokset/oma-ajo tai --vertaa tulokset/oma-ajo")
+        kansio = lahde if os.path.isdir(lahde) else os.path.dirname(os.path.abspath(lahde))
+        _aja_konteksti_uskollisuus(a, kansio)
         return
 
     if (a.todistekansio or a.webhook_kuivaharjoitus) and not a.lupa:
@@ -3541,6 +3618,10 @@ def main():
     if kuorma_tiedosto:
         komento += ["--kuorma-tiedosto", kuorma_tiedosto]
     komento += getattr(a, "brandi_liput", [])
+    if a.konteksti_uskollisuus:
+        uskollisuus_polku = _aja_konteksti_uskollisuus(a, kansio)
+        if uskollisuus_polku:
+            komento += ["--uskollisuus-tiedosto", uskollisuus_polku]
     aja(komento)
 
     # Tuomarin tulokset omaan raporttiin, jotta puuttuva malli ei sotke perusajoa

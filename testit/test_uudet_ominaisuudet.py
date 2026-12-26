@@ -205,6 +205,11 @@ class TodistekansioTestit(unittest.TestCase):
         self.assertIn("DORA", html)
         self.assertIn("ISO/IEC 42001", html)
         self.assertIn("ei ole oikeudellista neuvontaa", html.lower())
+        self.assertIn("Osittain katettu", html)
+        self.assertIn("teknistä QA-dokumentaatiota", html)
+        act = next(k for k in tulos["kehykset"] if k["id"] == "eu-ai-act")
+        self.assertEqual(act["kohdat"][0]["kattavuustaso"], "osittain_katettu")
+        self.assertTrue(act["kohdat"][0]["kattavuus_selite"])
 
     def test_liite_iii_soveltuu_terveydenhuoltoon(self):
         data = _yhteenveto()

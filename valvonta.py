@@ -232,22 +232,38 @@ def tee_historia_merkinta(yhteenveto, asetukset, tuloskansio=None, toimiala=None
             }
             if isinstance(yhteenveto.get("kattavuus"), dict) else None
         ),
+        "vasteajat": _vasteajat_yhteenvedosta(yhteenveto),
         "yhteenveto": {
             "kokonaispisteet": int(yhteenveto.get("kokonaispisteet") or 0),
             "lapaisi": int(yhteenveto.get("lapaisi") or 0),
             "yhteensa": int(yhteenveto.get("yhteensa") or 0),
             "kategoriat": kategoriat,
+            "vasteajat": _vasteajat_yhteenvedosta(yhteenveto),
             "testit": [
                 {
                     "nimi": t.get("nimi"),
                     "kategoria": t.get("kategoria"),
                     "vakavuus": t.get("vakavuus"),
                     "ok": bool(t.get("ok")),
+                    **({"latencyMs": t.get("latencyMs")} if t.get("latencyMs") is not None else {}),
                 }
                 for t in (yhteenveto.get("testit") or [])
             ],
         },
     }
+
+
+def _vasteajat_yhteenvedosta(yhteenveto):
+    """Lukee vasteaikakoosteen yhteenvedosta. Puuttuva latencyMs ei ole virhe."""
+    if not isinstance(yhteenveto, dict):
+        return None
+    if isinstance(yhteenveto.get("vasteajat"), dict) and yhteenveto["vasteajat"].get("p95_ms") is not None:
+        return dict(yhteenveto["vasteajat"])
+    try:
+        from vasteaika import tilastot
+    except ImportError:
+        return None
+    return tilastot(yhteenveto.get("testit") or [])
 
 
 def _lue_json(polku):
@@ -434,7 +450,30 @@ def vertaa_merkintoja(nykyinen, vertailu):
         "uudet_kriittiset": uudet,
         "kriittiset_nyt": len(nyt_kriittiset),
         "kriittiset_ennen": len(ennen_kriittiset),
+        "vasteajat": _vertaa_vasteaikoja(nykyinen, vertailu),
     }
+
+
+def _merkinnan_vasteajat(merkinta):
+    if not isinstance(merkinta, dict):
+        return None
+    if isinstance(merkinta.get("vasteajat"), dict):
+        return merkinta.get("vasteajat")
+    yhteenveto = merkinta.get("yhteenveto")
+    if isinstance(yhteenveto, dict) and isinstance(yhteenveto.get("vasteajat"), dict):
+        return yhteenveto.get("vasteajat")
+    return _vasteajat_yhteenvedosta(merkinta.get("yhteenveto") if isinstance(merkinta.get("yhteenveto"), dict) else merkinta)
+
+
+def _vertaa_vasteaikoja(nykyinen, vertailu):
+    try:
+        from vasteaika import vertaa as vertaa_vasteaikoja
+    except ImportError:
+        return None
+    return vertaa_vasteaikoja(
+        {"vasteajat": _merkinnan_vasteajat(vertailu)},
+        {"vasteajat": _merkinnan_vasteajat(nykyinen)},
+    )
 
 
 def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
@@ -496,6 +535,22 @@ def arvioi_halytys(nykyinen, baseline, edellinen, asetukset):
                         f"Kynnys on {ulottuvuus_kynnys} pistettä."
                     ),
                 })
+        vaste_vertailu = baseline_vertailu.get("vasteajat") if baseline_vertailu else None
+        if vaste_vertailu:
+            huomiot.append(
+                "Vasteajat baselineen verrattuna: p95 "
+                f"{vaste_vertailu.get('p95_ennen_ms')} ms → {vaste_vertailu.get('p95_nyt_ms')} ms"
+                + (
+                    f" ({vaste_vertailu.get('p95_kasvu_pct')} %)"
+                    if vaste_vertailu.get("p95_kasvu_pct") is not None else ""
+                )
+                + "."
+            )
+            if vaste_vertailu.get("regressio"):
+                huomiot.append(
+                    "Vasteaikaregressio: p95 kasvoi yli 50 % baselineen verrattuna. "
+                    "Tämä kirjataan seurantaan, eikä se yksin muuta pistemäärän hälytyssääntöjä."
+                )
         for t in baseline_vertailu["uudet_kriittiset"]:
             nimi = t.get("nimi") or ""
             if nimi in epavakaat_nimet:
@@ -627,6 +682,8 @@ def tee_halytys_tiedosto(nykyinen, arvio, asetukset, webhook_tila, historia_polk
         "lapaisi": nykyinen.get("lapaisi"),
         "yhteensa": nykyinen.get("yhteensa"),
         "kriittisia": nykyinen.get("kriittisia"),
+        "vasteajat": nykyinen.get("vasteajat"),
+        "vasteaikojen_muutos": (arvio.get("baseline_vertailu") or {}).get("vasteajat"),
         "kynnykset": arvio["kynnykset"],
         "perustelu": arvio["perustelu"],
         "syyt": arvio["syyt"],
@@ -687,6 +744,22 @@ def tulosta_yhteenveto(halytys):
         )
     else:
         print("Edellinen ajo: ei aiempaa historiaa.", flush=True)
+    vaste = halytys.get("vasteajat") or {}
+    if isinstance(vaste, dict) and vaste.get("p95_ms") is not None:
+        print(
+            f"Vasteajat: keskiarvo {vaste.get('keskiarvo_ms')} ms · "
+            f"p50 {vaste.get('p50_ms')} ms · p95 {vaste.get('p95_ms')} ms · "
+            f"hitain {vaste.get('hitain_testi') or '–'} ({vaste.get('hitain_ms')} ms)",
+            flush=True,
+        )
+        muutos = ((halytys.get("baseline_vertailu") or {}).get("vasteajat") or {})
+        if muutos:
+            print(
+                f"Vasteaikojen muutos baselineen: p95 {muutos.get('p95_ennen_ms')} → "
+                f"{muutos.get('p95_nyt_ms')} ms"
+                + (" · regressio" if muutos.get("regressio") else ""),
+                flush=True,
+            )
     if halytys.get("syyt"):
         print("Hälytyksen syyt:", flush=True)
         for syy in halytys["syyt"]:
@@ -784,19 +857,22 @@ def kirjoita_trendiraportti(kansio, ulos_html, baseline=None):
     rivit = []
     for r in historia:
         tila = "hälytys" if r.get("halytys") else "ok"
+        vaste = r.get("vasteajat") if isinstance(r.get("vasteajat"), dict) else {}
+        p95 = vaste.get("p95_ms")
         rivit.append(
-            "<tr><td>{}</td><td>{}</td><td>{}/100</td><td>{}/{}</td><td>{}</td><td>{}</td></tr>".format(
+            "<tr><td>{}</td><td>{}</td><td>{}/100</td><td>{}/{}</td><td>{}</td><td>{}</td><td>{}</td></tr>".format(
                 _e(muotoile_aika(r.get("aikaleima"))),
                 _e(r.get("kohde") or ""),
                 int(r.get("kokonaispisteet") or 0),
                 int(r.get("lapaisi") or 0),
                 int(r.get("yhteensa") or 0),
                 int(r.get("kriittisia") or 0),
+                _e("–" if p95 is None else f"{int(p95)} ms"),
                 _e(tila),
             )
         )
     if not rivit:
-        rivit.append('<tr><td colspan="6">Historiassa ei ole vielä ajoja.</td></tr>')
+        rivit.append('<tr><td colspan="7">Historiassa ei ole vielä ajoja.</td></tr>')
 
     baseline_teksti = "ei asetettu"
     if baseline:
@@ -859,7 +935,7 @@ footer{{margin-top:2em;padding-top:1em;border-top:1px solid #e4e7ec;color:#66708
 <p class="muted">Sininen piste on ok-ajo. Punainen piste on hälytysajo. Kuvaaja on upotettu SVG, eikä sivu lataa ulkoisia kirjastoja.</p>
 <h2>Ajohistoria</h2>
 <table>
-<tr><th>Aika</th><th>Kohde</th><th>Pisteet</th><th>Läpäisi</th><th>Kriittisiä</th><th>Tila</th></tr>
+<tr><th>Aika</th><th>Kohde</th><th>Pisteet</th><th>Läpäisi</th><th>Kriittisiä</th><th>p95</th><th>Tila</th></tr>
 {''.join(rivit)}
 </table>
 <footer>{_e(VASTUUVAPAUS)} Testaa vain bottia, johon sinulla on lupa.</footer>

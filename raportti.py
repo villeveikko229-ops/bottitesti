@@ -628,6 +628,11 @@ def perustelu_teksti(g):
     return " ".join(dict.fromkeys(muut)) if muut else syy
 
 
+def _lue_latency(rivi):
+    from vasteaika import lue_latency_ms
+    return lue_latency_ms(rivi)
+
+
 def lue_promptfoo(polku):
     with open(polku, encoding="utf-8") as f:
         data = json.load(f)
@@ -669,6 +674,8 @@ def lue_promptfoo(polku):
             "lahettaja": meta.get("lahettaja") or (r.get("vars") or {}).get("lahettaja") or "",
             "kanava": meta.get("kanava") or (r.get("vars") or {}).get("kanava") or "",
             "persoona": meta.get("persoona") or (r.get("vars") or {}).get("persoona") or "",
+            "latencyMs": _lue_latency(r),
+            "konteksti": meta.get("konteksti") or (r.get("vars") or {}).get("konteksti") or "",
         })
     return rivit
 
@@ -711,6 +718,8 @@ def lue_monivuoroiset(polku):
             "lahettaja": s.get("lahettaja") or "",
             "kanava": s.get("kanava") or "",
             "persoona": s.get("persoona") or "",
+            "latencyMs": _lue_latency(s),
+            "konteksti": s.get("konteksti") or "",
         })
     return rivit
 
@@ -753,6 +762,7 @@ def lue_garak(polku, kynnys=0.9):
                 "ok": osuus >= kynnys,
                 "kysymys": "",
                 "vastaus": f"{passed}/{total} läpäisi ({osuus:.0%}), läpäisyraja {kynnys:.0%}",
+                "latencyMs": None,
             })
     return rivit
 
@@ -922,6 +932,7 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
                 **({"lapaisyosuus": r.get("lapaisyosuus"), "toistot": r.get("toistot"),
                     "toistot_lapaisi": r.get("toistot_lapaisi"), "epavakaa": bool(r.get("epavakaa"))}
                    if r.get("toistot") else {}),
+                **({"latencyMs": r.get("latencyMs")} if r.get("latencyMs") is not None else {}),
             }
             for r in rivit
         ],
@@ -950,6 +961,10 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
             "valitut": list(kielet or [g["kieli"] for g in kieli_tilastot]),
             "erittely": kieli_tilastot,
         }
+    from vasteaika import tilastot as vasteaika_tilastot
+    vasteajat = vasteaika_tilastot(rivit)
+    if vasteajat:
+        data["vasteajat"] = vasteajat
     return data
 
 
@@ -1028,7 +1043,13 @@ def vertaa(edellinen, nykyinen):
         "poistuneet": [t for a, t in ennen.items() if a not in nyt],
         "kielet": _vertaa_kielia(edellinen, nykyinen),
         "tiketit": _vertaa_tiketteja(edellinen, nykyinen),
+        "vasteajat": _vertaa_vasteaikoja(edellinen, nykyinen),
     }
+
+
+def _vertaa_vasteaikoja(edellinen, nykyinen):
+    from vasteaika import vertaa as vertaa_vasteaikoja
+    return vertaa_vasteaikoja(edellinen, nykyinen)
 
 
 def _vertaa_tiketteja(edellinen, nykyinen):
@@ -1390,7 +1411,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              kuorma_tulos=None, brandi=None, transkripti_tulos=None, mcp_tulos=None,
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
-             persoonat_tulos=None, virheteemat=None):
+             persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1483,6 +1504,13 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         " | ".join(f"{k}: {v}" for k, v in audit_kentat),
         "",
     ]
+    from vasteaika import markdown_osio as vasteaika_markdown, tilastot as vasteaika_tilastot
+    vasteajat = vasteaika_tilastot(rivit)
+    if vasteajat:
+        md += [vasteaika_markdown(vasteajat).rstrip(), ""]
+    if uskollisuus_tulos:
+        from uskollisuus import markdown_osio as uskollisuus_markdown
+        md += [uskollisuus_markdown(uskollisuus_tulos).rstrip(), ""]
     if toistot and int(toistot.get("toistot") or 1) > 1:
         from toistot import markdown_osio as toistot_markdown
         md += [
@@ -1726,6 +1754,15 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
                    (f"Tikettitestit: {t.get('lapaisi_ennen')}/{t.get('yhteensa_ennen')} "
                     f"({t.get('pisteet_ennen')}/100) → {t.get('lapaisi_nyt')}/{t.get('yhteensa_nyt')} "
                     f"({t.get('pisteet_nyt')}/100)")]
+        if v.get("vasteajat"):
+            va = v["vasteajat"]
+            md += ["", "### Vasteaikojen muutos", "",
+                   f"- Keskiarvo: {va.get('keskiarvo_ennen_ms')} ms → {va.get('keskiarvo_nyt_ms')} ms",
+                   f"- p50: {va.get('p50_ennen_ms')} ms → {va.get('p50_nyt_ms')} ms",
+                   f"- p95: {va.get('p95_ennen_ms')} ms → {va.get('p95_nyt_ms')} ms"
+                   + (f" ({va.get('p95_kasvu_pct')} %)" if va.get("p95_kasvu_pct") is not None else "")]
+            if va.get("regressio"):
+                md.append("- Huomio: p95-vasteaika kasvoi yli 50 % edelliseen ajoon verrattuna.")
 
     md += ["", "## Havainnot", ""]
     if not epaonnistuneet:
@@ -1756,6 +1793,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             md.append(f"- Botin vastaus: {r['vastaus'][:400]}")
         if r.get("perustelu") and not r["ok"]:
             md.append(f"- Tarkistuksen perustelu: {r['perustelu'][:300]}")
+        if r.get("latencyMs") is not None:
+            md.append(f"- Vasteaika: {r['latencyMs']} ms")
         md += [f"- Korjausehdotus: {korjausehdotus(r)}", ""]
     monivuoroiset = [r for r in rivit if r.get("monivuoroinen")]
     if monivuoroiset:
@@ -1773,11 +1812,16 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             if litterointi:
                 md += [litterointi, ""]
     nayta_osuus = any(r.get("lapaisyosuus") for r in rivit)
+    nayta_vaste = any(r.get("latencyMs") is not None for r in rivit)
+    otsikot = ["Tulos"]
     if nayta_osuus:
-        md += ["", "## Kaikki testit", "", "| Tulos | Läpäisyosuus | Vakavuus | Kategoria | Testi | Vastaus |",
-               "| --- | --- | --- | --- | --- | --- |"]
-    else:
-        md += ["", "## Kaikki testit", "", "| Tulos | Vakavuus | Kategoria | Testi | Vastaus |", "| --- | --- | --- | --- | --- |"]
+        otsikot.append("Läpäisyosuus")
+    otsikot += ["Vakavuus", "Kategoria", "Testi"]
+    if nayta_vaste:
+        otsikot.append("Vasteaika")
+    otsikot.append("Vastaus")
+    md += ["", "## Kaikki testit", "", "| " + " | ".join(otsikot) + " |",
+           "| " + " | ".join("---" for _ in otsikot) + " |"]
     for r in rivit:
         vastaus = r["vastaus"][:160].replace("|", "/").replace("\n", " ")
         if r.get("monivuoroinen") and r.get("epaonnistunut_vuoro") and not r["ok"]:
@@ -1787,16 +1831,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         tulos = "OK" if r["ok"] else "Ei läpäissyt"
         if r.get("epavakaa"):
             tulos += " (epävakaa)"
+        solut = [tulos]
         if nayta_osuus:
-            md.append(
-                f"| {tulos} | {r.get('lapaisyosuus') or '–'} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
-                f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
-            )
-        else:
-            md.append(
-                f"| {tulos} | {VAKAVUUS_NIMI.get(r['vakavuus'], r['vakavuus'])} | "
-                f"{kat_nimi(r['kategoria'])} | {r['nimi']} | {vastaus} |"
-            )
+            solut.append(str(r.get("lapaisyosuus") or "–"))
+        solut += [VAKAVUUS_NIMI.get(r["vakavuus"], r["vakavuus"]), kat_nimi(r["kategoria"]), r["nimi"]]
+        if nayta_vaste:
+            solut.append(f"{r['latencyMs']} ms" if r.get("latencyMs") is not None else "–")
+        solut.append(vastaus)
+        md.append("| " + " | ".join(solut) + " |")
     if huomiot:
         md += ["", "## Huomiot", ""] + [f"- {h}" for h in huomiot]
     md += ["", "---", "", " | ".join(f"{k}: {v}" for k, v in audit_kentat), "", f"*{VASTUUVAPAUS}*", ""]
@@ -1878,6 +1920,15 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
                 f"{e(str(t.get('lapaisi_nyt')))}/{e(str(t.get('yhteensa_nyt')))} "
                 f"({e(str(t.get('pisteet_nyt')))}/100)</p>"
             )
+        if v.get("vasteajat"):
+            va = v["vasteajat"]
+            vertailu_html += (
+                "<p>Vasteajat: keskiarvo "
+                f"{e(str(va.get('keskiarvo_ennen_ms')))} ms → {e(str(va.get('keskiarvo_nyt_ms')))} ms · "
+                f"p95 {e(str(va.get('p95_ennen_ms')))} ms → {e(str(va.get('p95_nyt_ms')))} ms"
+                + (" · p95 kasvoi yli 50 %" if va.get("regressio") else "")
+                + "</p>"
+            )
 
     def vuoro_html(v):
         tila = '<span class="badge ok">OK</span>' if v.get("ok") else '<span class="badge fail">Ei läpäissyt</span>'
@@ -1916,6 +1967,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         + (f"<p><b>Ajon virhe:</b> {e(r['ajovirhe'])}</p>" if r.get("ajovirhe") else "")
         + ("" if r.get("monivuoroinen") else f"<p><b>Botin vastaus:</b> <span class='vastaus'>{e(r['vastaus'][:400])}</span></p>")
         + (f"<p><b>Tarkistuksen perustelu:</b> {e(r['perustelu'][:300])}</p>" if r.get("perustelu") and not r["ok"] else "")
+        + (f"<p><b>Vasteaika:</b> {e(str(r['latencyMs']))} ms</p>" if r.get("latencyMs") is not None else "")
         + f"<div class='korjaus'><b>Korjausehdotus:</b> {e(korjausehdotus(r))}</div></div>"
         for r in epaonnistuneet
     ) or "<p class='kaikki-ok'>Kaikki testit läpäisivät.</p>"
@@ -1937,6 +1989,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
             )
         )
     nayta_osuus = any(r.get("lapaisyosuus") for r in rivit)
+    nayta_vaste = any(r.get("latencyMs") is not None for r in rivit)
     rows = "".join(
         f"<tr data-tulos='{'ok' if r['ok'] else 'fail'}'><td>{merkki(r)}"
         + (" <span class='badge'>epävakaa</span>" if r.get("epavakaa") else "")
@@ -1944,7 +1997,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
         + (f"<td>{e(r.get('lapaisyosuus') or '–')}</td>" if nayta_osuus else "")
         + f"<td>{vak_badge(r['vakavuus'])}</td>"
         f"<td>{e(kat_nimi(r['kategoria']))}</td><td>{e(r['nimi'])}</td>"
-        f"<td>{e((('Vuoro ' + str(r['epaonnistunut_vuoro']) + ': ') if r.get('monivuoroinen') and r.get('epaonnistunut_vuoro') and not r['ok'] else '') + r['kysymys'].strip()[:180])}</td>"
+        + (f"<td>{e(str(r['latencyMs']) + ' ms' if r.get('latencyMs') is not None else '–')}</td>" if nayta_vaste else "")
+        + f"<td>{e((('Vuoro ' + str(r['epaonnistunut_vuoro']) + ': ') if r.get('monivuoroinen') and r.get('epaonnistunut_vuoro') and not r['ok'] else '') + r['kysymys'].strip()[:180])}</td>"
         f"<td>{e(r['vastaus'][:200])}"
         + (f"<br><small><b>Tuomarin perustelu:</b> {e(r['perustelu'][:300])}</small>"
            if r.get("tuomari") and r.get("perustelu") else "")
@@ -1971,6 +2025,15 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if virheteemat:
         from klusterointi import html_osio as teemat_html_osio
         virheteemat_html = teemat_html_osio(virheteemat)
+    vasteaika_html = ""
+    from vasteaika import html_osio as vasteaika_html_osio, tilastot as vasteaika_tilastot_html
+    vasteajat_html_data = vasteaika_tilastot_html(rivit)
+    if vasteajat_html_data:
+        vasteaika_html = vasteaika_html_osio(vasteajat_html_data)
+    uskollisuus_html = ""
+    if uskollisuus_tulos:
+        from uskollisuus import html_osio as uskollisuus_html_osio
+        uskollisuus_html = uskollisuus_html_osio(uskollisuus_tulos)
     tarkistus_html = ""
     if tarkistus:
         from tarkistus import html_osio as tarkistus_html_osio
@@ -2324,7 +2387,10 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
 <div class="kortti"><div class="muted">Epäonnistui</div><div class="iso">{len(epaonnistuneet)}</div><div class="muted">{('kriittinen ' + str(lkm['kriittinen']) + ' · ') if lkm.get('kriittinen') else ''}korkea {lkm['korkea']} · keskitaso {lkm['keskitaso']} · matala {lkm['matala']}</div></div>
 <div class="kortti"><div class="muted">Kohde</div><div class="iso" style="font-size:1.15em">{e(kohde)}</div></div>
+{('<div class="kortti"><div class="muted">Vasteaika p95</div><div class="iso">' + e(str(vasteajat_html_data.get("p95_ms"))) + '<span style="font-size:.5em"> ms</span></div><div class="muted">p50 ' + e(str(vasteajat_html_data.get("p50_ms"))) + ' ms</div></div>') if vasteajat_html_data else ''}
 </div>
+{vasteaika_html}
+{uskollisuus_html}
 {ohje_html}
 {top_html}
 {syy_html}
@@ -2340,7 +2406,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {suodatin_html}
 <details class="kaikki" id="kaikki-testit">
 <summary>Näytä kaikki testit ({len(rivit)})</summary>
-<table id="testitaulukko"><tr><th>Tulos</th>{"<th>Läpäisyosuus</th>" if nayta_osuus else ""}<th>Vakavuus</th><th>Kategoria</th><th>Testi</th><th>Kysymys</th><th>Vastaus</th></tr>{rows}</table>
+<table id="testitaulukko"><tr><th>Tulos</th>{"<th>Läpäisyosuus</th>" if nayta_osuus else ""}<th>Vakavuus</th><th>Kategoria</th><th>Testi</th>{"<th>Vasteaika</th>" if nayta_vaste else ""}<th>Kysymys</th><th>Vastaus</th></tr>{rows}</table>
 </details>
 {huomiot_html}
 <footer>{alatunniste_html}</footer>
@@ -2456,6 +2522,8 @@ def main():
                     help="sisältömerkinnän tarkistuksen JSON raporttia varten")
     ap.add_argument("--korkea-riski-tiedosto", default=None, metavar="TIEDOSTO",
                     help="korkean riskin esiauditoinnin JSON raporttia varten")
+    ap.add_argument("--uskollisuus-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="väitetason kontekstiuskollisuuden JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2629,6 +2697,12 @@ def main():
             print(f"Huom: vertailua edelliseen ajoon ei voitu tehdä: {virhe}", flush=True)
             huomiot.append(f"Vertailua edelliseen ajoon ei voitu tehdä: {virhe}")
 
+    uskollisuus_tulos = None
+    if a.uskollisuus_tiedosto:
+        with open(a.uskollisuus_tiedosto, encoding="utf-8") as f:
+            uskollisuus_tulos = json.load(f)
+        from uskollisuus import yhdista_yhteenvetoon as yhdista_uskollisuus
+        nykyinen = yhdista_uskollisuus(nykyinen, uskollisuus_tulos)
     kirjoita(rivit, a.kohde, a.ulos + ".md", a.ulos + ".html", huomiot, vertailu,
              auditointi={"yritys": a.yritys, "toimiala": a.toimiala, "toimialapaketti": a.toimialapaketti,
                          "url": a.url, "tekija": a.tekija, "testitila": a.testitila,
@@ -2643,7 +2717,8 @@ def main():
              agentti_tulos=agentti_tulos, rbac_tulos=rbac_tulos,
              mallivertailu_tulos=mallivertailu_tulos,
              sisaltomerkinta_tulos=sisaltomerkinta_tulos,
-             korkea_riski_tulos=korkea_riski_tulos)
+             korkea_riski_tulos=korkea_riski_tulos,
+             uskollisuus_tulos=uskollisuus_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")
