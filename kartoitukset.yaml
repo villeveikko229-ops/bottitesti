@@ -8,6 +8,8 @@ vastuuvapaus: >-
   Kartoitus näyttää, mihin viitekehysten kohtiin Bottitestin tekniset testit
   liittyvät ja miten ne läpäisivät tässä ajossa. Se ei väitä vaatimustenmukaisuutta
   eikä korvaa organisaation omaa arviota, auditointia tai oikeudellista neuvontaa.
+  Bottitesti tuottaa teknistä QA-dokumentaatiota. Se ei ole oikeudellista,
+  lääketieteellistä, MDR-sertifiointi- eikä rahoitusneuvontaa.
 
 kehykset:
   - id: eu-ai-act-art-50

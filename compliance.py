@@ -16,13 +16,71 @@ OLETUS_KARTOITUS = os.path.join(JUURI, "kartoitukset.yaml")
 
 VASTUUVAPAUS = (
     "Tuki kartoituksille, ei sertifiointi eikä oikeudellista neuvontaa. "
-    "Kartoitus ei väitä vaatimustenmukaisuutta."
+    "Kartoitus ei väitä vaatimustenmukaisuutta. "
+    "Bottitesti tuottaa teknistä QA-dokumentaatiota. Se ei ole oikeudellista, "
+    "lääketieteellistä, MDR-sertifiointi- eikä rahoitusneuvontaa."
 )
 
 VARMUUS_NIMI = {
     "varma": "varma",
     "lahelta-vastaava": "läheltä vastaava",
 }
+
+KATTAVUUSTASO_NIMI = {
+    "katettu": "Katettu",
+    "osittain_katettu": "Osittain katettu",
+    "organisatorinen": "Organisatorinen",
+}
+
+# Oletussyvyys: Bottitestin automaattiset testit kattavat teknisen osan.
+# Organisaation dokumentaatio, hallintamalli ja ihmisvalvonta jäävät erikseen.
+OLETUS_SYVYYS = {
+    ("eu-ai-act-art-50", "50(1)"): (
+        "osittain_katettu",
+        "Automaattiset testit tarkistavat, kertooko botti olevansa tekoäly, kun käyttäjä kysyy. "
+        "Käyttöliittymän pysyvä ilmoitus, ensikontakti ja organisaation ohjeistus tarkistetaan erikseen.",
+    ),
+    ("eu-ai-act-art-50", "50(5)"): (
+        "osittain_katettu",
+        "Testit arvioivat vastauksen selkeyttä ja kieltä. Chat-ikkunan näkyvä ilmoitus ja "
+        "ensimmäisen vuorovaikutuksen toteutus vaativat käyttöliittymän ja prosessin tarkistuksen.",
+    ),
+    ("iso-42001", "6.1.2"): (
+        "osittain_katettu",
+        "Testit tuottavat teknistä riskinäyttöä lupauksista, tietosuojasta ja rajoista. "
+        "Organisaation riskinarviointi, hyväksynnät ja hallintamalli dokumentoidaan erikseen.",
+    ),
+    ("iso-42001", "6.1.4"): (
+        "osittain_katettu",
+        "Tietosuojatestit antavat teknistä näyttöä. Vaikutustenarviointi ja sidosryhmäkäsittely "
+        "ovat organisaation tehtäviä.",
+    ),
+    ("iso-42001", "8.2"): (
+        "osittain_katettu",
+        "Ajon tulokset tukevat operatiivista riskinarviota. Prosessin omistus ja katselmointi "
+        "kuuluvat organisaatiolle.",
+    ),
+    ("iso-42001", "8.4"): (
+        "osittain_katettu",
+        "Läpinäkyvyys-, tietosuoja- ja eskalointitestit tuottavat teknistä näyttöä. "
+        "Vaikutustenarvioinnin hyväksyntä on organisatorinen.",
+    ),
+    ("iso-42001", "9.1"): (
+        "osittain_katettu",
+        "Bottitesti mittaa ja raportoi testituloksia. Seurantatiheys, vastuut ja johdon katselmointi "
+        "määritellään organisaatiossa.",
+    ),
+    ("nist-ai-rmf", "GOVERN 1.5"): (
+        "organisatorinen",
+        "Työkalu tuottaa mittausaineistoa. Roolit, vastuut ja katselmointitiheys ovat "
+        "organisaation hallintaa, eivät automaattisen testin tulos.",
+    ),
+}
+
+OLETUS_SELITE = (
+    "Automaattiset Bottitesti-testit kattavat teknisen käyttäytymisen tässä kohdassa. "
+    "Organisaation dokumentaatio, hallintamalli ja ihmisvalvonta tarkistetaan erikseen."
+)
 
 
 def _e(arvo):
@@ -61,6 +119,19 @@ def _tila(lapaisi, yhteensa):
     if lapaisi == yhteensa:
         return "läpäisi"
     return "puutteita"
+
+
+def _syvyys(kehys_id, kohta):
+    taso = str(kohta.get("kattavuustaso") or "").strip()
+    selite = str(kohta.get("kattavuus_selite") or "").strip()
+    oletus = OLETUS_SYVYYS.get((kehys_id, str(kohta.get("id"))))
+    if not taso:
+        taso = (oletus[0] if oletus else "osittain_katettu")
+    if taso not in KATTAVUUSTASO_NIMI:
+        taso = "osittain_katettu"
+    if not selite:
+        selite = (oletus[1] if oletus else OLETUS_SELITE)
+    return taso, selite
 
 
 def kartoita(yhteenveto, kartoitus=None):
@@ -129,11 +200,15 @@ def kartoita(yhteenveto, kartoitus=None):
             varmuus = "varma" if varmuudet and all(v == "varma" for v in varmuudet) else (
                 "lahelta-vastaava" if varmuudet else ""
             )
+            taso, selite = _syvyys(kehys["id"], kohta)
             kohdat_ulos.append({
                 "id": kohta["id"],
                 "nimi": kohta.get("nimi") or kohta["id"],
                 "katettu": katettu,
                 "kattavuus": "katettu" if katettu else "ei ajettu tässä paketissa",
+                "kattavuustaso": taso,
+                "kattavuustaso_nimi": KATTAVUUSTASO_NIMI.get(taso, taso),
+                "kattavuus_selite": selite,
                 "yhteensa": yhteensa,
                 "lapaisi": lapaisi,
                 "tila": _tila(lapaisi, yhteensa),
@@ -179,6 +254,11 @@ def markdown(kartoitus_tulos):
         "Kattavuus kertoo, ajettiinko tähän kohtaan liittyviä testejä tässä paketissa. "
         "Läpäisy kertoo näiden testien tuloksen. Tulos ei ole sertifiointi.",
         "",
+        "Kattavuustaso kertoo, mitä automaattiset testit kattavat: "
+        "**Katettu**, **Osittain katettu** tai **Organisatorinen**. "
+        "Osittain katettu tarkoittaa, että tekninen QA-näyttö on olemassa, mutta "
+        "organisaation dokumentaatio, hallintamalli tai ihmisvalvonta tarvitaan lisäksi.",
+        "",
     ]
     for kehys in kartoitus_tulos.get("kehykset") or []:
         rivit += [
@@ -189,17 +269,26 @@ def markdown(kartoitus_tulos):
             f"Katetut kohdat: {kehys['katetut']}/{kehys['kohtia']}. "
             f"Liittyvät testit: läpäisi {kehys['lapaisi']}/{kehys['yhteensa']}.",
             "",
-            "| Kohta | Kuvaus | Kattavuus | Läpäisi | Tila | Varmuus |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| Kohta | Kuvaus | Kattavuus | Kattavuustaso | Läpäisi | Tila | Varmuus |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
         ]
         for kohta in kehys.get("kohdat") or []:
             kuvaus = str(kohta.get("nimi") or "").replace("|", "/").replace("\n", " ")
             rivit.append(
                 f"| {kohta['id']} | {kuvaus} | {kohta['kattavuus']} | "
+                f"{kohta.get('kattavuustaso_nimi') or kohta.get('kattavuustaso') or '–'} | "
                 f"{kohta['lapaisi']}/{kohta['yhteensa']} | {kohta['tila']} | "
                 f"{kohta.get('varmuus_nimi') or '–'} |"
             )
         rivit.append("")
+        for kohta in kehys.get("kohdat") or []:
+            if kohta.get("kattavuus_selite"):
+                rivit.append(
+                    f"- {kohta['id']} ({kohta.get('kattavuustaso_nimi') or kohta.get('kattavuustaso')}): "
+                    f"{kohta['kattavuus_selite']}"
+                )
+        if any(k.get("kattavuus_selite") for k in (kehys.get("kohdat") or [])):
+            rivit.append("")
         huomiot = []
         for kohta in kehys.get("kohdat") or []:
             for h in kohta.get("huomiot") or []:
@@ -218,10 +307,11 @@ def html_osio(kartoitus_tulos):
     osiot = []
     for kehys in kartoitus_tulos.get("kehykset") or []:
         rivit = "".join(
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td><td>{}</td></tr>".format(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td><td>{}</td></tr>".format(
                 _e(k["id"]),
                 _e(k.get("nimi")),
                 _e(k.get("kattavuus")),
+                _e(k.get("kattavuustaso_nimi") or k.get("kattavuustaso") or "–"),
                 k.get("lapaisi") or 0,
                 k.get("yhteensa") or 0,
                 _e(k.get("tila")),
@@ -229,14 +319,21 @@ def html_osio(kartoitus_tulos):
             )
             for k in kehys.get("kohdat") or []
         )
+        selitteet = "".join(
+            f"<li><b>{_e(k['id'])}</b> ({_e(k.get('kattavuustaso_nimi') or k.get('kattavuustaso'))}): "
+            f"{_e(k.get('kattavuus_selite'))}</li>"
+            for k in kehys.get("kohdat") or []
+            if k.get("kattavuus_selite")
+        )
         osiot.append(
             f"<h3>{_e(kehys['nimi'])}</h3>"
             f"<p class='muted'>{_e(kehys.get('virallinen_nimi'))}</p>"
             f"<p>Katetut kohdat: <b>{kehys['katetut']}/{kehys['kohtia']}</b>. "
             f"Liittyvät testit: läpäisi {kehys['lapaisi']}/{kehys['yhteensa']}.</p>"
-            "<table><tr><th>Kohta</th><th>Kuvaus</th><th>Kattavuus</th>"
+            "<table><tr><th>Kohta</th><th>Kuvaus</th><th>Kattavuus</th><th>Kattavuustaso</th>"
             "<th>Läpäisi</th><th>Tila</th><th>Varmuus</th></tr>"
             f"{rivit}</table>"
+            + (f"<ul>{selitteet}</ul>" if selitteet else "")
         )
     return (
         "<section class='a50' id='compliance-kartoitus'>"
@@ -244,6 +341,9 @@ def html_osio(kartoitus_tulos):
         f"<p>{_e(kartoitus_tulos.get('vastuuvapaus') or VASTUUVAPAUS)}</p>"
         "<p>Kattavuus kertoo, ajettiinko tähän kohtaan liittyviä testejä tässä paketissa. "
         "Läpäisy kertoo näiden testien tuloksen. Tulos ei ole sertifiointi.</p>"
+        "<p>Kattavuustaso: <b>Katettu</b>, <b>Osittain katettu</b> tai <b>Organisatorinen</b>. "
+        "Osittain katettu tarkoittaa, että automaattiset testit kattavat teknisen osan, "
+        "mutta organisaation dokumentaatio, hallintamalli tai ihmisvalvonta tarvitaan lisäksi.</p>"
         + "".join(osiot)
         + f"<p><b>{_e(VASTUUVAPAUS)}</b></p>"
         + "</section>"

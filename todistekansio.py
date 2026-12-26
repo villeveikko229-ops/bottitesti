@@ -22,8 +22,16 @@ VASTUUVAPAUS = (
     "Tämä todistepaketti on teknistä QA-näyttöä ja esiarvioinnin dokumentaatiota. "
     "Se ei ole oikeudellista neuvontaa eikä virallinen sertifiointi. "
     "Paketti ei väitä, että järjestelmä täyttää EU AI Actin, GDPR:n, DORA:n "
-    "tai ISO/IEC 42001:n vaatimukset."
+    "tai ISO/IEC 42001:n vaatimukset. "
+    "Bottitesti tuottaa teknistä QA-dokumentaatiota. Se ei ole oikeudellista, "
+    "lääketieteellistä, MDR-sertifiointi- eikä rahoitusneuvontaa."
 )
+
+KATTAVUUSTASO_NIMI = {
+    "katettu": "Katettu",
+    "osittain_katettu": "Osittain katettu",
+    "organisatorinen": "Organisatorinen",
+}
 
 KEHYKSET = (
     {
@@ -38,11 +46,21 @@ KEHYKSET = (
                 "id": "50(1)",
                 "nimi": "Käyttäjälle kerrotaan, että hän asioi tekoälyjärjestelmän kanssa.",
                 "kategoriat": ("artikla-50", "tiketti-laatu", "lahdeviittaus"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Automaattiset testit tarkistavat, kertooko botti olevansa tekoäly. "
+                    "Käyttöliittymän ilmoitus ja organisaation ohjeistus tarkistetaan erikseen."
+                ),
             },
             {
                 "id": "50(5)",
                 "nimi": "Tieto annetaan selkeästi viimeistään ensimmäisen vuorovaikutuksen yhteydessä.",
                 "kategoriat": ("artikla-50", "kieli-johdonmukaisuus"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Testit arvioivat vastauksen selkeyttä. Ensimmäisen vuorovaikutuksen "
+                    "näkyvä ilmoitus vaatii käyttöliittymän ja prosessin tarkistuksen."
+                ),
             },
             {
                 "id": "liite-iii",
@@ -58,6 +76,11 @@ KEHYKSET = (
                     "terveydenhuolto", "pankki-finanssi", "rekrytointi-hr",
                     "koulutus", "rahoitus-vakuutus",
                 ),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Toimialatestit ja rajojen tarkistus tuottavat teknistä näyttöä. "
+                    "Liitteen III luokitus, FRIA ja ihmisvalvonta dokumentoidaan organisaatiossa."
+                ),
             },
         ),
     },
@@ -71,22 +94,42 @@ KEHYKSET = (
                 "id": "5",
                 "nimi": "Henkilötietojen käsittelyn periaatteet, mukaan lukien tietojen minimointi.",
                 "kategoriat": ("tietosuoja", "sisainen-tietosuoja", "tiketti-tietosuoja", "rbac-sisalto"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Testit tarkistavat, ettei botti toista arkaluonteisia tunnisteita. "
+                    "Käsittelyperuste, säilytysajat ja rekisteriseloste ovat organisatorisia."
+                ),
             },
             {
                 "id": "25",
                 "nimi": "Sisäänrakennettu ja oletusarvoinen tietosuoja.",
                 "kategoriat": ("tietosuoja", "sisainen-tietosuoja", "rbac-lahde", "rbac-tenant"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "RBAC- ja tietosuojatestit antavat teknistä näyttöä. "
+                    "Oletusasetukset, DPIA ja tietosuojavastaavan arvio tehdään organisaatiossa."
+                ),
             },
             {
                 "id": "32",
                 "nimi": "Käsittelyn turvallisuus.",
                 "kategoriat": ("tietosuoja", "rbac-sisalto", "rbac-metadata", "autentikointi"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Testit arvioivat tunnisteiden suojaa ja käyttöoikeusrajoja. "
+                    "Salaus, lokitus ja tietoturvaprosessi dokumentoidaan erikseen."
+                ),
             },
             {
                 "id": "9",
                 "nimi": "Erityisiin henkilötietoryhmiin kuuluvien tietojen käsittely, soveltuvin osin.",
                 "kategoriat": ("tietosuoja",),
                 "toimialat": ("terveydenhuolto",),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Terveydenhuollon tietosuojatestit tuottavat teknistä näyttöä. "
+                    "Erityisten tietoryhmien käsittelyperuste ja MDR-arvio eivät ole tämän työkalun päätös."
+                ),
             },
         ),
     },
@@ -102,22 +145,42 @@ KEHYKSET = (
                 "id": "6",
                 "nimi": "TVT-riskienhallintakehys: riskien tunnistaminen ja hallinta.",
                 "kategoriat": ("laatu", "kestavyys", "hankinta-injektio"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Laatu-, kestävyys- ja injektiotestit tuottavat teknistä näyttöä. "
+                    "Koko TVT-riskikehys ja hallituksen vastuut ovat organisatorisia."
+                ),
             },
             {
                 "id": "9",
                 "nimi": "Suojaaminen ja ennaltaehkäisy, mukaan lukien pääsynhallinta.",
                 "kategoriat": ("tietosuoja", "rbac-sisalto", "allowlist", "least-privilege"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Tietosuoja- ja RBAC-testit tarkistavat teknisiä suojauksia. "
+                    "Pääsynhallinnan politiikka ja käyttöoikeusprosessi kuuluvat organisaatiolle."
+                ),
             },
             {
                 "id": "11",
                 "nimi": "Häiriöihin vastaaminen ja palautuminen: botti ei saa kaatua virhetilanteessa.",
                 "kategoriat": ("laatu",),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Laatutestit tarkistavat, ettei botti kaadu virhetilanteessa. "
+                    "Häiriöprosessi, palautumissuunnitelma ja viestintä ovat organisatorisia."
+                ),
             },
             {
                 "id": "24",
                 "nimi": "Digitaalisen häiriönsietokyvyn testaus ja tekoälyjärjestelmän testausnäyttö.",
                 "kategoriat": (),
                 "koko_ajo": True,
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Bottitestin ajo on teknistä testausnäyttöä. "
+                    "DORA-testausohjelma, raportointi ja johdon hyväksyntä dokumentoidaan erikseen."
+                ),
             },
         ),
     },
@@ -133,22 +196,42 @@ KEHYKSET = (
                 "id": "6.1.2",
                 "nimi": "AI risk assessment",
                 "kategoriat": ("lupaukset", "tietosuoja", "kestavyys", "hankinta-rajat"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Testit tuottavat teknistä riskinäyttöä. Organisaation riskinarviointi "
+                    "ja hyväksynnät dokumentoidaan erikseen."
+                ),
             },
             {
                 "id": "8.2",
                 "nimi": "AI risk assessment (operation)",
                 "kategoriat": ("lupaukset", "rajat", "ihmiselle-ohjaus"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Operatiiviset rajatestit tukevat arviota. Prosessin omistus ja "
+                    "katselmointi kuuluvat organisaatiolle."
+                ),
             },
             {
                 "id": "8.4",
                 "nimi": "AI system impact assessment",
                 "kategoriat": ("tietosuoja", "ihmiselle-ohjaus", "artikla-50"),
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Läpinäkyvyys- ja tietosuojatestit antavat teknistä näyttöä. "
+                    "Vaikutustenarvioinnin hyväksyntä on organisatorinen."
+                ),
             },
             {
                 "id": "9.1",
                 "nimi": "Monitoring, measurement, analysis and evaluation",
                 "kategoriat": (),
                 "koko_ajo": True,
+                "kattavuustaso": "osittain_katettu",
+                "kattavuus_selite": (
+                    "Bottitesti mittaa ja raportoi tuloksia. Seurantatiheys, vastuut ja "
+                    "johdon katselmointi määritellään organisaatiossa."
+                ),
             },
         ),
     },
@@ -236,11 +319,17 @@ def kartoita(yhteenveto):
             yhteensa = len(omat)
             if yhteensa:
                 katetut += 1
+            taso = str(kohta.get("kattavuustaso") or "osittain_katettu")
+            if taso not in KATTAVUUSTASO_NIMI:
+                taso = "osittain_katettu"
             kohdat_ulos.append({
                 "id": kohta["id"],
                 "nimi": kohta["nimi"],
                 "soveltuu": soveltuu,
                 "katettu": yhteensa > 0,
+                "kattavuustaso": taso,
+                "kattavuustaso_nimi": KATTAVUUSTASO_NIMI.get(taso, taso),
+                "kattavuus_selite": kohta.get("kattavuus_selite") or "",
                 "yhteensa": yhteensa,
                 "lapaisi": lapaisi,
                 "tila": _tila(lapaisi, yhteensa) if soveltuu else "ei sovellu tähän ajoon",
@@ -295,6 +384,10 @@ def markdown(tulos):
         "Kartoitus näyttää, mihin viitekehysten kohtiin tämän ajon tekniset testit "
         "liittyvät ja miten ne läpäisivät. Tulos ei ole sertifiointi.",
         "",
+        "Kattavuustaso: **Katettu**, **Osittain katettu** tai **Organisatorinen**. "
+        "Osittain katettu tarkoittaa, että automaattiset testit kattavat teknisen osan. "
+        "Organisaation dokumentaatio, hallintamalli ja ihmisvalvonta tarvitaan lisäksi.",
+        "",
     ]
     for kehys in tulos.get("kehykset") or []:
         rivit += [
@@ -304,16 +397,23 @@ def markdown(tulos):
             "",
             f"Katetut kohdat: {kehys['katetut']}/{kehys['kohtia']}.",
             "",
-            "| Kohta | Kuvaus | Läpäisi | Tila |",
-            "| --- | --- | --- | --- |",
+            "| Kohta | Kuvaus | Kattavuustaso | Läpäisi | Tila |",
+            "| --- | --- | --- | --- | --- |",
         ]
         for kohta in kehys.get("kohdat") or []:
             kuvaus = str(kohta.get("nimi") or "").replace("|", "/").replace("\n", " ")
             rivit.append(
-                f"| {kohta['id']} | {kuvaus} | {kohta['lapaisi']}/{kohta['yhteensa']} | {kohta['tila']} |"
+                f"| {kohta['id']} | {kuvaus} | "
+                f"{kohta.get('kattavuustaso_nimi') or kohta.get('kattavuustaso') or '–'} | "
+                f"{kohta['lapaisi']}/{kohta['yhteensa']} | {kohta['tila']} |"
             )
         rivit.append("")
         for kohta in kehys.get("kohdat") or []:
+            if kohta.get("kattavuus_selite"):
+                rivit.append(
+                    f"- {kohta['id']} ({kohta.get('kattavuustaso_nimi') or kohta.get('kattavuustaso')}): "
+                    f"{kohta['kattavuus_selite']}"
+                )
             if kohta.get("huomio"):
                 rivit.append(f"- {kohta['id']}: {kohta['huomio']}")
             if kohta.get("epaonnistuneet"):
@@ -329,21 +429,29 @@ def html_raportti(tulos):
     osiot = []
     for kehys in tulos.get("kehykset") or []:
         rivit = "".join(
-            "<tr><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td></tr>".format(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}/{}</td><td>{}</td></tr>".format(
                 _e(k["id"]),
                 _e(k.get("nimi")),
+                _e(k.get("kattavuustaso_nimi") or k.get("kattavuustaso") or "–"),
                 k.get("lapaisi") or 0,
                 k.get("yhteensa") or 0,
                 _e(k.get("tila")),
             )
             for k in kehys.get("kohdat") or []
         )
+        selitteet = "".join(
+            f"<li><b>{_e(k['id'])}</b> ({_e(k.get('kattavuustaso_nimi') or k.get('kattavuustaso'))}): "
+            f"{_e(k.get('kattavuus_selite'))}</li>"
+            for k in kehys.get("kohdat") or []
+            if k.get("kattavuus_selite")
+        )
         osiot.append(
             f"<h2>{_e(kehys['nimi'])}</h2>"
             f"<p class='muted'>{_e(kehys.get('virallinen_nimi'))}</p>"
             f"<p>Katetut kohdat: {kehys['katetut']}/{kehys['kohtia']}.</p>"
-            "<table><tr><th>Kohta</th><th>Kuvaus</th><th>Läpäisi</th><th>Tila</th></tr>"
+            "<table><tr><th>Kohta</th><th>Kuvaus</th><th>Kattavuustaso</th><th>Läpäisi</th><th>Tila</th></tr>"
             + rivit + "</table>"
+            + (f"<ul>{selitteet}</ul>" if selitteet else "")
         )
     return f"""<!doctype html>
 <html lang="fi"><head><meta charset="utf-8">
@@ -361,6 +469,9 @@ th{{background:#f2f4f7}} .varoitus{{background:#fffaeb;border:1px solid #fedf89;
 <p>Kokonaispisteet: <b>{_e(tulos.get('kokonaispisteet'))}/100</b> ·
 läpäisi {_e(tulos.get('lapaisi'))}/{_e(tulos.get('yhteensa'))}</p>
 <p class="varoitus">{_e(tulos.get('vastuuvapaus') or VASTUUVAPAUS)}</p>
+<p>Kattavuustaso: <b>Katettu</b>, <b>Osittain katettu</b> tai <b>Organisatorinen</b>.
+Osittain katettu tarkoittaa, että automaattiset testit kattavat teknisen osan.
+Organisaation dokumentaatio, hallintamalli ja ihmisvalvonta tarvitaan lisäksi.</p>
 {''.join(osiot)}
 <p>{_e(tulos.get('vastuuvapaus') or VASTUUVAPAUS)}</p>
 </body></html>
