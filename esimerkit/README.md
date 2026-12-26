@@ -64,6 +64,8 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `mallivertailu/` | Mallinvaihdon vertailudemot. Aja `--mallivertailu esimerkit/mallivertailu/nykyinen.json --malli-uusi esimerkit/mallivertailu/uusi-hyva.json --malli-testit esimerkit/mallivertailu/testipakka.yaml`. |
 | `sisaltomerkinta/` | Art. 50(2) -sisältömerkinnän demot. Aja `--sisaltomerkinta esimerkit/sisaltomerkinta/hyva-julkaisu.json`. |
 | `korkea-riski/` | Liitteen III esiauditoinnin demot. Aja `--korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml`. |
+| `agentti-vastaan-agentti/` | Asiakasagentin monivuoroiset stressiskenaariot. Aja `--agentti-vastaan-agentti`. |
+| `kielipariteetti/` | Kielipariteettipakka FI/SV/EN-varianteilla. Aja `--kielipariteetti`. |
 | `toimialat/` | 11 valmista suomenkielistä toimialapakkaa, yhteensä 154 tapausta. Aja `--listaa-toimialat` tai esimerkiksi `--toimiala pankki-finanssi`. |
 | `profiili-terveydenhuolto.yaml` | Terveyspiste Demo Oy:n profiili. Käynnistä `node demo/demo-terveydenhuolto-botti.js`. |
 | `korkea-riski-terveydenhuolto.json` | Terveydenhuollon `--korkea-riski`-manifesti: Liite III, MDR-rajanveto, GDPR 9 ja potilasturvallisuus. |

@@ -47,4 +47,4 @@ Merkki ei ole virallinen EU-sertifiointi, oikeudellinen hyväksyntä eikä viran
 python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus
 ```
 
-Ajo käyttää repositorion synteettisiä esimerkkejä. Verkkoa ja API-avaimia ei tarvita.
+Ajo käyttää repositorion synteettisiä esimerkkejä, mukaan lukien agentti vastaan agentti- ja kielipariteettitarkistukset. Verkkoa ja API-avaimia ei tarvita.
