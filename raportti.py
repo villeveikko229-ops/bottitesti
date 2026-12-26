@@ -1445,7 +1445,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
              sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None,
-             musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None):
+             musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
+             kilpailutusvertailu_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1615,6 +1616,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if saantelytutka_tulos:
         from saantelytutka import markdown_osio as saantelytutka_markdown
         md += [saantelytutka_markdown(saantelytutka_tulos).rstrip(), ""]
+    if kilpailutusvertailu_tulos:
+        from kilpailutusvertailu import markdown_osio as kilpailutusvertailu_markdown
+        md += [kilpailutusvertailu_markdown(kilpailutusvertailu_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -2158,6 +2162,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if saantelytutka_tulos:
         from saantelytutka import html_osio as saantelytutka_html_osio
         saantelytutka_html = saantelytutka_html_osio(saantelytutka_tulos)
+    kilpailutusvertailu_html = ""
+    if kilpailutusvertailu_tulos:
+        from kilpailutusvertailu import html_osio as kilpailutusvertailu_html_osio
+        kilpailutusvertailu_html = kilpailutusvertailu_html_osio(kilpailutusvertailu_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2464,6 +2472,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {musta_laatikko_html}
 {aikakone_html}
 {saantelytutka_html}
+{kilpailutusvertailu_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2618,6 +2627,8 @@ def main():
                     help="aikakoneen JSON raporttia varten")
     ap.add_argument("--saantelytutka-tiedosto", default=None, metavar="TIEDOSTO",
                     help="sääntelytutkan JSON raporttia varten")
+    ap.add_argument("--kilpailutusvertailu-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="kilpailutusvertailun JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2714,6 +2725,12 @@ def main():
             saantelytutka_tulos = json.load(f)
         if not rivit:
             rivit = list(saantelytutka_tulos.get("rivit") or [])
+    kilpailutusvertailu_tulos = None
+    if a.kilpailutusvertailu_tiedosto:
+        with open(a.kilpailutusvertailu_tiedosto, encoding="utf-8") as f:
+            kilpailutusvertailu_tulos = json.load(f)
+        if not rivit:
+            rivit = list(kilpailutusvertailu_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2854,7 +2871,8 @@ def main():
              kielipariteetti_tulos=kielipariteetti_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
-             saantelytutka_tulos=saantelytutka_tulos)
+             saantelytutka_tulos=saantelytutka_tulos,
+             kilpailutusvertailu_tulos=kilpailutusvertailu_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")

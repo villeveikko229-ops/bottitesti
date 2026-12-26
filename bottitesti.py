@@ -69,6 +69,7 @@ Esimerkkejä:
   python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json
   python bottitesti.py --lupa --replay esimerkit/aikakone/keskustelut.json --url http://localhost:3000/chat
   python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json
+  python bottitesti.py --kilpailutusvertailu esimerkit/kilpailutusvertailu/konfig.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -3058,6 +3059,56 @@ def _aja_aikakone(a):
         sys.exit(2)
 
 
+def _aja_kilpailutusvertailu(a):
+    """Vertaa 2–5 ehdokasta samoilla teknisillä hankintakriteereillä."""
+    from kilpailutusvertailu import (
+        OLETUS_KONFIG,
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        kirjoita_itsenaiset_raportit,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    lahde = a.kilpailutusvertailu or OLETUS_KONFIG
+    print(
+        "Kilpailutusvertailu: verrataan 2–5 ehdokasta samoilla teknisillä kriteereillä. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        tulos = aja_tarkistus(
+            lahde,
+            raportit=a.kilpailutus_raportit,
+            painot=a.kilpailutus_painot,
+            live=bool(a.lupa),
+            lupa=bool(a.lupa),
+            testipakka=a.kilpailutus_testit,
+            kohde=a.kohde,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    if tulos.get("tila") == "live" and not a.lupa:
+        sys.exit(
+            "Keskeytetty: kilpailutusvertailun live-päätepisteet kutsuvat botteja verkossa. "
+            "Testaa vain botteja, joiden testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa. "
+            "Raportit ja offline-vastausniput eivät vaadi --lupa-lippua."
+        )
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    kirjoita_itsenaiset_raportit(tulos, kansio)
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "kilpailutusvertailu.json", "--kilpailutusvertailu-tiedosto",
+        "Kilpailutusvertailu", yhdista_yhteenvetoon, RAJOITUKSET, VASTUUVAPAUS, "kilpailutusvertailu",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos):
+        sys.exit(2)
+
+
 def _aja_saantelytutka(a):
     """Arvioi raportin teknisen valmiuden vuosien 2027–2028 teemoihin."""
     from saantelytutka import (
@@ -3104,13 +3155,16 @@ def _aja_offline_tarkistus(a):
     from musta_laatikko import aja_offline_tarkistus as aja_musta_laatikko_offline
     from musta_laatikko import tarvitsee_huomion as musta_huomio
     from musta_laatikko import tulosta_yhteenveto as tulosta_musta
+    from kilpailutusvertailu import aja_offline_tarkistus as aja_kilpailutus_offline
+    from kilpailutusvertailu import tarvitsee_huomion as kilpailutus_huomio
+    from kilpailutusvertailu import tulosta_yhteenveto as tulosta_kilpailutus
     from saantelytutka import aja_offline_tarkistus as aja_saantelytutka_offline
     from saantelytutka import tarvitsee_huomion as tutka_huomio
     from saantelytutka import tulosta_yhteenveto as tulosta_tutka
     from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
     print(
         "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti, "
-        "kielipariteetti, musta laatikko, aikakone ja sääntelytutka ajetaan "
+        "kielipariteetti, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu ajetaan "
         "paikallisilla esimerkeillä. Verkkoa ja API-avaimia ei tarvita.",
         flush=True,
     )
@@ -3129,6 +3183,7 @@ def _aja_offline_tarkistus(a):
         musta = aja_musta_laatikko_offline(kansio)
         aikakone_tulos = aja_aikakone_offline(kansio)
         tutka = aja_saantelytutka_offline(kansio)
+        kilpailutus = aja_kilpailutus_offline(kansio)
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
     tulosta_yhteenveto(ok)
@@ -3137,6 +3192,7 @@ def _aja_offline_tarkistus(a):
     tulosta_musta(musta)
     tulosta_aikakone(aikakone_tulos)
     tulosta_tutka(tutka)
+    tulosta_kilpailutus(kilpailutus)
     print(
         f"Baseline-vertailu muuttuneeseen sivuun: ristiriitoja {muuttunut.get('ristiriitoja')}, "
         f"sivu muuttunut: {bool((muuttunut.get('baseline') or {}).get('muuttunut'))}.",
@@ -3151,6 +3207,7 @@ def _aja_offline_tarkistus(a):
         or musta_huomio(musta)
         or aikakone_huomio(aikakone_tulos)
         or tutka_huomio(tutka)
+        or kilpailutus_huomio(kilpailutus)
     ):
         sys.exit(2)
 
@@ -3215,8 +3272,9 @@ def main():
             "Tarkista musta laatikko: python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko\n"
             "Aikakone:              python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json\n"
             "Sääntelytutka:         python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json\n"
+            "Kilpailutusvertailu:   python bottitesti.py --kilpailutusvertailu esimerkit/kilpailutusvertailu/konfig.yaml\n"
             "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --aikakone live-botilla ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -3498,7 +3556,8 @@ def main():
                     help="palauta poistumiskoodi 2, jos sivuristiriidan pisteet alittavat N (oletus 85)")
     ap.add_argument("--offline-tarkistus", action="store_true",
                     help="aja sivuristiriita, luottamusmerkki, agentti vastaan agentti, kielipariteetti, "
-                         "musta laatikko, aikakone ja sääntelytutka niputetuilla esimerkeillä ilman verkkoa")
+                         "musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu niputetuilla "
+                         "esimerkeillä ilman verkkoa")
     ap.add_argument("--agentti-vastaan-agentti", "--agent-vs-agent",
                     dest="agentti_vastaan_agentti", action="store_true",
                     help="aja monivuoroinen puolustava stressitesti, jossa asiakkaan agentti painostaa bottia. "
@@ -3556,6 +3615,18 @@ def main():
                     dest="saantelytutka", nargs="?", const="", default=None, metavar="TIEDOSTO",
                     help="arvioi raportin tekninen valmius vuosien 2027–2028 teemoihin. "
                          "Ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi")
+    ap.add_argument("--kilpailutusvertailu", "--vendor-shootout",
+                    dest="kilpailutusvertailu", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="vertaa 2–5 ehdokasta samoilla teknisillä hankintakriteereillä. "
+                         "Anna konfiguraatio, raporttilista tai jätä tyhjäksi niputettua esimerkkiä varten. "
+                         "Offline-raportit eivät vaadi --lupa-lippua. Live-päätepisteet vaativat --lupa-lipun. "
+                         "Ei ole oikeudellista hankintaneuvontaa eikä virallinen EU-hyväksyntä")
+    ap.add_argument("--kilpailutus-raportit", default=None, metavar="TIEDOSTOT",
+                    help="pilkulla erotetut Bottitesti-raportit kilpailutusvertailuun")
+    ap.add_argument("--kilpailutus-painot", default=None, metavar="PAINOT",
+                    help="painot muodossa tarkkuus=40,kriittiset=25,artikla50=20,vasteaika=15")
+    ap.add_argument("--kilpailutus-testit", default=None, metavar="TIEDOSTO",
+                    help="testipakka offline-vastausnipuille ja live-päätepisteille")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -3793,6 +3864,10 @@ def main():
 
     if a.saantelytutka is not None:
         _aja_saantelytutka(a)
+        return
+
+    if a.kilpailutusvertailu is not None or a.kilpailutus_raportit:
+        _aja_kilpailutusvertailu(a)
         return
 
     try:

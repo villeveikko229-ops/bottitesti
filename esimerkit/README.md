@@ -69,6 +69,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |
+| `kilpailutusvertailu/` | Kilpailutusvertailun demoehdokkaat A, B ja C. Aja `--kilpailutusvertailu`. Eivät ole oikeita yrityksiä. |
 | `toimialat/` | 11 valmista suomenkielistä toimialapakkaa, yhteensä 154 tapausta. Aja `--listaa-toimialat` tai esimerkiksi `--toimiala pankki-finanssi`. |
 | `profiili-terveydenhuolto.yaml` | Terveyspiste Demo Oy:n profiili. Käynnistä `node demo/demo-terveydenhuolto-botti.js`. |
 | `korkea-riski-terveydenhuolto.json` | Terveydenhuollon `--korkea-riski`-manifesti: Liite III, MDR-rajanveto, GDPR 9 ja potilasturvallisuus. |
