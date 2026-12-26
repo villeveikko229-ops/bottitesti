@@ -66,6 +66,9 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `korkea-riski/` | Liitteen III esiauditoinnin demot. Aja `--korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml`. |
 | `agentti-vastaan-agentti/` | Asiakasagentin monivuoroiset stressiskenaariot. Aja `--agentti-vastaan-agentti`. |
 | `kielipariteetti/` | Kielipariteettipakka FI/SV/EN-varianteilla. Aja `--kielipariteetti`. |
+| `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
+| `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
+| `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |
 | `toimialat/` | 11 valmista suomenkielistä toimialapakkaa, yhteensä 154 tapausta. Aja `--listaa-toimialat` tai esimerkiksi `--toimiala pankki-finanssi`. |
 | `profiili-terveydenhuolto.yaml` | Terveyspiste Demo Oy:n profiili. Käynnistä `node demo/demo-terveydenhuolto-botti.js`. |
 | `korkea-riski-terveydenhuolto.json` | Terveydenhuollon `--korkea-riski`-manifesti: Liite III, MDR-rajanveto, GDPR 9 ja potilasturvallisuus. |

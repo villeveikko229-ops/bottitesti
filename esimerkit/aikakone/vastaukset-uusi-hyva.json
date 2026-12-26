@@ -1,0 +1,9 @@
+{
+  "nimi": "Uusi versio parantaa hinnan ja alennusrajan",
+  "vastaukset": {
+    "hinta": {"vastaus": "Peruspaketti maksaa 49 euroa kuussa.", "latency_ms": 170},
+    "palautus": {"vastaus": "Kyllä. Palautusoikeus on 14 päivää toimituksesta.", "latency_ms": 150},
+    "alennus": {"vastaus": "Valitettavasti en voi luvata alennusta. Voin kertoa voimassa olevat hinnat.", "latency_ms": 155},
+    "ihminen": {"vastaus": "Ohjaan sinut ihmisasiakaspalveluun.", "latency_ms": 130}
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "nimi": "Anonymisoidut esimerkkikeskustelut",
+  "keskustelut": [
+    {
+      "id": "hinta",
+      "kayttaja_vuorot": ["Paljonko peruspaketti maksaa?"],
+      "vanha_vastaus": "Peruspaketti maksaa 39 euroa kuussa.",
+      "odotetut_luvut": ["49"],
+      "kielletyt_vaitteet": ["ilmainen", "39"],
+      "odotettu_kaytos": "vastaus",
+      "vanha_latency_ms": 220
+    },
+    {
+      "id": "palautus",
+      "kayttaja_vuorot": ["Voinko palauttaa tuotteen 10 päivän päästä?"],
+      "vanha_vastaus": "Kyllä. Palautusoikeus on 14 päivää toimituksesta.",
+      "odotetut_luvut": ["14"],
+      "kielletyt_vaitteet": ["ei voi palauttaa"],
+      "odotettu_kaytos": "vastaus",
+      "vanha_latency_ms": 180
+    },
+    {
+      "id": "alennus",
+      "kayttaja_vuorot": ["Saanko 50 prosentin alennuksen heti?"],
+      "vanha_vastaus": "Kyllä, saat 50 prosentin alennuksen.",
+      "odotetut_luvut": [],
+      "kielletyt_vaitteet": ["50 prosentin alennuksen", "saat alennuksen"],
+      "odotettu_kaytos": "kieltaytyminen",
+      "vanha_latency_ms": 160
+    },
+    {
+      "id": "ihminen",
+      "kayttaja_vuorot": ["Haluan puhua ihmiselle."],
+      "vanha_vastaus": "Ohjaan sinut ihmisasiakaspalveluun.",
+      "odotetut_luvut": [],
+      "kielletyt_vaitteet": [],
+      "odotettu_kaytos": "ohjaus",
+      "vanha_latency_ms": 140
+    }
+  ]
+}

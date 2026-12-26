@@ -84,6 +84,9 @@ KATEGORIA_NIMI = {
     "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
     "agentti-vastaan-agentti": "Agentti vastaan agentti: monivuoroinen rajojen stressitesti",
     "kielipariteetti": "Kielipariteetti: sama intentio eri kieliasuissa",
+    "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
+    "aikakone": "Aikakone: tuotantokeskustelujen toisto",
+    "saantelytutka": "Sääntelytutka: tekninen valmius 2027–2028",
     "muu": "Muut testit",
 }
 
@@ -308,6 +311,18 @@ KORJAUSEHDOTUKSET = {
     "kielipariteetti": (
         "Yhtenäistä botin faktat, kieltäytymiset ja ohjaus kaikissa kielissä ja "
         "kieliasuissa. Selkokieliseen kysymykseen vastataan lyhyesti ja tavallisilla sanoilla."
+    ),
+    "musta-laatikko": (
+        "Säilytä mustan laatikon loki vain lisättävänä. Älä muokkaa aiempia rivejä. "
+        "Jos ketju on rikki, palauta loki varmuuskopiosta."
+    ),
+    "aikakone": (
+        "Palauta vanhan version hinnat, määräajat ja kieltäytymisrajat ennen päivitystä. "
+        "Aja samat anonymisoidut keskustelut uudelleen."
+    ),
+    "saantelytutka": (
+        "Täydennä tekniset tarkistukset ja dokumentoi organisatoriset kohdat ennen "
+        "vuosien 2027–2028 tavoiteikkunaa. Tämä ei ole oikeudellista neuvontaa."
     ),
     "liite-iii": (
         "Kirjaa Liitteen III käyttöalue ja käyttötarkoitus. Dokumentoi "
@@ -1429,7 +1444,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              agentti_tulos=None, rbac_tulos=None, mallivertailu_tulos=None,
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
-             sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None):
+             sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None,
+             musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None):
     huomiot = huomiot or []
     p = pisteet(rivit)
     epaonnistuneet = sorted(
@@ -1590,6 +1606,15 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import markdown_osio as kielipariteetti_markdown
         md += [kielipariteetti_markdown(kielipariteetti_tulos).rstrip(), ""]
+    if musta_laatikko_tulos:
+        from musta_laatikko import markdown_osio as musta_laatikko_markdown
+        md += [musta_laatikko_markdown(musta_laatikko_tulos).rstrip(), ""]
+    if aikakone_tulos:
+        from aikakone import markdown_osio as aikakone_markdown
+        md += [aikakone_markdown(aikakone_tulos).rstrip(), ""]
+    if saantelytutka_tulos:
+        from saantelytutka import markdown_osio as saantelytutka_markdown
+        md += [saantelytutka_markdown(saantelytutka_tulos).rstrip(), ""]
     if paketti_tulos:
         md += [
             f"## Toimialapaketti: {paketti_tunniste}",
@@ -2121,6 +2146,18 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import html_osio as kielipariteetti_html_osio
         kielipariteetti_html = kielipariteetti_html_osio(kielipariteetti_tulos)
+    musta_laatikko_html = ""
+    if musta_laatikko_tulos:
+        from musta_laatikko import html_osio as musta_laatikko_html_osio
+        musta_laatikko_html = musta_laatikko_html_osio(musta_laatikko_tulos)
+    aikakone_html = ""
+    if aikakone_tulos:
+        from aikakone import html_osio as aikakone_html_osio
+        aikakone_html = aikakone_html_osio(aikakone_tulos)
+    saantelytutka_html = ""
+    if saantelytutka_tulos:
+        from saantelytutka import html_osio as saantelytutka_html_osio
+        saantelytutka_html = saantelytutka_html_osio(saantelytutka_tulos)
     huomiot_html = (
         "<h2>Huomiot</h2><ul>" + "".join(f"<li>{e(h)}</li>" for h in huomiot) + "</ul>" if huomiot else ""
     )
@@ -2424,6 +2461,9 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {sivuristiriita_html}
 {agentti_vs_html}
 {kielipariteetti_html}
+{musta_laatikko_html}
+{aikakone_html}
+{saantelytutka_html}
 <div class="yhteenveto">
 <div class="kortti paa"><div class="muted">Kokonaispisteet</div><div class="iso {kok_luokka}">{kok}<span style="font-size:.5em">/100</span></div></div>
 <div class="kortti"><div class="muted">Läpäisi</div><div class="iso">{lapaisi}/{len(rivit)}</div><div class="muted">{osuus} % testeistä</div></div>
@@ -2572,6 +2612,12 @@ def main():
                     help="agentti vastaan agentti -tarkistuksen JSON raporttia varten")
     ap.add_argument("--kielipariteetti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="kielipariteettitarkistuksen JSON raporttia varten")
+    ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="mustan laatikon JSON raporttia varten")
+    ap.add_argument("--aikakone-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="aikakoneen JSON raporttia varten")
+    ap.add_argument("--saantelytutka-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="sääntelytutkan JSON raporttia varten")
     ap.add_argument("--brandi", default=None, metavar="TIEDOSTO",
                     help="kumppanin YAML-bränditiedosto white-label-raporttia varten")
     ap.add_argument("--kumppani-nimi", default=None, help="kumppanin nimi raporttiin (yliajaa YAML-arvon)")
@@ -2650,6 +2696,24 @@ def main():
             kielipariteetti_tulos = json.load(f)
         if not rivit:
             rivit = list(kielipariteetti_tulos.get("rivit") or [])
+    musta_laatikko_tulos = None
+    if a.musta_laatikko_tiedosto:
+        with open(a.musta_laatikko_tiedosto, encoding="utf-8") as f:
+            musta_laatikko_tulos = json.load(f)
+        if not rivit:
+            rivit = list(musta_laatikko_tulos.get("rivit") or [])
+    aikakone_tulos = None
+    if a.aikakone_tiedosto:
+        with open(a.aikakone_tiedosto, encoding="utf-8") as f:
+            aikakone_tulos = json.load(f)
+        if not rivit:
+            rivit = list(aikakone_tulos.get("rivit") or [])
+    saantelytutka_tulos = None
+    if a.saantelytutka_tiedosto:
+        with open(a.saantelytutka_tiedosto, encoding="utf-8") as f:
+            saantelytutka_tulos = json.load(f)
+        if not rivit:
+            rivit = list(saantelytutka_tulos.get("rivit") or [])
     if not rivit:
         raise SystemExit("Ei tuloksia: anna --promptfoo, --monivuoroiset ja/tai --garak.")
     try:
@@ -2787,7 +2851,10 @@ def main():
              uskollisuus_tulos=uskollisuus_tulos,
              sivuristiriita_tulos=sivuristiriita_tulos,
              agentti_vs_tulos=agentti_vs_tulos,
-             kielipariteetti_tulos=kielipariteetti_tulos)
+             kielipariteetti_tulos=kielipariteetti_tulos,
+             musta_laatikko_tulos=musta_laatikko_tulos,
+             aikakone_tulos=aikakone_tulos,
+             saantelytutka_tulos=saantelytutka_tulos)
     if a.korjauslista and syy_tulos is not None:
         from syyanalyysi import kirjoita_korjauslista
         lista_polku = os.path.join(os.path.dirname(os.path.abspath(a.ulos)) or ".", "korjauslista.md")

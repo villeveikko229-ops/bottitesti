@@ -1,0 +1,8 @@
+{
+  "kohde": "Esimerkki Oy asiakaspalvelubotti",
+  "malli": "esimerkki-malli",
+  "malliversio": "2026.12",
+  "kieli": "fi",
+  "ymparisto": "testi",
+  "api_avain_muuttuja": "BOTTI_API_AVAIN"
+}
