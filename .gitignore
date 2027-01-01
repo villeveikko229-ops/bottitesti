@@ -11,6 +11,9 @@ tulokset/
 # Tuotantovalvonnan historia ja hälytykset
 valvonta-historia/
 
+# Kuukausiseurannan historia ja hälytykset
+kuukausiseuranta-historia/
+
 # Testikattavuuden historia
 kattavuus-historia/
 

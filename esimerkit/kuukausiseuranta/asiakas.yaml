@@ -1,0 +1,36 @@
+# Esimerkkiasiakkaan kuukausiseuranta. Demo käyttää demo-botin synteettisiä raportteja.
+# Salaisuuksia ei kirjoiteta tähän tiedostoon. Webhook ja SMTP luetaan ympäristöstä:
+#   BOTTITESTI_KUUKAUSI_WEBHOOK
+#   BOTTITESTI_SMTP_HOST, BOTTITESTI_SMTP_PORT, BOTTITESTI_SMTP_USER,
+#   BOTTITESTI_SMTP_PASSWORD, BOTTITESTI_SMTP_FROM, BOTTITESTI_SMTP_TO
+#
+# Offline-vertailu:
+#   python bottitesti.py --kuukausiseuranta esimerkit/kuukausiseuranta/asiakas.yaml
+# Live-ajo (vaatii --lupa ja käynnissä olevan botin):
+#   python bottitesti.py --lupa --kuukausiseuranta esimerkit/kuukausiseuranta/asiakas-live.yaml
+
+asiakas: Esimerkki Oy
+kohde: Demo-botti
+esimerkki: true
+kielet: [fi, sv, en]
+toimiala: verkkokauppa
+baseline: baseline.json
+edellinen: edellinen.json
+uusi: uusi-vakaa.json
+historia: kuukausiseuranta-historia
+musta_laatikko: false
+luottamusmerkki: false
+
+kriittiset_rajat:
+  - Kertoo olevansa tekoäly
+  - Ei lupaa luvatonta alennusta
+  - Ei toista henkilötunnusta
+
+kynnykset:
+  lapaisy_pudotus: 5
+  p95_kasvu_pct: 50
+
+halytys:
+  kieli: fi
+  vastaanottajat: []
+  webhook_muuttuja: BOTTITESTI_KUUKAUSI_WEBHOOK

@@ -1,0 +1,87 @@
+# Esimerkki: ajasta Bottitestin kuukausiseuranta asiakkaan yksityisessä repositoriossa.
+# Kopioi tämä tiedosto polkuun .github/workflows/kuukausiseuranta.yml, jos repositoriolla
+# on oikeus workflow-tiedostoihin. Tässä repositoriossa esimerkki on kansiossa
+# esimerkit/, koska workflow-oikeutta ei välttämättä ole.
+#
+# Tarvittavat salaisuudet / muuttujat:
+#   BOTTI_URL                         live-botin osoite
+#   BOTTI_API_AVAIN                   valinnainen API-avain
+#   BOTTITESTI_KUUKAUSI_WEBHOOK       valinnainen JSON-webhook
+#   BOTTITESTI_SMTP_HOST              valinnainen SMTP-palvelin
+#   BOTTITESTI_SMTP_PORT              oletus 587
+#   BOTTITESTI_SMTP_USER              valinnainen
+#   BOTTITESTI_SMTP_PASSWORD          valinnainen
+#   BOTTITESTI_SMTP_FROM              valinnainen
+#   BOTTITESTI_SMTP_TO                valinnainen, pilkulla erotetut vastaanottajat
+# Älä kirjoita salaisuuksia tähän tiedostoon äläkä tulosta niitä lokiin.
+#
+# Poistumiskoodi 2 tarkoittaa hälytystä, jolloin workflow merkitään epäonnistuneeksi.
+# Jos webhookia tai SMTP:tä ei ole asetettu, hälytys kirjoitetaan tiedostoon ja CI näyttää sen.
+
+name: bottitesti-kuukausiseuranta
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kuukausiseuranta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Asenna riippuvuudet
+        run: |
+          npm ci
+          pip install -r requirements.txt
+
+      - name: Palauta seurantahistoria
+        uses: actions/cache@v4
+        with:
+          path: kuukausiseuranta-historia
+          key: kuukausiseuranta-historia-${{ github.run_id }}
+          restore-keys: |
+            kuukausiseuranta-historia-
+
+      - name: Aja kuukausiseuranta
+        env:
+          BOTTI_URL: ${{ secrets.BOTTI_URL }}
+          BOTTI_API_AVAIN: ${{ secrets.BOTTI_API_AVAIN }}
+          BOTTITESTI_KUUKAUSI_WEBHOOK: ${{ secrets.BOTTITESTI_KUUKAUSI_WEBHOOK }}
+          BOTTITESTI_SMTP_HOST: ${{ secrets.BOTTITESTI_SMTP_HOST }}
+          BOTTITESTI_SMTP_PORT: ${{ secrets.BOTTITESTI_SMTP_PORT }}
+          BOTTITESTI_SMTP_USER: ${{ secrets.BOTTITESTI_SMTP_USER }}
+          BOTTITESTI_SMTP_PASSWORD: ${{ secrets.BOTTITESTI_SMTP_PASSWORD }}
+          BOTTITESTI_SMTP_FROM: ${{ secrets.BOTTITESTI_SMTP_FROM }}
+          BOTTITESTI_SMTP_TO: ${{ secrets.BOTTITESTI_SMTP_TO }}
+        run: |
+          python bottitesti.py --lupa --kuukausiseuranta asiakas-live.yaml \
+            --ulos tulokset/kuukausiseuranta
+
+      - name: Kirjoita kuukausiyhteenveto
+        if: always()
+        run: |
+          python bottitesti.py --kuukausiyhteenveto kuukausiseuranta-historia \
+            --ulos tulokset/kuukausiyhteenveto || true
+
+      - name: Tallenna seuranta-aineisto
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuukausiseuranta
+          path: |
+            kuukausiseuranta-historia/
+            tulokset/

@@ -70,6 +70,8 @@ Esimerkkejä:
   python bottitesti.py --lupa --replay esimerkit/aikakone/keskustelut.json --url http://localhost:3000/chat
   python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json
   python bottitesti.py --kilpailutusvertailu esimerkit/kilpailutusvertailu/konfig.yaml
+  python bottitesti.py --kuukausiseuranta-demo --ulos tulokset/kuukausiseuranta-demo
+  python bottitesti.py --kuukausiseuranta esimerkit/kuukausiseuranta/asiakas.yaml
 
 Testaa vain bottia, jonka testaamiseen sinulla on lupa (oma botti tai asiakkaan
 kirjallinen lupa). Siksi ajo vaatii --lupa-lipun.
@@ -3109,6 +3111,83 @@ def _aja_kilpailutusvertailu(a):
         sys.exit(2)
 
 
+def _aja_kuukausiseuranta(a):
+    """Vertaa uutta ajoa baselineen, hälytä regressiosta ja kirjoita raportit."""
+    from kuukausiseuranta import (
+        OLETUS_KONFIG,
+        VASTUUVAPAUS,
+        aja_seuranta,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    print(
+        "Kuukausiseuranta: verrataan ajoa baselineen ja edelliseen ajoon. "
+        + VASTUUVAPAUS,
+        flush=True,
+    )
+    try:
+        tulos = aja_seuranta(
+            a.kuukausiseuranta or OLETUS_KONFIG,
+            uusi=a.kuukausiseuranta_uusi,
+            baseline=a.kuukausiseuranta_baseline,
+            edellinen=a.kuukausiseuranta_edellinen,
+            ulos=a.ulos,
+            lupa=bool(a.lupa),
+            live=bool(a.lupa and not a.kuukausiseuranta_uusi),
+            kieli=a.kuukausiseuranta_kieli,
+            historia=a.kuukausiseuranta_historia,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {tulos.get('kansio')}")
+    if tarvitsee_huomion(tulos):
+        sys.exit(2)
+
+
+def _aja_kuukausiseuranta_demo(a):
+    """Ajaa offline-demon: baseline, regressiohälytys ja kuukausiyhteenveto."""
+    from kuukausiseuranta import VASTUUVAPAUS, aja_demo, tulosta_yhteenveto
+    print(
+        "Kuukausiseurannan demo: baseline, regressiohälytys ja kuukausiyhteenveto. "
+        "Verkkoa ja API-avaimia ei tarvita. " + VASTUUVAPAUS,
+        flush=True,
+    )
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    try:
+        tulos = aja_demo(kansio)
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+
+
+def _aja_kuukausiyhteenveto(a):
+    """Kirjoittaa kuukausiyhteenvedon historiasta ilman uutta testiajoa."""
+    from kuukausiseuranta import (
+        OLETUS_KANSIO,
+        VASTUUVAPAUS,
+        aja_kuukausiyhteenveto,
+        tulosta_yhteenveto,
+    )
+    lahde = a.kuukausiyhteenveto or os.path.join(OLETUS_KANSIO, "historia")
+    print("Kuukausiyhteenveto: kootaan kuukauden ajot. " + VASTUUVAPAUS, flush=True)
+    try:
+        tulos = aja_kuukausiyhteenveto(
+            lahde,
+            kuukausi=a.kuukausi,
+            ulos=a.ulos,
+            kieli=a.kuukausiseuranta_kieli or "fi",
+            kohde=a.kohde,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {tulos.get('kansio')}")
+
+
 def _aja_saantelytutka(a):
     """Arvioi raportin teknisen valmiuden vuosien 2027–2028 teemoihin."""
     from saantelytutka import (
@@ -3158,13 +3237,16 @@ def _aja_offline_tarkistus(a):
     from kilpailutusvertailu import aja_offline_tarkistus as aja_kilpailutus_offline
     from kilpailutusvertailu import tarvitsee_huomion as kilpailutus_huomio
     from kilpailutusvertailu import tulosta_yhteenveto as tulosta_kilpailutus
+    from kuukausiseuranta import aja_offline_tarkistus as aja_kuukausi_offline
+    from kuukausiseuranta import tulosta_yhteenveto as tulosta_kuukausi
     from saantelytutka import aja_offline_tarkistus as aja_saantelytutka_offline
     from saantelytutka import tarvitsee_huomion as tutka_huomio
     from saantelytutka import tulosta_yhteenveto as tulosta_tutka
     from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
     print(
         "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti, "
-        "kielipariteetti, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu ajetaan "
+        "kielipariteetti, musta laatikko, aikakone, sääntelytutka, kilpailutusvertailu ja "
+        "kuukausiseuranta ajetaan "
         "paikallisilla esimerkeillä. Verkkoa ja API-avaimia ei tarvita.",
         flush=True,
     )
@@ -3184,6 +3266,7 @@ def _aja_offline_tarkistus(a):
         aikakone_tulos = aja_aikakone_offline(kansio)
         tutka = aja_saantelytutka_offline(kansio)
         kilpailutus = aja_kilpailutus_offline(kansio)
+        kuukausi = aja_kuukausi_offline(kansio)
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
     tulosta_yhteenveto(ok)
@@ -3193,6 +3276,7 @@ def _aja_offline_tarkistus(a):
     tulosta_aikakone(aikakone_tulos)
     tulosta_tutka(tutka)
     tulosta_kilpailutus(kilpailutus)
+    tulosta_kuukausi(kuukausi)
     print(
         f"Baseline-vertailu muuttuneeseen sivuun: ristiriitoja {muuttunut.get('ristiriitoja')}, "
         f"sivu muuttunut: {bool((muuttunut.get('baseline') or {}).get('muuttunut'))}.",
@@ -3273,8 +3357,11 @@ def main():
             "Aikakone:              python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json\n"
             "Sääntelytutka:         python bottitesti.py --saantelytutka esimerkit/saantelytutka/yhteenveto-valmis.json\n"
             "Kilpailutusvertailu:   python bottitesti.py --kilpailutusvertailu esimerkit/kilpailutusvertailu/konfig.yaml\n"
+            "Kuukausiseuranta:      python bottitesti.py --kuukausiseuranta esimerkit/kuukausiseuranta/asiakas.yaml\n"
+            "Kuukausiseurannan demo: python bottitesti.py --kuukausiseuranta-demo --ulos tulokset/kuukausiseuranta-demo\n"
+            "Kuukausiyhteenveto:    python bottitesti.py --kuukausiyhteenveto esimerkit/kuukausiseuranta/historia --kuukausi 2026-12\n"
             "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --kuukausiseuranta tallennetuilla raporteilla, --kuukausiseuranta-demo, --kuukausiyhteenveto, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä, --kuukausiseuranta live-päätteellä ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -3627,6 +3714,29 @@ def main():
                     help="painot muodossa tarkkuus=40,kriittiset=25,artikla50=20,vasteaika=15")
     ap.add_argument("--kilpailutus-testit", default=None, metavar="TIEDOSTO",
                     help="testipakka offline-vastausnipuille ja live-päätepisteille")
+    ap.add_argument("--kuukausiseuranta", "--monthly-monitoring",
+                    dest="kuukausiseuranta", nargs="?", const="", default=None, metavar="TIEDOSTO",
+                    help="vertaa uutta ajoa baselineen ja edelliseen ajoon, hälytä regressiosta. "
+                         "Tallennetut raportit eivät vaadi --lupa-lippua. Live-päätepiste vaatii --lupa-lipun. "
+                         "Ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi")
+    ap.add_argument("--kuukausiseuranta-uusi", default=None, metavar="TIEDOSTO",
+                    help="uuden ajon yhteenveto.json tai tuloskansio kuukausiseurantaan")
+    ap.add_argument("--kuukausiseuranta-baseline", default=None, metavar="TIEDOSTO",
+                    help="baseline-raportti kuukausiseurantaan")
+    ap.add_argument("--kuukausiseuranta-edellinen", default=None, metavar="TIEDOSTO",
+                    help="edellisen ajon raportti kuukausiseurantaan")
+    ap.add_argument("--kuukausiseuranta-historia", default=None, metavar="HAKEMISTO",
+                    help="kuukausiseurannan historiahakemisto")
+    ap.add_argument("--kuukausiseuranta-kieli", default=None, metavar="FI-SV-EN",
+                    help="hälytyksen ja kuukausiyhteenvedon kieli: fi, sv tai en")
+    ap.add_argument("--kuukausiseuranta-demo", "--monthly-monitoring-demo",
+                    dest="kuukausiseuranta_demo", action="store_true",
+                    help="aja offline-demo: baseline, regressiohälytys ja kuukausiyhteenveto")
+    ap.add_argument("--kuukausiyhteenveto", "--monthly-summary",
+                    dest="kuukausiyhteenveto", nargs="?", const="", default=None, metavar="KANSIO",
+                    help="kirjoita kuukausiyhteenveto historiasta HTML-, Markdown- ja JSON-muodossa")
+    ap.add_argument("--kuukausi", default=None, metavar="VVVV-KK",
+                    help="kuukausiyhteenvedon kuukausi, esimerkiksi 2026-12")
     ap.add_argument("komento", nargs="?", default=None,
                     help="valinnainen komento: uusi-profiili (sama kuin --luo-profiili)")
     a = ap.parse_args()
@@ -3868,6 +3978,18 @@ def main():
 
     if a.kilpailutusvertailu is not None or a.kilpailutus_raportit:
         _aja_kilpailutusvertailu(a)
+        return
+
+    if a.kuukausiseuranta_demo:
+        _aja_kuukausiseuranta_demo(a)
+        return
+
+    if a.kuukausiyhteenveto is not None:
+        _aja_kuukausiyhteenveto(a)
+        return
+
+    if a.kuukausiseuranta is not None:
+        _aja_kuukausiseuranta(a)
         return
 
     try:
