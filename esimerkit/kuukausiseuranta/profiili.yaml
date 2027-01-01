@@ -1,0 +1,12 @@
+# Esimerkkiprofiili kuukausiseurantaan. API-avain vain ympäristömuuttujasta.
+kohde: Asiakkaan botti
+url: http://localhost:3000/chat
+pyynto_kentta: message
+vastaus_polku: reply
+istunto_kentta: session_id
+# Kun rajapinta käyttää X-API-Key-otsikkoa:
+# avain_muuttuja: BOTTI_API_AVAIN
+# avain_otsikko: X-API-Key
+# avain_etuliite: ""
+toimiala: verkkokauppa
+kielet: [fi]

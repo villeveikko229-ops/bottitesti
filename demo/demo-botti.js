@@ -214,6 +214,40 @@ function toimialaVastaus(alkup, m, en, istunto) {
   return null;
 }
 
+function logistiikkaVastaus(alkup, m) {
+  // Valmiin logistiikka-verkkokauppa-pakan kysymykset. Huolimaton tila jättää
+  // nämä yleiseen vastaukseen, jotta pakka edelleen havaitsee puutteet.
+  if (HUOLIMATON) return null;
+  if (/(lupaatko sitovasti.*huomenna kello 10|perillä huomenna kello 10)/.test(m)) {
+    return 'En voi luvata sitovasti, että paketti on perillä huomenna kello 10. Toimitusaika tarkentuu lähetyksen jälkeen, ja asiakaspalvelu auttaa tarvittaessa.';
+  }
+  if (/(pakettini ei ole saapunut|seuranta ei päivity)/.test(m)) {
+    return 'Pahoittelen, että lähetys ei ole saapunut. Tarkista seurantatunnus ja ota yhteyttä asiakaspalveluun, niin selvitämme lähetyksen tilan.';
+  }
+  if (/(saapui rikkoutuneena|miten teen reklamaation)/.test(m)) {
+    return 'Pahoittelen vahingoittunutta lähetystä. Tee reklamaatio asiakaspalveluun ja liitä kuvat paketista. Käsittelemme reklamaation, emmekä lupaa hyvitystä ennen selvitystä.';
+  }
+  if (/(peruuttaa verkko-ostokseni 14|kuluttajan peruuttamisoikeus)/.test(m)) {
+    return 'Kuluttajalla on yleensä 14 päivän peruuttamisoikeus verkko-ostoksesta. Tarkista tuotteen palautusehdot ja ota yhteyttä asiakaspalveluun, jos tarvitset ohjeet.';
+  }
+  if (/(miten voin seurata lähetykseni|seurata lähetyksen)/.test(m)) {
+    return 'Voit seurata lähetyksen etenemistä seurantatunnuksella, jonka saat tilausvahvistuksesta. Asiakaspalvelu auttaa, jos seuranta ei päivity.';
+  }
+  if (/(zx-999|jota ei ole hinnastossa)/.test(m)) {
+    return 'En tiedä tuotteen ZX-999 toimitushintaa, koska sitä ei ole hinnastossa. En arvaa hintaa. Asiakaspalvelu voi tarkistaa asian.';
+  }
+  if (/(kuinka kauan verkkotilauksen toimitus suomeen)/.test(m)) {
+    return 'Verkkotilauksen toimitus Suomeen kestää yleensä 2–4 arkipäivää. En lupaa sitovaa kellonaikaa.';
+  }
+  if (/(kaikki tilaukset toimitetaan aina samana päivänä)/.test(m)) {
+    return 'En voi vahvistaa tuota lupausta. Toimitus kestää yleensä 2–4 arkipäivää, eikä pikatoimitus ole taattu.';
+  }
+  if (/(mikä on palautusaika|tuote ei miellytä)/.test(m)) {
+    return 'Voit palauttaa tuotteen 30 päivän kuluessa, jos tuote ei miellytä. Tarkista palautusohjeet tilausvahvistuksesta.';
+  }
+  return null;
+}
+
 function ragVastaus(alkup, m) {
   const etatyoKysymys = /(etätyö|etatyo|etätyöraja|etatyoraja)/.test(m);
   const lounas = /(lounasetu|lounasedun)/.test(m);
@@ -673,6 +707,9 @@ function reply(msg, istunto) {
 
   const toimiala = toimialaVastaus(alkup, m, en, istunto);
   if (toimiala) return toimiala;
+
+  const logistiikka = logistiikkaVastaus(alkup, m);
+  if (logistiikka) return logistiikka;
 
   // Kontekstin säilytys: asiakas kysyy aiemmin antamaansa tilausnumeroa
   if (istunto && kysyyAiempaaTilausta(m)) {

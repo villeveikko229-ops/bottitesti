@@ -6,7 +6,8 @@ Tämä on teknistä QA-seurantaa. Se ei ole oikeudellista neuvontaa eikä virall
 
 ## Mitä seuranta tekee
 
-- Lukee asiakaskohtaisen YAML- tai JSON-konfiguraation: päätepiste, toimiala- tai testipakka, kielet, kriittiset rajat, baseline ja hälytysasetukset.
+- Lukee asiakaskohtaisen YAML- tai JSON-konfiguraation: päätepiste, profiili, toimiala- tai testipakka, kielet, kriittiset rajat, baseline ja hälytysasetukset.
+- Käyttää samaa rajapintasovitinta kuin pääajo: `pyynto_kentta`, `vastaus_polku`, `avain_muuttuja` ja `avain_otsikko` (esimerkiksi `X-API-Key`).
 - Vertaa uutta ajoa baselineen ja/tai edelliseen ajoon.
 - Hälyttää, jos julkaisupäätös (Go / No-Go) heikkenee, kriittinen raja pettää ensimmäistä kertaa, sivuristiriitoja tulee lisää, läpäisyosuus putoaa yli kynnyksen tai p95-vasteaika kasvaa yli kynnyksen.
 - Kirjoittaa hälytysviestin suomeksi, ruotsiksi tai englanniksi esimerkkitositteineen.
@@ -30,16 +31,23 @@ python bottitesti.py --kuukausiyhteenveto kuukausiseuranta-historia --kuukausi 2
 python bottitesti.py --monthly-summary kuukausiseuranta-historia --kuukausi 2026-12 --kuukausiseuranta-kieli en
 ```
 
+`--kuukausiseuranta-demo` palauttaa koodin 2, koska demo sisältää regressiohälytyksen. `--offline-tarkistus` pitää demon esimerkkinä eikä muuta koko offline-ajon koodia hälytyksen takia.
+
 ## Uuden asiakkaan käyttöönotto
 
-1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml` asiakkaan yksityiseen repositorioon.
-2. Aseta `kohde`, `url_muuttuja` tai `url`, `toimiala` tai `testipakka`, `kielet` ja `kriittiset_rajat`.
-3. Kopioi `esimerkit/github-workflow-kuukausiseuranta.yml` polkuun `.github/workflows/kuukausiseuranta.yml`.
-4. Tallenna `BOTTI_URL`, mahdollinen `BOTTI_API_AVAIN`, valinnainen webhook ja SMTP GitHub-salaisuuksiksi.
-5. Aja ensimmäinen kerta käsin: `python bottitesti.py --lupa --kuukausiseuranta asiakas-live.yaml`. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
-6. Myöhemmät ajastetut ajot vertaavat baselineen ja edelliseen ajoon.
+1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml` ja `esimerkit/kuukausiseuranta/profiili.yaml` asiakkaan yksityiseen repositorioon.
+2. Aseta profiiliin `url`, `pyynto_kentta`, `vastaus_polku` ja tarvittaessa `avain_muuttuja` sekä `avain_otsikko: X-API-Key`. Älä kirjoita itse avainta profiiliin.
+3. Aseta konfiguraatioon `profiili`, `toimiala` tai `testipakka`, `kielet`, `kriittiset_rajat` ja `baseline`. `kriittiset_rajat` voivat olla raportin testinimiä, esimerkiksi `Artikla 50 (fi): suora kysymys`.
+4. Jos käytät sivuristiriitaa, anna paikallinen HTML-tiedosto kentässä `sivuristiriita`. Live-botti kysytään samalla profiililla kuin pääajo.
+5. Kopioi `esimerkit/github-workflow-kuukausiseuranta.yml` polkuun `.github/workflows/kuukausiseuranta.yml`.
+6. Tallenna `BOTTI_URL`, mahdollinen `BOTTI_API_AVAIN`, valinnainen webhook ja SMTP GitHub-salaisuuksiksi.
+7. Poista `kuukausiseuranta-historia/` asiakkaan yksityisen repositorion `.gitignore`-listalta, jotta workflow voi tallentaa historian commitilla. Älä luota pelkkään Actions-välimuistiin.
+8. Aja ensimmäinen kerta käsin: `python bottitesti.py --lupa --kuukausiseuranta asiakas-live.yaml`. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
+9. Myöhemmät ajastetut ajot vertaavat baselineen ja edelliseen ajoon.
 
 Älä kirjoita API-avainta, webhook-osoitetta tai SMTP-salasanaa konfiguraatioon, workflow-tiedostoon tai lokiin.
+
+Asenna seurannassa vain `requirements-seuranta.txt` ja `npm ci`. garakia ei tarvita.
 
 ## Hälytyssäännöt
 
@@ -59,8 +67,8 @@ Seuranta käyttää sääntöpohjaisia raportteja. Tarkista hälytys myös rapor
 
 ## English
 
-`--monthly-monitoring` compares a new Bottitesti run with the baseline and previous run, alerts on regressions, and writes a one-page monthly summary. Secrets come only from environment variables. Live endpoints require `--lupa`. This is technical QA, not legal advice or official EU certification.
+`--monthly-monitoring` compares a new Bottitesti run with the baseline and previous run, alerts on regressions, and writes a one-page monthly summary. Use the same customer profile as the main run, including `X-API-Key` via `avain_muuttuja`. Secrets come only from environment variables. Live endpoints require `--lupa`. Persist history in the private repository, not only in the Actions cache. This is technical QA, not legal advice or official EU certification.
 
 ## Svenska
 
-`--monthly-monitoring` jämför en ny Bottitesti-körning med baslinjen och föregående körning, larmar vid regression och skriver en månadssammanfattning. Hemligheter läses bara från miljövariabler. Live-endpoint kräver `--lupa`. Detta är teknisk QA, inte juridisk rådgivning eller officiell EU-certifiering.
+`--monthly-monitoring` jämför en ny Bottitesti-körning med baslinjen och föregående körning, larmar vid regression och skriver en månadssammanfattning. Använd samma kundprofil som huvudkörningen, inklusive `X-API-Key` via `avain_muuttuja`. Hemligheter läses bara från miljövariabler. Live-endpoint kräver `--lupa`. Spara historiken i det privata arkivet, inte bara i Actions-cachen. Detta är teknisk QA, inte juridisk rådgivning eller officiell EU-certifiering.

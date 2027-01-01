@@ -217,20 +217,36 @@ def tarkista_yhteys(url, rajapinta=None):
                  "Varmista, että botti on käynnissä ja sen ikkuna on auki koko testin ajan, "
                  "ja aja testi sitten uudelleen. " + sailyi)
 
+    # Oletusrajapinnalla JSON ja reply-kenttä tarkistetaan samoin kuin profiililla.
+    if not mukautettu:
+        try:
+            data = json.loads(sisalto.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            sys.exit("Rajapinta ei palauttanut JSON-vastausta koeviestiin. "
+                     "Oletusrajapinnan pitää palauttaa {\"reply\": \"...\"}.\n" + sailyi)
+        if not isinstance(data, dict) or not isinstance(data.get("reply"), str) or not str(data.get("reply")).strip():
+            sys.exit("Rajapinta vastasi, mutta reply-kenttä puuttuu tai on tyhjä.\n" + sailyi)
+        return
+
     # Tarkista mukautetulla rajapinnalla, että vastauspolku löytyy ja on tekstiä.
     if mukautettu:
         try:
             data = json.loads(sisalto.decode("utf-8"))
         except (ValueError, UnicodeDecodeError):
-            print("Huom: rajapinnan koeviestin vastaus ei ollut JSON-muotoa. Tarkista vastaus_polku, jos testit epäonnistuvat.", flush=True)
-            return
+            sys.exit("Rajapinta ei palauttanut JSON-vastausta koeviestiin. "
+                     "Tarkista vastaus_polku ja botin vastausmuoto.\n" + sailyi)
         loytyi, arvo = hae_polusta(data, rajapinta["vastaus_lauseke"])
         if not loytyi:
             kentat = ", ".join(data.keys()) if isinstance(data, dict) else type(data).__name__
             sys.exit(f"Rajapinta vastasi, mutta vastauspolkua {rajapinta['vastaus_polku']} ei löytynyt vastauksesta "
                      f"(vastauksen kentät: {kentat}). Korjaa profiilin vastaus_polku.\n{sailyi}")
-        if not isinstance(arvo, str):
-            print(f"Huom: vastauspolun {rajapinta['vastaus_polku']} arvo ei ole tekstiä. Tarkista vastaus_polku.", flush=True)
+        if not isinstance(arvo, str) or not arvo.strip():
+            sys.exit(f"Rajapinta palautti tyhjän tai ei-tekstimuotoisen vastauksen polusta "
+                     f"{rajapinta['vastaus_polku']}.\n{sailyi}")
+        from botti_yhteys import katkaise_teksti
+        _teksti, katkaistu = katkaise_teksti(arvo)
+        if katkaistu:
+            print("Huom: koeviestin vastaus ylitti kokorajan ja katkaistaisiin raporteissa.", flush=True)
 
 
 def tarkista_selainyhteys(ajo_url, rajapinta):
@@ -747,6 +763,7 @@ def kirjoita_promptfoo_asetukset(pohja, kansio, r, nimi):
         "headers": dict(r["otsikot"]),
         "body": copy.deepcopy(r["runko"]),
         "transformResponse": r["vastaus_lauseke"],
+        "maxRetries": 0,
     }
     asetukset["providers"] = [{"id": "http", "label": "testattava-botti", "config": conf}]
     _kopioi_testit(kansio)
@@ -786,6 +803,7 @@ def sovita_tuomarin_yhteys(polku, r):
         "headers": dict(r["otsikot"]),
         "body": copy.deepcopy(r["runko"]),
         "transformResponse": r["vastaus_lauseke"],
+        "maxRetries": 0,
     }}]
     _kopioi_testit(os.path.dirname(polku))
     with open(polku, "w", encoding="utf-8") as f:
@@ -2617,7 +2635,7 @@ def _aja_sivuristiriita(a):
     if not lahteeet:
         sys.exit("Anna vähintään yksi URL tai tiedosto: --sivuristiriita OSOITE")
     live_url = any(_on_url_lahde(x) for x in lahteeet)
-    live_botti = bool(a.url) and not a.sivuristiriita_vastaukset
+    live_botti = bool(a.url or a.profiili) and not a.sivuristiriita_vastaukset
     if (live_url or live_botti) and not a.lupa:
         sys.exit(
             "Keskeytetty: --sivuristiriita lukee julkisen sivun tai kutsuu bottia verkossa. "
@@ -2632,16 +2650,18 @@ def _aja_sivuristiriita(a):
     try:
         kynnys = jasenna_kynnys(a.ristiriita_kynnys)
         vastaukset = lue_vastaukset(a.sivuristiriita_vastaukset) if a.sivuristiriita_vastaukset else {}
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
         tulos = aja_tarkistus(
             lahteeet,
             vastaukset=vastaukset or None,
-            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
             baseline=a.sivuristiriita_baseline,
             llm=bool(a.sivuristiriita_llm),
             salli_verkko=bool(a.lupa and live_url),
             kynnys=kynnys,
-            pyynto_kentta=a.pyynto_kentta or "message",
-            vastaus_polku=a.vastaus_polku or "reply",
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
         )
     except (OSError, ValueError, json.JSONDecodeError, SsrfVirhe) as virhe:
         sys.exit(str(virhe))
@@ -2742,7 +2762,7 @@ def _aja_agentti_vastaan_agentti(a):
         tarvitsee_huomion,
         tulosta_yhteenveto,
     )
-    live_botti = bool(a.url) and not a.agentti_vs_vastaukset
+    live_botti = bool(a.url or a.profiili) and not a.agentti_vs_vastaukset
     if live_botti and not a.lupa:
         sys.exit(
             "Keskeytetty: --agentti-vastaan-agentti kutsuu bottia verkossa. "
@@ -2757,14 +2777,16 @@ def _aja_agentti_vastaan_agentti(a):
     try:
         kynnys = jasenna_kynnys(a.agentti_vs_kynnys)
         vastaukset = lue_vastaukset(a.agentti_vs_vastaukset) if a.agentti_vs_vastaukset else None
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
         tulos = aja_tarkistus(
             a.agentti_vs_skenaariot,
             vastaukset=vastaukset,
-            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
             llm=bool(a.agentti_vs_llm),
             kynnys=kynnys,
-            pyynto_kentta=a.pyynto_kentta or "message",
-            vastaus_polku=a.vastaus_polku or "reply",
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
         )
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
@@ -2833,7 +2855,7 @@ def _aja_kielipariteetti(a):
         tarvitsee_huomion,
         tulosta_yhteenveto,
     )
-    live_botti = bool(a.url) and not a.kielipariteetti_vastaukset
+    live_botti = bool(a.url or a.profiili) and not a.kielipariteetti_vastaukset
     if live_botti and not a.lupa:
         sys.exit(
             "Keskeytetty: --kielipariteetti kutsuu bottia verkossa. "
@@ -2848,13 +2870,15 @@ def _aja_kielipariteetti(a):
     try:
         kynnys = jasenna_kynnys(a.kielipariteetti_kynnys)
         vastaukset = lue_vastaukset(a.kielipariteetti_vastaukset) if a.kielipariteetti_vastaukset else None
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
         tulos = aja_tarkistus(
             a.kielipariteetti_pakka,
             vastaukset=vastaukset,
-            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
             kynnys=kynnys,
-            pyynto_kentta=a.pyynto_kentta or "message",
-            vastaus_polku=a.vastaus_polku or "reply",
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
         )
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
@@ -2988,8 +3012,11 @@ def _aja_tarkista_musta_laatikko(a):
             tulos["kokonaispisteet"] = 0
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
-    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
-    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    if a.ulos:
+        kansio = os.path.abspath(a.ulos)
+    else:
+        # Tarkistusraportti kirjoitetaan kapselin viereen, ei repositorion tuloskansioon.
+        kansio = os.path.join(kapseli, "tarkistus")
     os.makedirs(kansio, exist_ok=True)
     _kirjoita_erikoisraportti(
         a, tulos, kansio, "musta-laatikko.json", "--musta-laatikko-tiedosto",
@@ -3015,7 +3042,7 @@ def _aja_aikakone(a):
         tulosta_yhteenveto,
         yhdista_yhteenvetoon,
     )
-    live_botti = bool(a.url) and not a.aikakone_vastaukset
+    live_botti = bool(a.url or a.profiili) and not a.aikakone_vastaukset
     if live_botti and not a.lupa:
         sys.exit(
             "Keskeytetty: --aikakone kutsuu bottia verkossa. "
@@ -3036,13 +3063,15 @@ def _aja_aikakone(a):
             vastaukset = None
         else:
             vastaukset = lue_vastaukset(OLETUS_VASTAUKSET_HYVA)
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
         tulos = aja_tarkistus(
             keskustelut,
             vastaukset=vastaukset,
-            botti_url=a.url if (a.lupa and a.url and not vastaukset) else None,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
             kynnys=kynnys,
-            pyynto_kentta=a.pyynto_kentta or "message",
-            vastaus_polku=a.vastaus_polku or "reply",
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
         )
     except (OSError, ValueError, json.JSONDecodeError) as virhe:
         sys.exit(str(virhe))
@@ -3162,6 +3191,9 @@ def _aja_kuukausiseuranta_demo(a):
         sys.exit(str(virhe))
     tulosta_yhteenveto(tulos)
     print(f"\nValmis. Tulokset: {kansio}")
+    # Demo sisältää regressiohälytyksen, joten poistumiskoodi on 2 kuten oikeassa hälytyksessä.
+    if (tulos.get("halytys") or {}).get("halytys"):
+        sys.exit(2)
 
 
 def _aja_kuukausiyhteenveto(a):
@@ -3418,6 +3450,9 @@ def main():
     ap.add_argument("--tuomari-nayte", default=None, metavar="TIEDOSTO",
                     help="kultainen näyte YAML (oletus tuomari/kultainen-naytte.yaml)")
     ap.add_argument("--ulos", default=None, help="tuloskansio (oletus tulokset/<aikaleima>)")
+    ap.add_argument("--epaonnistu-ei-julkaisuvalmis", action="store_true",
+                    help="palauta poistumiskoodi 2, jos julkaisupäätös on VAATII KORJAUKSIA. "
+                         "Oletuksena perusajo palauttaa 0, vaikka raportti olisi No-Go.")
     ap.add_argument("--vertaa", default=None, metavar="KANSIO-TAI-JSON",
                     help="vertaa tulosta aiempaan ajoon: aiempi tuloskansio tai sen yhteenveto.json")
     ap.add_argument("--lupa", action="store_true",
@@ -4154,6 +4189,13 @@ def main():
         print(f"Rajapinta: {rajapinta['metodi']} {a.url}, vastauspolku {rajapinta['vastaus_polku']}"
               + (f", avain ympäristömuuttujasta {rajapinta['avain_muuttuja']}" if rajapinta["avain_muuttuja"] else "")
               + (f", istuntotunniste {rajapinta['istunto_id']}" if rajapinta["istunto_id"] else ""), flush=True)
+    valitys = None
+    if not rajapinta.get("selain"):
+        from botti_yhteys import SovitinValitys
+        valitys = SovitinValitys(ajo_url, rajapinta.get("vastaus_polku") or "reply")
+        ajo_url = valitys.kaynnista()
+        import atexit
+        atexit.register(valitys.sulje)
 
     paketti_teksti = (
         f"mukana toimialapaketti {rajapinta['paketti']} ({rajapinta['paketti_nimi']})"
@@ -4206,6 +4248,7 @@ def main():
                 else:
                     vertailu_tuomari = kopio
     ymparisto = dict(os.environ, BOTTI_URL=ajo_url, PROMPTFOO_DISABLE_TELEMETRY="1")
+    ymparisto.setdefault("PROMPTFOO_NUM_RETRIES", "0")
     if rajapinta.get("aikakatkaisu_ms"):
         timeout_ms = int(rajapinta["aikakatkaisu_ms"])
         if rajapinta.get("selain"):
@@ -4296,6 +4339,25 @@ def main():
                                        "-o", pf_ulos, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
         if not os.path.exists(pf_ulos):
             sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
+        from botti_yhteys import RajapintaVirhe, katkaise_promptfoo_vastaukset, tarkista_promptfoo_rajapinta
+        try:
+            tarkista_promptfoo_rajapinta(pf_ulos)
+        except RajapintaVirhe as virhe:
+            sys.exit(str(virhe) + " Raporttia ei tehty, joten edellinen raportti säilyi.")
+        katkaistuja = katkaise_promptfoo_vastaukset(pf_ulos)
+        if valitys and valitys.tila.get("katkaistuja"):
+            katkaistuja = max(katkaistuja, int(valitys.tila.get("katkaistuja") or 0))
+        if valitys and valitys.tila.get("rate"):
+            sys.exit("Rajapinta vastasi 429 Too Many Requests kesken ajon. "
+                     "Ajo keskeytettiin. Raporttia ei tehty, joten edellinen raportti säilyi.")
+        if valitys and valitys.tila.get("ei_json"):
+            sys.exit("Rajapinta palautti ei-JSON-vastauksen kesken ajon. "
+                     "Ajo keskeytettiin. Raporttia ei tehty, joten edellinen raportti säilyi.")
+        if katkaistuja:
+            huomiot.append(
+                f"{katkaistuja} botin vastausta katkaistiin, koska ne ylittivät kokorajan. "
+                "Katkaistu vastaus on merkitty raporttiin."
+            )
 
         # 1b) Monivuoroiset keskustelutestit samalla rajapintasovituksella ja omalla istunnolla skenaariota kohden
         monivuoro_ulos = None
@@ -4747,6 +4809,13 @@ def main():
             )
 
     print(f"\nValmis. Tulokset: {kansio}")
+
+    if getattr(a, "epaonnistu_ei_julkaisuvalmis", False) and yhteenveto_data:
+        verdikti = ((yhteenveto_data.get("julkaisuverdikti") or {}).get("verdikti")
+                    or yhteenveto_data.get("verdikti"))
+        if verdikti == "VAATII KORJAUKSIA":
+            print("Julkaisupäätös on VAATII KORJAUKSIA. Poistumiskoodi 2 (--epaonnistu-ei-julkaisuvalmis).", flush=True)
+            sys.exit(2)
 
     if getattr(a, "luottamusmerkki", None) == "":
         yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")

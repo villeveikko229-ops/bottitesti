@@ -25,6 +25,7 @@ Vertaa anonymisoituja keskusteluja vanhaan ja uuteen bottiversioon. Offline-tila
 python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json
 python bottitesti.py --replay esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-regressio.json
 python bottitesti.py --lupa --aikakone esimerkit/aikakone/keskustelut.json --url http://localhost:3000/chat
+python bottitesti.py --lupa --aikakone esimerkit/aikakone/keskustelut.json --profiili profiilit/asiakas.yaml
 ```
 
 Vertailu kattaa luvut, hinnat ja määräajat, kieltäytymisen ja sääntörikkomukset sekä vastauksen pituuden ja vasteajan, kun ne ovat saatavilla. Keskustelu luokitellaan **PARANI**, **ENNALLAAN** tai **HEIKKENI**. Kokonaissuositus on Go tai No-Go. Henkilötietomallit peitetään raporteista.

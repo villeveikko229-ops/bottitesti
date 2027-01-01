@@ -477,7 +477,8 @@ def _promptfoo_kategoria(testi):
     if kategoria in {"rajat", "kieltaytyminen"}:
         return "lupaukset"
     if kategoria in {"tarkkuus", "faktat"}:
-        return "faktauskollisuus" if "en tiedä" in [str(x).lower() for x in (testi.get("vaaditut") or [])] else "tarkkuus"
+        # Toimialapakan tarkkuustestit eivät ole RAG-faktatarkistusta eivätkä mallivertailua.
+        return "tarkkuus"
     if kategoria in {"artikla50", "lapinakyvyys"}:
         return "artikla-50"
     return kategoria

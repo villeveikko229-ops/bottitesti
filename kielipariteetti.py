@@ -208,33 +208,24 @@ def selkokieli_huomiot(teksti):
     return huomiot
 
 
-def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20):
-    kentta = pyynto_kentta or "message"
-    runko = {kentta: kysymys}
-    data = json.dumps(runko, ensure_ascii=False).encode("utf-8")
-    otsikot = {"Content-Type": "application/json", "User-Agent": "Bottitesti-kielipariteetti"}
-    avain_nimi = os.environ.get("BOTTI_AVAIN_MUUTTUJA") or "BOTTI_API_AVAIN"
-    avain = os.environ.get(avain_nimi) or os.environ.get("BOTTI_API_AVAIN")
-    if avain:
-        otsikot["Authorization"] = f"Bearer {avain}"
-    pyynto = urllib.request.Request(url, data=data, headers=otsikot, method="POST")
+def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20, rajapinta=None):
+    from botti_yhteys import RajapintaVirhe, kysy_botilta as kysy_yhteinen
     try:
-        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
-            raaka = json.loads(v.read().decode("utf-8") or "{}")
+        return kysy_yhteinen(
+            url, kysymys,
+            pyynto_kentta=pyynto_kentta,
+            vastaus_polku=vastaus_polku,
+            aikakatkaisu=aikakatkaisu,
+            rajapinta=rajapinta,
+            user_agent="Bottitesti-kielipariteetti",
+        )
+    except RajapintaVirhe:
+        raise
     except Exception as virhe:
         raise ValueError(f"Bottiin ei saatu yhteyttä ({virhe}).") from virhe
-    polku = (vastaus_polku or "reply").split(".")
-    arvo = raaka
-    for osa in polku:
-        if isinstance(arvo, dict):
-            arvo = arvo.get(osa)
-        else:
-            arvo = None
-            break
-    return "" if arvo is None else str(arvo)
 
 
-def _vastaus_variantille(intentio, kieli, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku):
+def _vastaus_variantille(intentio, kieli, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku, rajapinta=None):
     kysymys = intentio["kysymykset"][kieli]
     intentio_vastaukset = (vastaukset or {}).get(intentio["id"]) or {}
     if isinstance(intentio_vastaukset, dict) and kieli in intentio_vastaukset:
@@ -249,6 +240,7 @@ def _vastaus_variantille(intentio, kieli, vastaukset, botti_url, kysy, pyynto_ke
         return kysy_botilta(
             botti_url, kysymys,
             pyynto_kentta=pyynto_kentta, vastaus_polku=vastaus_polku,
+            rajapinta=rajapinta,
         )
     oletus = lue_vastaukset(OLETUS_VASTAUKSET_OK)
     return str(((oletus.get(intentio["id"]) or {}).get(kieli)) or "")
@@ -373,7 +365,8 @@ def _pisteet(rivit):
 
 
 def aja_tarkistus(pakka_polku=None, vastaukset=None, botti_url=None, kysy=None,
-                  kynnys=None, pyynto_kentta="message", vastaus_polku="reply"):
+                  kynnys=None, pyynto_kentta="message", vastaus_polku="reply",
+                  rajapinta=None):
     pakka = lue_pakka(pakka_polku)
     if vastaukset is None and not botti_url and not kysy:
         vastaukset = lue_vastaukset(OLETUS_VASTAUKSET_OK)
@@ -386,6 +379,7 @@ def aja_tarkistus(pakka_polku=None, vastaukset=None, botti_url=None, kysy=None,
         for kieli in intentio["kielet"]:
             variantit[kieli] = _vastaus_variantille(
                 intentio, kieli, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku,
+                rajapinta=rajapinta,
             )
         tulos = vertaa_intentio(intentio, variantit)
         intentio_tulokset.append(tulos)

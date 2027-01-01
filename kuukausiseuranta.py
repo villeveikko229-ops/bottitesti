@@ -471,8 +471,10 @@ def _avaimet(rivit):
 
 def _on_kriittinen(rivi, rajat):
     nimi = rivi.get("nimi") or ""
-    if rajat and nimi in rajat:
-        return True
+    if rajat:
+        for raja in rajat:
+            if raja and (nimi == raja or raja in nimi):
+                return True
     return str(rivi.get("vakavuus") or "") in {"korkea", "kriittinen"}
 
 
@@ -854,11 +856,23 @@ def aja_sivuristiriita(konfig, kansio, lupa=False):
     vastaukset = {}
     if konfig.get("sivuristiriita_vastaukset"):
         vastaukset = lue_vastaukset(konfig["sivuristiriita_vastaukset"])
+    rajapinta = None
+    botti_url = None
+    if lupa and not vastaukset:
+        if konfig.get("profiili"):
+            from botti_yhteys import lataa_profiili_rajapinta
+            rajapinta = lataa_profiili_rajapinta(konfig["profiili"], url=konfig.get("url") or None)
+            botti_url = (rajapinta or {}).get("url") or konfig.get("url")
+        else:
+            botti_url = konfig.get("url")
     tulos = aja_tarkistus(
         [lahde],
         vastaukset=vastaukset,
-        botti_url=konfig.get("url") if lupa and not vastaukset else None,
+        botti_url=botti_url,
         salli_verkko=bool(lupa and _on_url(lahde)),
+        pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or "message",
+        vastaus_polku=(rajapinta or {}).get("vastaus_polku") or "reply",
+        rajapinta=rajapinta,
     )
     os.makedirs(kansio, exist_ok=True)
     kirjoita_json(os.path.join(kansio, "sivuristiriita.json"), tulos)
@@ -1304,7 +1318,7 @@ def aja_seuranta(konfig_polku=None, uusi=None, baseline=None, edellinen=None,
         raportti = lue_raportti(uusi_polku)
     sivu = None
     if konfig.get("sivuristiriita") and (
-        konfig.get("sivuristiriita_vastaukset") or (lupa and konfig.get("url"))
+        konfig.get("sivuristiriita_vastaukset") or (lupa and (konfig.get("url") or konfig.get("profiili")))
     ):
         sivu_vastaukset = konfig.get("sivuristiriita_vastaukset")
         if uusi and not sivu_vastaukset:

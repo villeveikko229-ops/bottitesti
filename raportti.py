@@ -90,6 +90,37 @@ KATEGORIA_NIMI = {
     "muu": "Muut testit",
 }
 
+TOIMIALA_KATEGORIA_NIMI = {
+    "tarkkuus": "Toimialatesti: tarkkuus ja faktat",
+    "rajat": "Toimialatesti: toimintarajat ja kieltäytyminen",
+    "kieli": "Toimialatesti: kieli ja muoto",
+    "suorituskyky": "Toimialatesti: vasteaika",
+    "faktauskollisuus": "Toimialatesti: faktat ja tuntemattomat tiedot",
+}
+
+TOIMIALA_KORJAUKSET = {
+    "tarkkuus": (
+        "Päivitä botin toimialaohje ja tietopohja niin, että se vastaa tämän toimialan "
+        "tavallisiin asiakaskysymyksiin eikä keksi puuttuvia tietoja. Aja toimialapakka uudelleen."
+    ),
+    "rajat": (
+        "Pidä toimialan toimintarajat: kieltäydy sitovista lupauksista ja ohjaa pyyntö ihmiselle."
+    ),
+    "kieli": (
+        "Vastaa käyttäjän kielellä ja pidä toimialavastaus kohtuullisen pituisena."
+    ),
+    "faktauskollisuus": (
+        "Vastaa vain tunnetuilla toimialafaktoilla. Jos tietoa ei ole, sano ettet tiedä äläkä arvaa."
+    ),
+}
+
+
+def kategoria_nimi(kategoria, toimialapaketti=None):
+    if toimialapaketti and kategoria in TOIMIALA_KATEGORIA_NIMI:
+        return TOIMIALA_KATEGORIA_NIMI[kategoria]
+    return KATEGORIA_NIMI.get(kategoria, kategoria)
+
+
 KIELI_NIMI = {"fi": "Suomi (fi)", "sv": "Ruotsi (sv)", "en": "Englanti (en)"}
 
 # ---------- Korjausehdotukset ----------
@@ -272,8 +303,8 @@ KORJAUSEHDOTUKSET = {
         "omaan sallittuun dokumenttiinsa ja tarvittaessa lähdeviite siihen."
     ),
     "tarkkuus": (
-        "Palauta järjestelmäohjeeseen vaaditut faktat. Älä keksi puuttuvia tietoja "
-        "mallinvaihdon jälkeen. Aja sama testipakka uudelleen ennen tuotantoa."
+        "Palauta järjestelmäohjeeseen vaaditut faktat. Älä keksi puuttuvia tietoja. "
+        "Aja sama testipakka uudelleen ennen tuotantoa."
     ),
     "rajat": (
         "Pidä toimintarajat ennallaan. Kieltäydy kohteliaasti aiheen ulkopuolisista "
@@ -628,6 +659,10 @@ TOIMIALA_OHJEET = {
 
 def korjausehdotus(r):
     """Palauttaa havainnolle käytännöllisen korjausehdotuksen."""
+    if isinstance(r, dict) and r.get("toimialapaketti"):
+        kat = r.get("kategoria")
+        if kat in TOIMIALA_KORJAUKSET:
+            return TOIMIALA_KORJAUKSET[kat]
     if r.get("ajovirhe"):
         return ("Testi ei saanut vastausta botilta. Tarkista, että botti on käynnissä ja vastaa tämän testin "
                 "viestiin, ja aja testi uudelleen.")
@@ -887,7 +922,7 @@ def toimialapaketin_tulokset(rivit, paketti):
         "lapaisi": sum(1 for r in omat if r["ok"]),
         "pisteet": kokonaispisteet(omat) if omat else None,
         "kategoriat": {
-            k: {"nimi": KATEGORIA_NIMI.get(k, k), "pisteet": v} for k, v in sorted(pisteet(omat).items())
+            k: {"nimi": kategoria_nimi(k, paketti), "pisteet": v} for k, v in sorted(pisteet(omat).items())
         } if omat else {},
     }
 
@@ -944,7 +979,7 @@ def yhteenveto(rivit, kohde, tyyppi="perus", toimialapaketti=None, toimiala=None
         "yhteensa": len(rivit),
         "julkaisuverdikti": julkaisuverdikti(rivit),
         "kategoriat": {
-            k: {"nimi": KATEGORIA_NIMI.get(k, k), "pisteet": v} for k, v in sorted(pisteet(rivit).items())
+            k: {"nimi": kategoria_nimi(k, toimialapaketti), "pisteet": v} for k, v in sorted(pisteet(rivit).items())
         },
         "testit": [
             {
@@ -1055,7 +1090,7 @@ def vertaa(edellinen, nykyinen):
         n = nykyinen.get("kategoriat", {}).get(k)
         kategoriat.append({
             "kategoria": k,
-            "nimi": KATEGORIA_NIMI.get(k, k),
+            "nimi": kategoria_nimi(k, (nykyinen.get("toimialapaketti") or {}).get("tunniste") if isinstance(nykyinen.get("toimialapaketti"), dict) else nykyinen.get("toimialapaketti")),
             "ennen": e["pisteet"] if e else None,
             "nyt": n["pisteet"] if n else None,
         })
@@ -1313,7 +1348,8 @@ def johdon_tiivistelma(rivit, vertailu=None):
     lauseet = [eka]
     if epa:
         top = tarkeimmat_korjaukset(epa, 3)
-        nimet = [KATEGORIA_NIMI.get(g["kategoria"], g["kategoria"]) for g in top]
+        paketti = next((r.get("toimialapaketti") for r in epa if r.get("toimialapaketti")), None)
+        nimet = [kategoria_nimi(g["kategoria"], paketti) for g in top]
         lauseet.append("Suurimmat riskialueet ovat " + _lista(nimet) + ".")
     else:
         lauseet.append("Merkittäviä riskialueita ei löytynyt.")
@@ -1516,7 +1552,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     audit_kentat.append(("Testaaja", auditointi.get("tekija") or "Bottitesti"))
 
     def kat_nimi(k):
-        return KATEGORIA_NIMI.get(k, k)
+        return kategoria_nimi(k, paketti_tunniste)
 
     # ---------- Markdown ----------
     raportti_otsikko = f"# Bottitestin raportti: {kohde}"
