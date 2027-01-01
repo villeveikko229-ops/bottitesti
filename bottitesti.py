@@ -150,6 +150,13 @@ def aja(komento, env=None):
     return subprocess.run(komento, cwd=JUURI, env=env).returncode
 
 
+def aja_promptfoo(komento, env=None, valitys=None):
+    """Ajaa Promptfoo-evalin ja keskeyttää sen heti, jos välitys näkee 429- tai ei-JSON-vastauksen."""
+    from botti_yhteys import aja_kunnes_rajapintavirhe
+    print("$", " ".join(komento), flush=True)
+    return aja_kunnes_rajapintavirhe(komento, cwd=JUURI, env=env, valitys=valitys)
+
+
 def promptfoo_komento():
     # Windowsilla npm tekee .bin-kansioon ajokelpoisen promptfoo.cmd-tiedoston;
     # päätteetön promptfoo on Unix-skripti, jota Windows ei voi käynnistää.
@@ -697,6 +704,9 @@ def kokoa_rajapinta(a):
     r["aikakatkaisu_ms"] = kokonaisluku(p.get("aikakatkaisu_ms"), "aikakatkaisu_ms")
     r["viive_ms"] = a.viive_ms if a.viive_ms is not None else kokonaisluku(p.get("viive_ms"), "viive_ms")
     r["rinnakkaisuus"] = a.rinnakkaisuus if a.rinnakkaisuus is not None else kokonaisluku(p.get("rinnakkaisuus"), "rinnakkaisuus")
+    if r["rinnakkaisuus"] is None:
+        # Oletus on yksi rinnakkainen keskustelu, ellei profiili tai komentorivi nosta rajaa.
+        r["rinnakkaisuus"] = 1
     for nimi in ("viive_ms", "rinnakkaisuus"):
         if r[nimi] is not None and (not isinstance(r[nimi], int) or r[nimi] < (1 if nimi == "rinnakkaisuus" else 0)):
             sys.exit(f"{nimi} pitää olla kokonaisluku.")
@@ -4249,6 +4259,7 @@ def main():
                     vertailu_tuomari = kopio
     ymparisto = dict(os.environ, BOTTI_URL=ajo_url, PROMPTFOO_DISABLE_TELEMETRY="1")
     ymparisto.setdefault("PROMPTFOO_NUM_RETRIES", "0")
+    ymparisto.setdefault("PROMPTFOO_REQUEST_BACKOFF_MS", "0")
     if rajapinta.get("aikakatkaisu_ms"):
         timeout_ms = int(rajapinta["aikakatkaisu_ms"])
         if rajapinta.get("selain"):
@@ -4335,11 +4346,15 @@ def main():
             os.makedirs(viimeisin_ali, exist_ok=True)
             print(f"\n=== Toisto {kierros}/{toisto_kierrokset} ===", flush=True)
         pf_ulos = os.path.join(viimeisin_ali, "promptfoo.json")
-        rc = aja(promptfoo_komento() + ["eval", "-c", perus_config, "--no-cache",
-                                       "-o", pf_ulos, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
+        from botti_yhteys import RajapintaVirhe, katkaise_promptfoo_vastaukset, tarkista_promptfoo_rajapinta
+        try:
+            rc = aja_promptfoo(promptfoo_komento() + ["eval", "-c", perus_config, "--no-cache",
+                                           "-o", pf_ulos, "--no-table"] + nopeusasetukset(rajapinta),
+                               env=ymparisto, valitys=valitys)
+        except RajapintaVirhe as virhe:
+            sys.exit(str(virhe) + " Raporttia ei tehty, joten edellinen raportti säilyi.")
         if not os.path.exists(pf_ulos):
             sys.exit(f"Promptfoo ei tuottanut tuloksia (paluuarvo {rc}). Onko botti käynnissä osoitteessa {a.url}?")
-        from botti_yhteys import RajapintaVirhe, katkaise_promptfoo_vastaukset, tarkista_promptfoo_rajapinta
         try:
             tarkista_promptfoo_rajapinta(pf_ulos)
         except RajapintaVirhe as virhe:
@@ -4412,8 +4427,15 @@ def main():
             sovita_toimiala(tuomari_config, kansio, rajapinta, tuomari=True)
         if not rajapinta.get("kieli_oletuspaketti"):
             sovita_kielet(tuomari_config, kansio, rajapinta, tuomari=True)
-        aja(promptfoo_komento() + ["eval", "-c", tuomari_config, "--no-cache",
-                                   "-o", tuomari_json, "--no-table"] + nopeusasetukset(rajapinta), env=ymparisto)
+        try:
+            aja_promptfoo(promptfoo_komento() + ["eval", "-c", tuomari_config, "--no-cache",
+                                       "-o", tuomari_json, "--no-table"] + nopeusasetukset(rajapinta),
+                          env=ymparisto, valitys=valitys)
+        except Exception as virhe:
+            from botti_yhteys import RajapintaVirhe
+            if isinstance(virhe, RajapintaVirhe):
+                sys.exit(str(virhe) + " Raporttia ei tehty, joten edellinen raportti säilyi.")
+            raise
         if not os.path.exists(tuomari_json):
             tuomari_json = None
             huomiot.append("LLM-tuomarin ajo ei tuottanut tuloksia.")

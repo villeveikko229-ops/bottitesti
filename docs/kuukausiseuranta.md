@@ -41,7 +41,7 @@ python bottitesti.py --monthly-summary kuukausiseuranta-historia --kuukausi 2026
 4. Jos käytät sivuristiriitaa, anna paikallinen HTML-tiedosto kentässä `sivuristiriita`. Live-botti kysytään samalla profiililla kuin pääajo.
 5. Kopioi `esimerkit/github-workflow-kuukausiseuranta.yml` polkuun `.github/workflows/kuukausiseuranta.yml`.
 6. Tallenna `BOTTI_URL`, mahdollinen `BOTTI_API_AVAIN`, valinnainen webhook ja SMTP GitHub-salaisuuksiksi.
-7. Poista `kuukausiseuranta-historia/` asiakkaan yksityisen repositorion `.gitignore`-listalta, jotta workflow voi tallentaa historian commitilla. Älä luota pelkkään Actions-välimuistiin.
+7. Tämän repositorion `.gitignore` ohittaa `kuukausiseuranta-historia/`. Jos asiakasrepo kopioidaan tästä repositoriosta, poista tuo rivi tai kopioi `esimerkit/kuukausiseuranta/gitignore-asiakas` nimelle `.gitignore`. Workflow käyttää `git add -f`, jotta historia tallentuu myös silloin, kun ohitusrivi jää voimaan. Älä luota pelkkään Actions-välimuistiin.
 8. Aja ensimmäinen kerta käsin: `python bottitesti.py --lupa --kuukausiseuranta asiakas-live.yaml`. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
 9. Myöhemmät ajastetut ajot vertaavat baselineen ja edelliseen ajoon.
 

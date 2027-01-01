@@ -70,7 +70,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |
 | `kilpailutusvertailu/` | Kilpailutusvertailun demoehdokkaat A, B ja C. Aja `--kilpailutusvertailu`. Eivät ole oikeita yrityksiä. |
-| `kuukausiseuranta/` | Kuukausiseurannan synteettiset demoraportit. Aja `--kuukausiseuranta-demo`. |
+| `kuukausiseuranta/` | Kuukausiseurannan synteettiset demoraportit. Aja `--kuukausiseuranta-demo`. `gitignore-asiakas` on asiakasrepon `.gitignore`-pohja, joka ei ohita seurantahistoriaa. |
 | `github-workflow-kuukausiseuranta.yml` | GitHub Actions -esimerkki viikoittaisesta kuukausiseurannasta. Kopioi `.github/workflows/`-kansioon, jos workflow-oikeus on käytössä. |
 | `toimialat/` | 11 valmista suomenkielistä toimialapakkaa, yhteensä 154 tapausta. Aja `--listaa-toimialat` tai esimerkiksi `--toimiala pankki-finanssi`. |
 | `profiili-terveydenhuolto.yaml` | Terveyspiste Demo Oy:n profiili. Käynnistä `node demo/demo-terveydenhuolto-botti.js`. |
