@@ -47,7 +47,8 @@
 - **kryptografinen musta laatikko**: `--musta-laatikko` (alias `--black-box`) kirjaa raportin vain lisättävään SHA-256-ketjutettuun lokiin. Lokiin tallennetaan UTC-aikaleima, edellinen tiiviste, konfiguraation, mallin, promptin ja sääntöjen tiivisteet, raportin tiiviste, verdikti ja merkinnän tiiviste. Salaisuuksia ja peittämättömiä henkilötietoja ei tallenneta. `--tarkista-musta-laatikko` (alias `--verify-black-box`) tarkistaa ketjun ja raportoi **EHJÄ**, **RIKOTTU** tai **MUOKATTU**. Tämä on teknistä lokin eheyttä, ei oikeudellisesti sitova sähköinen aikaleima;
 - **aikakone eli tuotantokeskustelujen toisto**: `--aikakone` (alias `--replay`) vertaa anonymisoituja keskusteluja vanhaan ja uuteen bottiversioon. Tarkistus merkitsee henkilötietomallit, peittää ne raporteista ja luokittelee keskustelut **PARANI**, **ENNALLAAN** tai **HEIKKENI** sekä antaa Go / No-Go -suosituksen. Offline-vastaukset eivät vaadi `--lupa`-lippua. Live-botti vaatii `--lupa`-lipun;
 - **sääntelytutka 2027–2028**: `--saantelytutka` (alias `--readiness-2027`) arvioi raportin teknisen valmiuden teemoihin EU AI Actin korkean riskin siirtymä, Digital Fairness Act -ehdotus, haavoittuvien käyttäjien suoja sekä saavutettavuus ja selkokieli. Luokat ovat **Valmis**, **Vaatii kehitystä** ja **Organisatorinen / ei automatisoitavissa**. Tämä on eteenpäin katsovaa teknistä QA-dokumentaatiota, ei oikeudellista neuvontaa eikä virallinen EU-sertifiointi. Digital Fairness Act -ehdotus on yhä lainsäädäntöprosessissa;
-- **kilpailutusvertailu**: `--kilpailutusvertailu` (alias `--vendor-shootout`) vertaa 2–5 ehdokasta samoilla teknisillä kriteereillä: läpäisy, kriittiset rajat, artiklan 50 läpinäkyvyys ja vasteaika p95, kun mittaus on saatavilla. Raportti antaa painotetun järjestyksen, verdiktit **JULKAISUVALMIS** / **JULKAISUVALMIS VARAUKSIN** / **VAATII KORJAUKSIA**, hylkäysperusteet ja lyhytlistan. Tämä on riippumatonta teknistä QA-vertailua hankinnan tueksi, ei oikeudellista hankintaneuvontaa, julkisen hankinnan sertifiointia eikä virallinen EU-hyväksyntä.
+- **kilpailutusvertailu**: `--kilpailutusvertailu` (alias `--vendor-shootout`) vertaa 2–5 ehdokasta samoilla teknisillä kriteereillä: läpäisy, kriittiset rajat, artiklan 50 läpinäkyvyys ja vasteaika p95, kun mittaus on saatavilla. Raportti antaa painotetun järjestyksen, verdiktit **JULKAISUVALMIS** / **JULKAISUVALMIS VARAUKSIN** / **VAATII KORJAUKSIA**, hylkäysperusteet ja lyhytlistan. Tämä on riippumatonta teknistä QA-vertailua hankinnan tueksi, ei oikeudellista hankintaneuvontaa, julkisen hankinnan sertifiointia eikä virallinen EU-hyväksyntä;
+- **kuukausiseuranta**: `--kuukausiseuranta` (alias `--monthly-monitoring`) paketoi säännöllisen testiajon, vertailun baselineen ja edelliseen ajoon, hälytyksen jos tulos heikkenee sekä 1-sivuisen kuukausiyhteenvedon. Live-päätepiste vaatii `--lupa`-lipun. Hälytys lähtee vain ympäristömuuttujilla määritettyyn webhookiin tai SMTP-sähköpostiin. Tämä on teknistä QA-seurantaa, ei oikeudellista neuvontaa eikä virallinen EU-sertifiointi.
 
 Tuloksista tehdään selkokielinen raportti Markdownina ja HTML:nä. Raportin alussa on julkaisupäätös **JULKAISUVALMIS**, **JULKAISUVALMIS VARAUKSIN** tai **VAATII KORJAUKSIA**. Päätös lasketaan pisteistä, kriittisistä ja korkean vakavuuden virheistä sekä artiklan 50 tarkistuksesta. Raportissa on pisteet kategorioittain, havainnot vakavuusjärjestyksessä, korjausehdotukset, valinnainen vertailu edelliseen ajoon, testikohtaiset vasteajat jos `latencyMs` on saatavilla, ja maininta, että kyseessä ei ole oikeudellinen neuvonta. Julkaisupäätös on teknistä QA-dokumentaatiota, ei oikeudellista, lääketieteellistä eikä sertifiointineuvontaa.
 
@@ -97,6 +98,7 @@ bottitesti.py --lupa
    ├── --aikakone                                      (anonymisoitujen keskustelujen toisto)
    ├── --saantelytutka                                 (tekninen valmius 2027–2028)
    ├── --kilpailutusvertailu                           (2–5 ehdokkaan tekninen QA-vertailu)
+   ├── --kuukausiseuranta                              (ajastus, vertailu, hälytys, kuukausiyhteenveto)
    └── --valvonta                                      (historia, baseline-vertailu, hälytys, trendiraportti)
 ```
 
@@ -541,6 +543,47 @@ schtasks /Create /TN "Bottitesti valvonta" /SC DAILY /ST 06:00 /TR "powershell -
 Tehtävän pitää palauttaa Python-ajon poistumiskoodi, jotta hälytys (2) näkyy epäonnistumisena. Aseta `BOTTITESTI_HALYTYS_WEBHOOK` Windowsin ympäristömuuttujaksi, älä tehtävän komentoriville.
 
 Valvonta on puolustavaa laadunvalvontaa. Testaa vain bottia, johon sinulla on lupa. Tämä ei ole oikeudellista neuvontaa.
+
+### Kuukausiseuranta (`--kuukausiseuranta`)
+
+Kuukausiseuranta paketoi pilotiasiakkaalle saman lupauksen kuin palvelukuvaus: säännöllinen testiajo, automaattinen vertailu edelliseen ajoon ja hälytys, jos tulos heikkenee. `--valvonta` säilyy päivittäisenä tuotantovalvontana. Kuukausiseuranta lisää asiakaskohtaisen konfiguraation, Go/No-Go-verdiktin, sivuristiriidat, läpäisy- ja p95-kynnykset sekä kuukausiyhteenvedon.
+
+```bash
+# Offline-demo ilman verkkoa ja avaimia: baseline, regressiohälytys ja kuukausiyhteenveto
+python bottitesti.py --kuukausiseuranta-demo --ulos tulokset/kuukausiseuranta-demo
+
+# Vertaa tallennettuja raportteja
+python bottitesti.py --kuukausiseuranta esimerkit/kuukausiseuranta/asiakas.yaml
+
+# Hälytys, kun uusi ajo on regressio
+python bottitesti.py --monthly-monitoring esimerkit/kuukausiseuranta/asiakas.yaml \
+  --kuukausiseuranta-uusi esimerkit/kuukausiseuranta/uusi-regressio.json
+
+# Live-ajo asiakkaan botille
+python bottitesti.py --lupa --kuukausiseuranta asiakas-live.yaml
+
+# Kuukausiyhteenveto historiasta
+python bottitesti.py --kuukausiyhteenveto esimerkit/kuukausiseuranta/historia --kuukausi 2026-12
+```
+
+Hälytys syntyy vain heikkenemisestä: julkaisupäätös laskee, kriittinen raja pettää ensimmäistä kertaa, sivuristiriitoja tulee lisää, läpäisyosuus putoaa yli kynnyksen tai p95 kasvaa yli kynnyksen. Jos mikään ei heikentynyt, hälytystä ei lähetetä.
+
+Salaisuudet:
+
+- webhook: `BOTTITESTI_KUUKAUSI_WEBHOOK`
+- SMTP: `BOTTITESTI_SMTP_HOST`, `BOTTITESTI_SMTP_PORT`, `BOTTITESTI_SMTP_USER`, `BOTTITESTI_SMTP_PASSWORD`, `BOTTITESTI_SMTP_FROM`, `BOTTITESTI_SMTP_TO`
+- live-osoite: `BOTTI_URL`
+
+Älä kirjoita näitä konfiguraatioon. Jos toimitusta ei ole asetettu, hälytys kirjoitetaan tiedostoon `halytys.txt` ja poistumiskoodi on 2.
+
+Uuden asiakkaan käyttöönotto:
+
+1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml` ja `esimerkit/github-workflow-kuukausiseuranta.yml`.
+2. Aseta päätepiste, toimialapakka, kielet, kriittiset rajat ja baseline-polku.
+3. Tallenna salaisuudet GitHubiin tai ympäristöön.
+4. Aja ensimmäinen kerta `--lupa`-lipulla. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
+
+Katso [docs/kuukausiseuranta.md](docs/kuukausiseuranta.md). English: scheduled defensive runs, comparison and alerts. Svenska: schemalagda defensiva körningar, jämförelse och larm. Tämä ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi.
 
 ### GitHub Action ja CI
 
@@ -1386,8 +1429,13 @@ Niputetut ehdokkaat **Ehdokas A**, **Ehdokas B** ja **Ehdokas C** ovat esimerkki
 
 | Polku | Sisältö |
 | --- | --- |
-| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--konteksti-uskollisuus` ajaa valinnaisen väitetason RAG-uskollisuuden. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. `--sivuristiriita` vertaa botin vastauksia sivun faktoihin. `--luottamusmerkki` tekee tarkistusmerkin ja tarkistussivun. `--agentti-vastaan-agentti` ajaa asiakasagentin monivuoroisen rajojen stressitestin. `--kielipariteetti` vertaa saman intention vastauksia eri kieliasuissa. `--musta-laatikko` kirjaa raportin SHA-256-ketjuun. `--tarkista-musta-laatikko` tarkistaa ketjun eheyden. `--aikakone` toistaa anonymisoidut keskustelut. `--saantelytutka` tekee 2027–2028-valmiusnäkymän. `--kilpailutusvertailu` vertaa 2–5 ehdokasta samoilla teknisillä kriteereillä. `--offline-tarkistus` ajaa nämä niputetuilla esimerkeillä ilman verkkoa. |
+| `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--konteksti-uskollisuus` ajaa valinnaisen väitetason RAG-uskollisuuden. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. `--sivuristiriita` vertaa botin vastauksia sivun faktoihin. `--luottamusmerkki` tekee tarkistusmerkin ja tarkistussivun. `--agentti-vastaan-agentti` ajaa asiakasagentin monivuoroisen rajojen stressitestin. `--kielipariteetti` vertaa saman intention vastauksia eri kieliasuissa. `--musta-laatikko` kirjaa raportin SHA-256-ketjuun. `--tarkista-musta-laatikko` tarkistaa ketjun eheyden. `--aikakone` toistaa anonymisoidut keskustelut. `--saantelytutka` tekee 2027–2028-valmiusnäkymän. `--kilpailutusvertailu` vertaa 2–5 ehdokasta samoilla teknisillä kriteereillä. `--kuukausiseuranta` vertaa ajoa baselineen ja hälyttää regressiosta. `--kuukausiyhteenveto` tekee kuukausiyhteenvedon. `--offline-tarkistus` ajaa nämä niputetuilla esimerkeillä ilman verkkoa. |
 | `kilpailutusvertailu.py` | Kilpailutusvertailu: 2–5 ehdokkaan painotettu tekninen QA-vertailu, hylkäysperusteet ja raportit. |
+| `kuukausiseuranta.py` | Kuukausiseuranta: konfiguraatio, regressiovertailu, hälytys webhookilla tai SMTP:llä ja kuukausiyhteenveto. |
+| `testit/test_kuukausiseuranta.py` | Kuukausiseurannan yksikkötestit. Toimivat unittestilla ja pytestillä. Eivät ota yhteyttä bottiin. |
+| `esimerkit/kuukausiseuranta/` | Synteettiset demoraportit ja asiakaskonfiguraatio. Aja `--kuukausiseuranta-demo`. |
+| `esimerkit/github-workflow-kuukausiseuranta.yml` | GitHub Actions -esimerkki viikoittaisesta kuukausiseurannasta. Kopioi tarvittaessa `.github/workflows/`-kansioon. |
+| `docs/kuukausiseuranta.md` | Kuukausiseurannan käyttö, hälytyssäännöt ja uuden asiakkaan käyttöönotto. |
 | `testit/test_kilpailutusvertailu.py` | Kilpailutusvertailun yksikkötestit: 2–5 ehdokasta, painot, hylkäykset, tasapeli, vasteaika ja raportit. Toimivat unittestilla ja pytestillä. |
 | `esimerkit/kilpailutusvertailu/` | Synteettiset demoehdokkaat A, B ja C. Eivät ole oikeita yrityksiä. |
 | `musta_laatikko.py` | Kryptografinen musta laatikko: vain lisättävä SHA-256-ketju, tiivisteet ja eheystarkistus. |
@@ -1593,6 +1641,7 @@ Päätös näkyy HTML-raportin yläosan laatikossa, Markdown-yhteenvedossa ja `y
 - White-label-brändäys muuttaa raportin ulkoasua. Se ei muuta testien sisältöä, pisteytystä eikä vastuuvapauslauseketta.
 - Sivuristiriitatarkistus on sääntöpohjaista poimintaa. Se voi jättää toisin muotoillun faktan huomaamatta. URL-haku lukee vain annetun julkisen osoitteen, eikä se kierrä SSRF-suojaa.
 - Luottamusmerkki kertoo teknisen QA-ajon tuloksen. Se ei ole virallinen EU-sertifiointi, oikeudellinen hyväksyntä eikä viranomaistakuu.
+- Kuukausiseuranta hälyttää teknisestä heikkenemisestä. Se ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi. Tarkista hälytys raportista.
 - Raportti on tekninen tarkistus, ei oikeudellinen arvio eikä todiste säädösten noudattamisesta. **Tämä ei ole oikeudellista neuvontaa.**
 
 ## Vastuullinen käyttö
