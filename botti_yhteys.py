@@ -403,6 +403,12 @@ class _ValitysKasittelija(BaseHTTPRequestHandler):
             tyyppi = "application/json"
             if koodi == 429:
                 self.tila["rate"] += 1
+                self.send_response(429)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Retry-After", "0")
+                self.end_headers()
+                self.wfile.write(sisalto or b'{"error":"rate"}')
+                return
         except (urllib.error.URLError, TimeoutError, OSError):
             self.send_response(502)
             self.send_header("Content-Type", "application/json")
@@ -411,6 +417,12 @@ class _ValitysKasittelija(BaseHTTPRequestHandler):
             return
         if int(koodi) == 429:
             self.tila["rate"] += 1
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Retry-After", "0")
+            self.end_headers()
+            self.wfile.write(sisalto or b'{"error":"rate"}')
+            return
         try:
             data = json.loads(sisalto.decode("utf-8") or "")
         except (ValueError, UnicodeDecodeError):
@@ -473,3 +485,30 @@ class SovitinValitys:
             self.palvelin.shutdown()
             self.palvelin.server_close()
             self.palvelin = None
+
+
+def aja_kunnes_rajapintavirhe(komento, cwd=None, env=None, valitys=None, vali=0.2):
+    """Ajaa komennon ja keskeyttää sen, jos välitys havaitsee 429- tai ei-JSON-vastauksen."""
+    import subprocess
+
+    prosessi = subprocess.Popen(komento, cwd=cwd, env=env)
+    while prosessi.poll() is None:
+        tila = getattr(valitys, "tila", None) or {}
+        if tila.get("rate") or tila.get("ei_json"):
+            prosessi.terminate()
+            try:
+                prosessi.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                prosessi.kill()
+                prosessi.wait(timeout=5)
+            if tila.get("rate"):
+                raise RajapintaVirhe(
+                    "Rajapinta vastasi 429 Too Many Requests kesken ajon. "
+                    "Ajo keskeytettiin. Rajaa nopeutta asetuksilla --rinnakkaisuus 1 ja --viive-ms 1000."
+                )
+            raise RajapintaVirhe(
+                "Rajapinta palautti ei-JSON-vastauksen kesken ajon. "
+                "Ajo keskeytettiin. Tarkista vastaus_polku ja botin vastausmuoto."
+            )
+        time.sleep(vali)
+    return prosessi.returncode

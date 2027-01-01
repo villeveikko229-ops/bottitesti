@@ -119,6 +119,9 @@ npm install
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+# Kehittäjälle: pytest ei kuulu requirements.txt-tiedostoon.
+# pip install pytest==8.3.4
+# python -m pytest testit -q
 
 # 2. Käynnistä demo-botti omassa terminaalissaan
 node demo/demo-botti.js              # kertoo olevansa tekoäly
@@ -226,6 +229,7 @@ python bottitesti.py --lupa --profiili oma-profiili.yaml --vastaus-polku answer 
 ```
 
 - Profiilin kentät voi ohittaa komentorivillä: `--url`, `--kohde`, `--pyynto-kentta`, `--vastaus-polku`, `--avain-muuttuja`, `--avain-otsikko`, `--avain-etuliite`, `--istunto-kentta`, `--rinnakkaisuus` ja `--viive-ms`.
+- Jos profiili ei aseta `rinnakkaisuus`-arvoa, ajo käyttää oletusta 1. Velho kirjoittaa profiiliin `rinnakkaisuus: 1`.
 - API-avain luetaan vain ympäristömuuttujasta. Ajokohtaiseen asetustiedostoon kirjoitetaan vain viittaus, esimerkiksi `{{ env.BOTTI_API_AVAIN }}`, eikä avainta tulosteta. Jos muuttujaa ei ole asetettu tai rajapinta vastaa 401 tai 403, ajo pysähtyy selvään virheilmoitukseen.
 - Profiili koskee sekä perusajoa että `--tuomari`-ajoa. garak käyttää vain oletusrajapintaa, joten profiilia käytettäessä garak-testit ohitetaan.
 - Ennen ajoa työkalu tarkistaa myös, että vastauspolku löytyy rajapinnan vastauksesta.

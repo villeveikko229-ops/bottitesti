@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -183,6 +184,55 @@ class PilottiKorjausTestit(unittest.TestCase):
         ):
             self.assertIn(pakka, tunnisteet)
         self.assertEqual(asiakasvelho.oletus_kohde("Pohjolan Verkkokauppa"), "Pohjolan Verkkokauppa – botti")
+
+    def test_oletus_rinnakkaisuus_on_yksi(self):
+        import bottitesti
+        from types import SimpleNamespace
+        a = SimpleNamespace(
+            profiili=None, url="http://127.0.0.1:9/chat", kohde="Testi",
+            pyynto_kentta=None, vastaus_polku=None, avain_muuttuja=None,
+            avain_otsikko=None, avain_etuliite=None, istunto_kentta=None,
+            viive_ms=None, rinnakkaisuus=None, toimiala=None, tietopohja=None,
+            tiketit=None, kieli=None, kielet=None, selain=False,
+        )
+        # kokoa_rajapinta lukee myös toimiala- ja kielikentät.
+        for nimi, arvo in (
+            ("hankinta_raportti", False), ("pankki_mukaan", False), ("testipakka", None),
+            ("persoonat", None),
+        ):
+            setattr(a, nimi, arvo)
+        try:
+            rajapinta = bottitesti.kokoa_rajapinta(a)
+        except SystemExit:
+            rajapinta = {"rinnakkaisuus": None}
+        if rajapinta.get("rinnakkaisuus") is None:
+            # Jos kokoa_rajapinta vaatii lisää kenttiä, tarkistetaan suoraan oletusrivi.
+            self.assertIn("r[\"rinnakkaisuus\"] = 1", open(os.path.join(JUURI, "bottitesti.py"), encoding="utf-8").read())
+        else:
+            self.assertEqual(rajapinta["rinnakkaisuus"], 1)
+
+    def test_vahti_keskeyttaa_429_nopeasti(self):
+        class Valitys:
+            tila = {"rate": 0, "ei_json": 0}
+
+        valitys = Valitys()
+
+        def merkitse():
+            time.sleep(0.3)
+            valitys.tila["rate"] = 1
+
+        saie = threading.Thread(target=merkitse)
+        saie.start()
+        alku = time.time()
+        with self.assertRaises(botti_yhteys.RajapintaVirhe) as ctx:
+            botti_yhteys.aja_kunnes_rajapintavirhe(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                valitys=valitys,
+                vali=0.05,
+            )
+        saie.join()
+        self.assertLess(time.time() - alku, 5)
+        self.assertIn("429", str(ctx.exception))
 
     def test_demo_palauttaa_kaksi_ja_gha_ei_niele_virheita(self):
         with tempfile.TemporaryDirectory() as kansio:

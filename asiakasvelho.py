@@ -410,6 +410,7 @@ def keraa_tiedot():
             if etuliite == "(tyhjä)":
                 etuliite = ""
             data["avain_etuliite"] = etuliite
+        data["rinnakkaisuus"] = 1
     else:
         print(
             "Selainwidget-testaus on tarkoitettu vain boteille, joita testataan sivuston omistajan luvalla.",
