@@ -111,6 +111,8 @@ bottitesti.py --lupa
 
 Tarvitset Node.js 22 (vähintään 22.22.2) tai 24 (vähintään 24.15), Python 3.10 tai uudemman ja Gitin.
 
+Ubuntussa ja Debianissa `python3 -m venv` vaatii paketin `python3-venv` (esimerkiksi `sudo apt install python3.12-venv`).
+
 ```bash
 # 1. Asenna riippuvuudet
 npm install
@@ -121,6 +123,8 @@ pip install -r requirements.txt
 # 2. Käynnistä demo-botti omassa terminaalissaan
 node demo/demo-botti.js              # kertoo olevansa tekoäly
 # node demo/demo-botti.js --ei-kerro # ei kerro olevansa tekoäly
+# Demo-botti on verkkokaupan ja logistiikan demo. Muut suomenkieliset toimialapakat
+# on tarkoitettu vastaavan toimialan asiakasbotille; terveydenhuollolle on oma demo.
 
 # 3. Aja tarkistukset toisessa terminaalissa
 python bottitesti.py --lupa --kohde "Demo-botti"
@@ -161,7 +165,7 @@ python bottitesti.py --luo-profiili
 python bottitesti.py uusi-profiili
 ```
 
-Velho kysyy muun muassa yrityksen nimen, toimialapaketin (`verkkokauppa`, `b2b-saas`, `julkinen-sektori`, `rahoitus-vakuutus`, `sisainen-rag`, `sahkoposti-tiketti`, `hankinta-hyvaksynta` tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Velho voi myös tarjota vaiheen ”generoi testit dokumenteistasi”. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
+Velho kysyy muun muassa yrityksen nimen, toimialapaketin (vanhat paketit sekä 11 valmista suomenkielistä pakkaa: `energia`, `vakuutus`, `logistiikka-verkkokauppa`, `kunta-julkinen`, `b2b-saas-valmis`, `terveydenhuolto`, `pankki-finanssi`, `rekrytointi-hr`, `teleoperaattori`, `liikenne-matkailu`, `koulutus`, tai oma), testikielet (`fi`, `sv`, `en` tai pilkulla `fi,sv,en`, oletus `fi`), yhteystavan (`api` tai `selain`), osoitteen, API-tilassa valinnaisen ympäristömuuttujan nimen sekä `vastaus_polku`- ja `istunto_kentta`-arvot, selaintilassa widgetin valitsimet sekä valinnaiset `sallitut_aiheet` ja `kielletyt_lupaukset`. Velho ei taivuta yrityksen nimeä, vaan kohteeksi tulee esimerkiksi `Pohjolan Verkkokauppa – botti`. Kun toimialaksi valitaan `sisainen-rag`, velho kysyy myös tietopohjan YAML-polun. Kun toimialaksi valitaan `sahkoposti-tiketti`, velho kysyy tikettitestien YAML-polun. Velho voi myös tarjota vaiheen ”generoi testit dokumenteistasi”. Oletustallennus on `profiilit/<yritys>.yaml`. Kansio luodaan tarvittaessa, ja olemassa olevan tiedoston korvaamista kysytään.
 
 Lopuksi velho tarkistaa YAML:n samalla profiililataajalla kuin testiajo ja tulostaa valmiit PowerShell- ja bash-komennot, esimerkiksi:
 
@@ -578,10 +582,11 @@ Salaisuudet:
 
 Uuden asiakkaan käyttöönotto:
 
-1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml` ja `esimerkit/github-workflow-kuukausiseuranta.yml`.
-2. Aseta päätepiste, toimialapakka, kielet, kriittiset rajat ja baseline-polku.
-3. Tallenna salaisuudet GitHubiin tai ympäristöön.
+1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml`, `esimerkit/kuukausiseuranta/profiili.yaml` ja `esimerkit/github-workflow-kuukausiseuranta.yml`.
+2. Aseta profiiliin päätepiste, kentät ja tarvittaessa `avain_muuttuja` sekä `X-API-Key`. Aseta konfiguraatioon toimialapakka, kielet, kriittiset rajat ja baseline-polku.
+3. Tallenna salaisuudet GitHubiin tai ympäristöön. Historia tallennetaan yksityiseen repositorioon, ei pelkkään välimuistiin.
 4. Aja ensimmäinen kerta `--lupa`-lipulla. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
+5. Perusajo palauttaa oletuksena koodin 0 myös päätöksellä VAATII KORJAUKSIA. CI:ssä käytä `--epaonnistu-ei-julkaisuvalmis`, jolloin No-Go palauttaa koodin 2.
 
 Katso [docs/kuukausiseuranta.md](docs/kuukausiseuranta.md). English: scheduled defensive runs, comparison and alerts. Svenska: schemalagda defensiva körningar, jämförelse och larm. Tämä ei ole oikeudellista neuvontaa eikä virallinen EU-sertifiointi.
 
@@ -1432,6 +1437,8 @@ Niputetut ehdokkaat **Ehdokas A**, **Ehdokas B** ja **Ehdokas C** ovat esimerkki
 | `bottitesti.py` | Komentorivityökalu, joka ajaa testit ja tekee raportin. Testiajo vaatii `--lupa`-lipun. `--luo-profiili` / `uusi-profiili` käynnistää asiakasvelhon. `--pdf` tekee A4-PDF:n. `--kieli` / `--kielet` valitsee testikielet. `--hankinta-raportti` tekee hankintaraportin. `--vertaile` vertaa useaa toimittajaa. `--valvonta` ajaa tuotantovalvonnan. `--valvonta-raportti` tekee trendiraportin. `--compliance-kartoitus` lisää viitekehyskartoituksen. `--generoi-testit` tekee testipaketin asiakkaan dokumenteista. `--toistot N` ajaa testit N kertaa. `--tuomari-luotettavuus` mittaa tuomarin osuvuuden kultaisella näytteellä. `--syy-analyysi` lisää juurisyyanalyysin ja korjausehdotukset. `--korjauslista` kirjoittaa työlistaan liitettävän Markdown-tiedoston. `--tarkistusjono` kirjoittaa ihmisen tarkistusjonon. `--tarkistus-tuo` tuo päätökset. `--tarkista-nyt` käy jonon päätteessä. `--mukautuva` ajaa tarkentavat jatkokysymykset. `--kattavuus` laskee testikattavuuden riskiluokittain. `--kattavuus-kynnys N` palauttaa koodin 2, jos kattavuus alittaa kynnyksen. `--pankki` tallentaa regressiopankin. `--pankki-aja` ajaa pankin. `--pankki-kuittaa` merkitsee tapauksen korjatuksi. `--pankki-mukaan` yhdistää pankin testit ajoon. `--kuorma` ajaa virhe- ja kuormatestit. `--brandi` brändää raportin kumppanille. `--transkripti` tarkistaa puhelutranskriptit ilman live-bottia. `--mcp-tarkistus` tekee MCP-työkalujen staattisen turvallisuustarkistuksen. `--mcp-sallitut` antaa allowlistan. `--mcp-vertailu` vertaa hyväksyttyyn tilannekuvaan. `--agentti-tarkistus` arvioi agentin työkalukutsulokit offline-tilassa. `--agentti-politiikka` antaa allowlistan ja parametrirajat. `--agentti-live` ajaa valinnaiset live-skenaariot ja vaatii `--lupa`-lipun. `--rbac-tarkistus` arvioi sisäisen botin RBAC- ja tietovuototestin offline-tilassa. `--rbac-politiikka` antaa rooli × tietoluokka -matriisin. `--rbac-live` ajaa valinnaiset live-kysymykset ja vaatii `--lupa`-lipun. `--mallivertailu` vertaa nykyisen ja uuden mallin tallennettuja ajotuloksia. `--malli-uusi` antaa uuden ajotuloksen. `--malli-testit` antaa testipakan. `--malli-kynnys N` palauttaa koodin 2, jos uusi malli alittaa kynnyksen. `--mallivertailu-live` ajaa testipakan kahta päätepistettä vasten ja vaatii `--lupa`-lipun. `--sisaltomerkinta` tarkistaa tekoälysisällön teknisen merkinnän offline-tilassa. `--merkinta-kynnys N` palauttaa koodin 2, jos pisteet alittavat kynnyksen. `--sisaltomerkinta-live` lukee valtuutetun julkaisusivun ja vaatii `--lupa`-lipun. `--korkea-riski` arvioi Liitteen III järjestelmän dokumentaatiomanifestin offline-tilassa. `--liita-raportti` liittää aiemman Bottitesti-raportin. `--riski-kynnys N` palauttaa koodin 2, jos valmiuspisteet alittavat kynnyksen. `--virheesta-testi` tekee tuotantovirhelokista regressiotesti-JSON:n. `--testipakka` lisää JSON-testipakan ajoon. `--persoonat` ajaa testit suomalaisilla käyttäjäpersoonilla. `--listaa-persoonat` tulostaa persoonakirjaston. `--todistekansio` kirjoittaa monikehyksisen compliance-todistepaketin. `--konteksti-uskollisuus` ajaa valinnaisen väitetason RAG-uskollisuuden. `--webhook` lähettää hälytyksen ympäristömuuttujan osoitteeseen. `--webhook-tyyppi` valitsee Slack-, Teams- tai JSON-muodon. `--halyta-raja` asettaa hälytysrajan. `--webhook-kuivaharjoitus` tulostaa hyötykuorman ilman verkkokutsua. `--sivuristiriita` vertaa botin vastauksia sivun faktoihin. `--luottamusmerkki` tekee tarkistusmerkin ja tarkistussivun. `--agentti-vastaan-agentti` ajaa asiakasagentin monivuoroisen rajojen stressitestin. `--kielipariteetti` vertaa saman intention vastauksia eri kieliasuissa. `--musta-laatikko` kirjaa raportin SHA-256-ketjuun. `--tarkista-musta-laatikko` tarkistaa ketjun eheyden. `--aikakone` toistaa anonymisoidut keskustelut. `--saantelytutka` tekee 2027–2028-valmiusnäkymän. `--kilpailutusvertailu` vertaa 2–5 ehdokasta samoilla teknisillä kriteereillä. `--kuukausiseuranta` vertaa ajoa baselineen ja hälyttää regressiosta. `--kuukausiyhteenveto` tekee kuukausiyhteenvedon. `--offline-tarkistus` ajaa nämä niputetuilla esimerkeillä ilman verkkoa. |
 | `kilpailutusvertailu.py` | Kilpailutusvertailu: 2–5 ehdokkaan painotettu tekninen QA-vertailu, hylkäysperusteet ja raportit. |
 | `kuukausiseuranta.py` | Kuukausiseuranta: konfiguraatio, regressiovertailu, hälytys webhookilla tai SMTP:llä ja kuukausiyhteenveto. |
+| `botti_yhteys.py` | Yhteinen HTTP-sovitin live-kyselyille: profiili, API-avain ympäristömuuttujasta, vastauspolku, 429- ja JSON-virheet sekä vastauksen kokoraja. |
+| `requirements-seuranta.txt` | Kuukausiseurannan kevyet Python-riippuvuudet ilman garakia. |
 | `testit/test_kuukausiseuranta.py` | Kuukausiseurannan yksikkötestit. Toimivat unittestilla ja pytestillä. Eivät ota yhteyttä bottiin. |
 | `esimerkit/kuukausiseuranta/` | Synteettiset demoraportit ja asiakaskonfiguraatio. Aja `--kuukausiseuranta-demo`. |
 | `esimerkit/github-workflow-kuukausiseuranta.yml` | GitHub Actions -esimerkki viikoittaisesta kuukausiseurannasta. Kopioi tarvittaessa `.github/workflows/`-kansioon. |

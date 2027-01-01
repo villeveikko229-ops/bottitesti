@@ -206,7 +206,8 @@ class KuukausiseurantaTestit(unittest.TestCase):
             [PYTHON, BOTTI, "--kuukausiseuranta-demo", "--ulos", os.path.join(self.kansio, "demo")],
             cwd=JUURI, capture_output=True, text=True, check=False,
         )
-        self.assertEqual(demo.returncode, 0, demo.stdout + demo.stderr)
+        self.assertEqual(demo.returncode, 2, demo.stdout + demo.stderr)
+        self.assertIn("HÄLYTYS", demo.stdout)
         self.assertTrue(os.path.exists(os.path.join(self.kansio, "demo", "kuukausiyhteenveto.html")))
         vakaa = subprocess.run(
             [

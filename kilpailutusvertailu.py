@@ -744,43 +744,72 @@ def _api_otsikot(ehdokas_id):
     return otsikot
 
 
-def _laheta(url, kysymys, otsikot=None, aikakatkaisu=30):
-    runko = {"message": kysymys, "kysymys": kysymys}
-    pyynto = urllib.request.Request(
-        url,
-        data=json.dumps(runko, ensure_ascii=False).encode("utf-8"),
-        headers=otsikot or {"Content-Type": "application/json"},
-        method="POST",
+def _ehdokas_rajapinta(raaka, ehdokas_id):
+    """Kokoaa ehdokkaan rajapinta-asetukset. Avain vain ympäristömuuttujasta."""
+    from botti_yhteys import oletus_asetukset
+
+    profiili = {}
+    if raaka.get("profiili"):
+        import yaml
+        polku = raaka.get("profiili")
+        with open(polku, encoding="utf-8") as f:
+            profiili = yaml.safe_load(f) or {}
+    asetukset = dict(profiili)
+    for avain in (
+        "pyynto_kentta", "vastaus_polku", "avain_muuttuja", "avain_otsikko",
+        "avain_etuliite", "istunto_kentta", "aikakatkaisu_ms", "otsikot", "metodi",
+    ):
+        if raaka.get(avain) is not None:
+            asetukset[avain] = raaka.get(avain)
+    if not asetukset.get("avain_muuttuja"):
+        tunniste = "".join(ch if ch.isalnum() else "_" for ch in str(ehdokas_id or "").upper())
+        for nimi in (
+            f"KILPAILUTUS_{tunniste}_API_AVAIN" if tunniste else "",
+            "KILPAILUTUS_API_AVAIN",
+            "BOTTI_API_AVAIN",
+        ):
+            if nimi and os.environ.get(nimi):
+                asetukset["avain_muuttuja"] = nimi
+                asetukset.setdefault("avain_otsikko", "Authorization")
+                asetukset.setdefault("avain_etuliite", "Bearer ")
+                break
+    return oletus_asetukset(
+        raaka.get("url") or asetukset.get("url"),
+        asetukset.get("pyynto_kentta"),
+        asetukset.get("vastaus_polku"),
+        asetukset,
     )
-    alku = time.perf_counter()
-    try:
-        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
-            sisalto = v.read()
-    except urllib.error.HTTPError as e:
-        raise ValueError(f"Kilpailutusvertailun rajapinta vastasi {e.code}.") from e
-    except (urllib.error.URLError, OSError, TimeoutError) as e:
-        raise ValueError(f"Kilpailutusvertailun rajapintaan ei saatu yhteyttä ({e}).") from e
-    kesto_ms = (time.perf_counter() - alku) * 1000.0
-    try:
-        data = json.loads(sisalto.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as e:
-        raise ValueError("Kilpailutusvertailun rajapinta ei palauttanut JSON-vastausta.") from e
-    if not isinstance(data, dict):
-        data = {"reply": str(data)}
-    data.setdefault("vasteaika_ms", round(kesto_ms, 1))
-    return data
 
 
-def aja_live_ehdokas(url, testipakka, ehdokas_id, nimi=""):
+def _laheta(url, kysymys, otsikot=None, aikakatkaisu=30, rajapinta=None):
+    from botti_yhteys import RajapintaVirhe, kysy_botilta_tiedoin
+
+    try:
+        teksti, katkaistu, kesto_ms = kysy_botilta_tiedoin(
+            url, kysymys,
+            aikakatkaisu=aikakatkaisu,
+            rajapinta=rajapinta,
+            user_agent="Bottitesti-kilpailutusvertailu",
+        )
+    except RajapintaVirhe as virhe:
+        raise ValueError(str(virhe)) from virhe
+    return {
+        "reply": teksti,
+        "vastaus": teksti,
+        "vasteaika_ms": kesto_ms,
+        "vastausKatkaistu": katkaistu,
+    }
+
+
+def aja_live_ehdokas(url, testipakka, ehdokas_id, nimi="", rajapinta=None):
     from mallivertailu import lue_testipakka
 
     if not url:
         raise ValueError("Live-tila tarvitsee päätepisteen osoitteen.")
     pakka = lue_testipakka(testipakka) if isinstance(testipakka, str) else testipakka
-    otsikot = _api_otsikot(ehdokas_id)
     vastaukset = []
     for testi in pakka["testit"]:
-        raaka = _laheta(url, testi["kysymys"], otsikot=otsikot)
+        raaka = _laheta(url, testi["kysymys"], rajapinta=rajapinta)
         vastaukset.append({
             "id": testi["id"],
             "kysymys": testi["kysymys"],
@@ -877,7 +906,10 @@ def kokoa_ehdokkaat(lahde, raportit=None, painot=None, live=False, lupa=False, t
             f"nyt {len(maarittelyt)}."
         )
 
-    tarvitsee_live = any(isinstance(e, dict) and e.get("url") and not (e.get("raportti") or e.get("vastaukset")) for e in maarittelyt)
+    tarvitsee_live = any(
+        isinstance(e, dict) and (e.get("url") or e.get("profiili")) and not (e.get("raportti") or e.get("vastaukset"))
+        for e in maarittelyt
+    )
     if tarvitsee_live and not (live and lupa):
         raise ValueError(
             "Live-päätepisteet vaativat --lupa-lipun. Offline-vertailuun anna raportti- tai vastauspolut."
@@ -897,8 +929,12 @@ def kokoa_ehdokkaat(lahde, raportit=None, painot=None, live=False, lupa=False, t
             polku = _polku(pohja, raaka.get("vastaukset") or raaka.get("nippu"))
             raportti = arvioi_vastausnippu(polku, pakka_polku, nimi=nimi)
             lahde_nimi = polku
-        elif raaka.get("url"):
-            raportti = aja_live_ehdokas(raaka.get("url"), pakka_polku, tunniste, nimi=nimi)
+        elif raaka.get("url") or raaka.get("profiili"):
+            rajapinta = _ehdokas_rajapinta(raaka, tunniste)
+            raportti = aja_live_ehdokas(
+                raaka.get("url") or rajapinta.get("url"),
+                pakka_polku, tunniste, nimi=nimi, rajapinta=rajapinta,
+            )
             lahde_nimi = "live"
         else:
             raise ValueError(f"Ehdokkaalta {nimi} puuttuu raportti, vastaukset tai url.")

@@ -11,6 +11,7 @@ Työkalu lukee julkisen verkkosivun tai paikallisen HTML-/tekstitiedoston, poimi
 ```bash
 python bottitesti.py --sivuristiriita esimerkit/sivuristiriita/ehdot.html --sivuristiriita-vastaukset esimerkit/sivuristiriita/vastaukset-ok.json
 python bottitesti.py --lupa --site-contradiction https://example.com/ehdot --url http://localhost:3000/chat
+python bottitesti.py --lupa --sivuristiriita ehdot.html --profiili profiilit/asiakas.yaml
 ```
 
 URL-haku:

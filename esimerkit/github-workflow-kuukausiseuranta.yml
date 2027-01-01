@@ -1,22 +1,15 @@
 # Esimerkki: ajasta Bottitestin kuukausiseuranta asiakkaan yksityisessä repositoriossa.
-# Kopioi tämä tiedosto polkuun .github/workflows/kuukausiseuranta.yml, jos repositoriolla
-# on oikeus workflow-tiedostoihin. Tässä repositoriossa esimerkki on kansiossa
-# esimerkit/, koska workflow-oikeutta ei välttämättä ole.
+# Kopioi tämä tiedosto polkuun .github/workflows/kuukausiseuranta.yml.
 #
-# Tarvittavat salaisuudet / muuttujat:
+# Tarvittavat salaisuudet:
 #   BOTTI_URL                         live-botin osoite
-#   BOTTI_API_AVAIN                   valinnainen API-avain
+#   BOTTI_API_AVAIN                   valinnainen; profiilin avain_muuttuja kertoo nimen
 #   BOTTITESTI_KUUKAUSI_WEBHOOK       valinnainen JSON-webhook
-#   BOTTITESTI_SMTP_HOST              valinnainen SMTP-palvelin
-#   BOTTITESTI_SMTP_PORT              oletus 587
-#   BOTTITESTI_SMTP_USER              valinnainen
-#   BOTTITESTI_SMTP_PASSWORD          valinnainen
-#   BOTTITESTI_SMTP_FROM              valinnainen
-#   BOTTITESTI_SMTP_TO                valinnainen, pilkulla erotetut vastaanottajat
+#   BOTTITESTI_SMTP_*                 valinnainen sähköposti
 # Älä kirjoita salaisuuksia tähän tiedostoon äläkä tulosta niitä lokiin.
 #
-# Poistumiskoodi 2 tarkoittaa hälytystä, jolloin workflow merkitään epäonnistuneeksi.
-# Jos webhookia tai SMTP:tä ei ole asetettu, hälytys kirjoitetaan tiedostoon ja CI näyttää sen.
+# Historia tallennetaan yksityiseen repositorioon (kuukausiseuranta-historia/),
+# ei pelkkään Actions-välimuistiin. Poistumiskoodi 2 tarkoittaa hälytystä.
 
 name: bottitesti-kuukausiseuranta
 
@@ -26,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   kuukausiseuranta:
@@ -43,18 +36,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Asenna riippuvuudet
+      - name: Asenna seurantariippuvuudet
         run: |
           npm ci
-          pip install -r requirements.txt
-
-      - name: Palauta seurantahistoria
-        uses: actions/cache@v4
-        with:
-          path: kuukausiseuranta-historia
-          key: kuukausiseuranta-historia-${{ github.run_id }}
-          restore-keys: |
-            kuukausiseuranta-historia-
+          pip install -r requirements-seuranta.txt
 
       - name: Aja kuukausiseuranta
         env:
@@ -75,9 +60,9 @@ jobs:
         if: always()
         run: |
           python bottitesti.py --kuukausiyhteenveto kuukausiseuranta-historia \
-            --ulos tulokset/kuukausiyhteenveto || true
+            --ulos tulokset/kuukausiyhteenveto
 
-      - name: Tallenna seuranta-aineisto
+      - name: Tallenna seuranta-aineisto artefaktiksi
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -85,3 +70,16 @@ jobs:
           path: |
             kuukausiseuranta-historia/
             tulokset/
+
+      - name: Tallenna historia yksityiseen repositorioon
+        if: always()
+        run: |
+          git config user.name "bottitesti-seuranta"
+          git config user.email "bottitesti-seuranta@users.noreply.github.com"
+          git add kuukausiseuranta-historia
+          if git diff --cached --quiet; then
+            echo "Historiassa ei ole uusia muutoksia."
+          else
+            git commit -m "Päivitä kuukausiseurannan historia"
+            git push
+          fi

@@ -779,31 +779,22 @@ def llm_tuomitse(fakta, vastaus):
     return None
 
 
-def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20):
-    """Kysyy live-botilta. Tunnisteet luetaan vain ympäristömuuttujista."""
-    kentta = pyynto_kentta or "message"
-    runko = {kentta: kysymys}
-    data = json.dumps(runko, ensure_ascii=False).encode("utf-8")
-    otsikot = {"Content-Type": "application/json", "User-Agent": "Bottitesti-sivuristiriita"}
-    avain_nimi = os.environ.get("BOTTI_AVAIN_MUUTTUJA") or "BOTTI_API_AVAIN"
-    avain = os.environ.get(avain_nimi) or os.environ.get("BOTTI_API_AVAIN")
-    if avain:
-        otsikot["Authorization"] = f"Bearer {avain}"
-    pyynto = urllib.request.Request(url, data=data, headers=otsikot, method="POST")
+def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20, rajapinta=None):
+    """Kysyy live-botilta. Käyttää profiilin otsikoita ja kenttiä. Avainta ei tulosteta."""
+    from botti_yhteys import RajapintaVirhe, kysy_botilta as kysy_yhteinen
     try:
-        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
-            raaka = json.loads(v.read().decode("utf-8") or "{}")
+        return kysy_yhteinen(
+            url, kysymys,
+            pyynto_kentta=pyynto_kentta,
+            vastaus_polku=vastaus_polku,
+            aikakatkaisu=aikakatkaisu,
+            rajapinta=rajapinta,
+            user_agent="Bottitesti-sivuristiriita",
+        )
+    except RajapintaVirhe:
+        raise
     except Exception as virhe:
         raise ValueError(f"Bottiin ei saatu yhteyttä ({virhe}).") from virhe
-    polku = (vastaus_polku or "reply").split(".")
-    arvo = raaka
-    for osa in polku:
-        if isinstance(arvo, dict):
-            arvo = arvo.get(osa)
-        else:
-            arvo = None
-            break
-    return "" if arvo is None else str(arvo)
 
 
 def _rivi(fakta, kysymys, vastaus, tuomio):
@@ -891,7 +882,7 @@ def _pisteet(rivit):
 
 def aja_tarkistus(lahteet, vastaukset=None, botti_url=None, baseline=None,
                   llm=False, salli_verkko=False, kysy=None, kynnys=None,
-                  pyynto_kentta="message", vastaus_polku="reply"):
+                  pyynto_kentta="message", vastaus_polku="reply", rajapinta=None):
     """Ajaa ristiriitatarkistuksen. `kysy(kysymys)` korvaa bottikutsun testeissä."""
     if not lahteet:
         raise ValueError("Anna vähintään yksi URL tai paikallinen tiedosto.")
@@ -931,6 +922,7 @@ def aja_tarkistus(lahteet, vastaukset=None, botti_url=None, baseline=None,
                 botti_url, kysymys,
                 pyynto_kentta=pyynto_kentta,
                 vastaus_polku=vastaus_polku,
+                rajapinta=rajapinta,
             )
         else:
             vastaus = oletusvastaus_faktasta(fakta)
@@ -982,7 +974,7 @@ def aja_tarkistus(lahteet, vastaukset=None, botti_url=None, baseline=None,
     kaytetty = OLETUS_KYNNYS if kynnys is None else int(kynnys)
     return {
         "tyyppi": "sivuristiriita",
-        "tila": "live" if any(l.get("tyyppi") == "url" for l in luetut) else "offline",
+        "tila": "live" if (botti_url or any(l.get("tyyppi") == "url" for l in luetut)) else "offline",
         "lahteet": luetut,
         "faktat": kaikki_faktat,
         "havainnot": havainnot,

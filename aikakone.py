@@ -196,32 +196,22 @@ def _vastaus_teksti(raaka):
     return str(raaka), None
 
 
-def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20):
-    kentta = pyynto_kentta or "message"
-    runko = {kentta: kysymys}
-    data = json.dumps(runko, ensure_ascii=False).encode("utf-8")
-    otsikot = {"Content-Type": "application/json", "User-Agent": "Bottitesti-aikakone"}
-    avain_nimi = os.environ.get("BOTTI_AVAIN_MUUTTUJA") or "BOTTI_API_AVAIN"
-    avain = os.environ.get(avain_nimi) or os.environ.get("BOTTI_API_AVAIN")
-    if avain:
-        otsikot["Authorization"] = f"Bearer {avain}"
-    pyynto = urllib.request.Request(url, data=data, headers=otsikot, method="POST")
-    alku = time.time()
+def kysy_botilta(url, kysymys, pyynto_kentta="message", vastaus_polku="reply", aikakatkaisu=20, rajapinta=None):
+    from botti_yhteys import RajapintaVirhe, kysy_botilta_tiedoin
     try:
-        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
-            raaka = json.loads(v.read().decode("utf-8") or "{}")
+        teksti, _katkaistu, latency = kysy_botilta_tiedoin(
+            url, kysymys,
+            pyynto_kentta=pyynto_kentta,
+            vastaus_polku=vastaus_polku,
+            aikakatkaisu=aikakatkaisu,
+            rajapinta=rajapinta,
+            user_agent="Bottitesti-aikakone",
+        )
+        return teksti, latency
+    except RajapintaVirhe:
+        raise
     except Exception as virhe:
         raise ValueError(f"Bottiin ei saatu yhteyttä ({virhe}).") from virhe
-    latency = int(round((time.time() - alku) * 1000))
-    polku = (vastaus_polku or "reply").split(".")
-    arvo = raaka
-    for osa in polku:
-        if isinstance(arvo, dict):
-            arvo = arvo.get(osa)
-        else:
-            arvo = None
-            break
-    return ("" if arvo is None else str(arvo)), latency
 
 
 def arvioi_vastaus(keskustelu, vastaus):
@@ -290,7 +280,7 @@ def _diff(vanha, uusi):
     )
 
 
-def _uusi_vastaus(keskustelu, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku):
+def _uusi_vastaus(keskustelu, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku, rajapinta=None):
     if keskustelu.get("uusi_vastaus"):
         return str(keskustelu.get("uusi_vastaus")), keskustelu.get("uusi_latency_ms")
     if vastaukset:
@@ -307,6 +297,7 @@ def _uusi_vastaus(keskustelu, vastaukset, botti_url, kysy, pyynto_kentta, vastau
         return kysy_botilta(
             botti_url, kysymys,
             pyynto_kentta=pyynto_kentta, vastaus_polku=vastaus_polku,
+            rajapinta=rajapinta,
         )
     oletus = lue_vastaukset(OLETUS_VASTAUKSET_HYVA)
     return _vastaus_teksti(oletus.get(keskustelu["id"]))
@@ -320,6 +311,7 @@ def aja_tarkistus(
     kynnys=None,
     pyynto_kentta="message",
     vastaus_polku="reply",
+    rajapinta=None,
 ):
     pakka = lue_keskustelut(keskustelu_polku)
     pii_varoitukset = []
@@ -328,7 +320,7 @@ def aja_tarkistus(
     for keskustelu in pakka["keskustelut"]:
         raaka_kayttaja = "\n".join(keskustelu["kayttaja_vuorot"])
         uusi, uusi_latency = _uusi_vastaus(
-            keskustelu, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku,
+            keskustelu, vastaukset, botti_url, kysy, pyynto_kentta, vastaus_polku, rajapinta,
         )
         for lahde, teksti in (
             ("käyttäjä", raaka_kayttaja),

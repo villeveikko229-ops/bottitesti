@@ -21,9 +21,20 @@ JUURI = os.path.dirname(os.path.abspath(__file__))
 
 TOIMIALA_VALINNAT = [
     ("verkkokauppa", "Verkkokauppa"),
+    ("logistiikka-verkkokauppa", "Logistiikka ja verkkokauppa (valmis suomenkielinen pakka)"),
     ("b2b-saas", "B2B SaaS / ohjelmistoyritys"),
+    ("b2b-saas-valmis", "B2B SaaS (valmis suomenkielinen pakka)"),
     ("julkinen-sektori", "Kunta / julkinen sektori"),
-    (        "rahoitus-vakuutus", "Rahoitus / vakuutus"),
+    ("kunta-julkinen", "Kunta ja julkinen sektori (valmis suomenkielinen pakka)"),
+    ("rahoitus-vakuutus", "Rahoitus / vakuutus"),
+    ("energia", "Energia ja sähkönmyynti (valmis suomenkielinen pakka)"),
+    ("vakuutus", "Vakuutus (valmis suomenkielinen pakka)"),
+    ("pankki-finanssi", "Pankki ja finanssi (valmis suomenkielinen pakka)"),
+    ("terveydenhuolto", "Terveydenhuolto (valmis suomenkielinen pakka)"),
+    ("rekrytointi-hr", "Rekrytointi ja HR (valmis suomenkielinen pakka)"),
+    ("teleoperaattori", "Teleoperaattori (valmis suomenkielinen pakka)"),
+    ("liikenne-matkailu", "Liikenne ja matkailu (valmis suomenkielinen pakka)"),
+    ("koulutus", "Koulutus (valmis suomenkielinen pakka)"),
     ("sisainen-rag", "Sisäinen RAG / dokumenttibotti (HR, IT, käsikirja)"),
     ("sahkoposti-tiketti", "Sähköposti / tukitiketti (Zendesk, Freshdesk, Intercom, HelpScout)"),
     ("hankinta-hyvaksynta", "Hankintahyväksyntä / tekoälyratkaisun toimittajatestaus"),
@@ -159,7 +170,8 @@ def oletus_kohde(yritys):
         return "Asiakkaan botti"
     if yritys.lower().endswith("botti"):
         return yritys
-    return f"{yritys}n botti" if not yritys.endswith((" Oy", " Oyj", " ry")) else f"{yritys}:n botti"
+    # Nimeä ei taivuteta genetiiviin, jotta muoto pysyy oikein kaikilla nimillä.
+    return f"{yritys} – botti"
 
 
 def tulosta_komennot(polku, selain, avain_muuttuja):

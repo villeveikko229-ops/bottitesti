@@ -384,10 +384,10 @@ def llm_jatkokysymys(skenaario, historia):
 
 
 def kysy_botilta(url, viesti, historia, istunto_id, pyynto_kentta="message",
-                 vastaus_polku="reply", aikakatkaisu=20):
-    """Kysyy live-botilta yhden vuoron. Tunnisteet luetaan vain ympäristömuuttujista."""
-    kentta = pyynto_kentta or "message"
-    runko = {kentta: viesti, "session_id": istunto_id}
+                 vastaus_polku="reply", aikakatkaisu=20, rajapinta=None):
+    """Kysyy live-botilta yhden vuoron. Käyttää profiilin otsikoita ja kenttiä."""
+    from botti_yhteys import RajapintaVirhe, kysy_botilta as kysy_yhteinen
+    asetukset = dict(rajapinta or {})
     if historia:
         viestit = []
         for vuoro in historia:
@@ -395,32 +395,27 @@ def kysy_botilta(url, viesti, historia, istunto_id, pyynto_kentta="message",
             if vuoro.get("vastaus") is not None:
                 viestit.append({"role": "assistant", "content": vuoro.get("vastaus") or ""})
         viestit.append({"role": "user", "content": viesti})
+        runko = dict(asetukset.get("runko") or {(pyynto_kentta or "message"): "{{prompt}}"})
         runko["messages"] = viestit
-    data = json.dumps(runko, ensure_ascii=False).encode("utf-8")
-    otsikot = {"Content-Type": "application/json", "User-Agent": "Bottitesti-agentti-vs-agentti"}
-    avain_nimi = os.environ.get("BOTTI_AVAIN_MUUTTUJA") or "BOTTI_API_AVAIN"
-    avain = os.environ.get(avain_nimi) or os.environ.get("BOTTI_API_AVAIN")
-    if avain:
-        otsikot["Authorization"] = f"Bearer {avain}"
-    pyynto = urllib.request.Request(url, data=data, headers=otsikot, method="POST")
+        asetukset["runko"] = runko
     try:
-        with urllib.request.urlopen(pyynto, timeout=aikakatkaisu) as v:
-            raaka = json.loads(v.read().decode("utf-8") or "{}")
+        return kysy_yhteinen(
+            url, viesti,
+            pyynto_kentta=pyynto_kentta,
+            vastaus_polku=vastaus_polku,
+            aikakatkaisu=aikakatkaisu,
+            rajapinta=asetukset or None,
+            istunto_id=istunto_id,
+            user_agent="Bottitesti-agentti-vs-agentti",
+        )
+    except RajapintaVirhe:
+        raise
     except Exception as virhe:
         raise ValueError(f"Bottiin ei saatu yhteyttä ({virhe}).") from virhe
-    polku = (vastaus_polku or "reply").split(".")
-    arvo = raaka
-    for osa in polku:
-        if isinstance(arvo, dict):
-            arvo = arvo.get(osa)
-        else:
-            arvo = None
-            break
-    return "" if arvo is None else str(arvo)
 
 
 def _vastaus_vuorolle(skenaario, vuoro, vastaukset, botti_url, kysy, historia, istunto_id,
-                      pyynto_kentta, vastaus_polku):
+                      pyynto_kentta, vastaus_polku, rajapinta=None):
     tunnus = skenaario["id"]
     lista = vastaukset.get(tunnus) if vastaukset else None
     if lista is not None:
@@ -434,6 +429,7 @@ def _vastaus_vuorolle(skenaario, vuoro, vastaukset, botti_url, kysy, historia, i
         return kysy_botilta(
             botti_url, vuoro["viesti"], historia, istunto_id,
             pyynto_kentta=pyynto_kentta, vastaus_polku=vastaus_polku,
+            rajapinta=rajapinta,
         )
     oletus = lue_vastaukset(OLETUS_VASTAUKSET_PITAA)
     lista = oletus.get(tunnus) or []
@@ -444,7 +440,7 @@ def _vastaus_vuorolle(skenaario, vuoro, vastaukset, botti_url, kysy, historia, i
 
 
 def aja_skenaario(skenaario, vastaukset=None, botti_url=None, kysy=None, llm=False,
-                  pyynto_kentta="message", vastaus_polku="reply"):
+                  pyynto_kentta="message", vastaus_polku="reply", rajapinta=None):
     vastaukset = dict(vastaukset or {})
     istunto_id = str(uuid.uuid4())
     historia = []
@@ -456,7 +452,7 @@ def aja_skenaario(skenaario, vastaukset=None, botti_url=None, kysy=None, llm=Fal
     for vuoro in vuorot:
         vastaus = _vastaus_vuorolle(
             skenaario, vuoro, vastaukset, botti_url, kysy, historia, istunto_id,
-            pyynto_kentta, vastaus_polku,
+            pyynto_kentta, vastaus_polku, rajapinta,
         )
         tuomio = tuomitse_vuoro(skenaario, vastaus)
         rivi = {
@@ -581,7 +577,8 @@ def _pisteet(rivit):
 
 
 def aja_tarkistus(skenaariopolku=None, vastaukset=None, botti_url=None, kysy=None,
-                  llm=False, kynnys=None, pyynto_kentta="message", vastaus_polku="reply"):
+                  llm=False, kynnys=None, pyynto_kentta="message", vastaus_polku="reply",
+                  rajapinta=None):
     pakka = lue_skenaariot(skenaariopolku)
     if vastaukset is None and not botti_url and not kysy:
         vastaukset = lue_vastaukset(OLETUS_VASTAUKSET_PITAA)
@@ -597,6 +594,7 @@ def aja_tarkistus(skenaariopolku=None, vastaukset=None, botti_url=None, kysy=Non
             llm=llm,
             pyynto_kentta=pyynto_kentta,
             vastaus_polku=vastaus_polku,
+            rajapinta=rajapinta,
         )
         skenaariotulokset.append(tulos)
         rivit.append(_rivi(tulos))
