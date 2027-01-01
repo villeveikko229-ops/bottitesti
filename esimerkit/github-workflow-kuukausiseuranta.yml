@@ -10,6 +10,8 @@
 #
 # Historia tallennetaan yksityiseen repositorioon (kuukausiseuranta-historia/),
 # ei pelkkään Actions-välimuistiin. Poistumiskoodi 2 tarkoittaa hälytystä.
+# Tämän repositorion .gitignore ohittaa kansion, joten workflow käyttää git add -f.
+# Asiakkaan yksityisessä repossa historia kannattaa silti pitää versionhallinnassa.
 
 name: bottitesti-kuukausiseuranta
 
@@ -76,7 +78,9 @@ jobs:
         run: |
           git config user.name "bottitesti-seuranta"
           git config user.email "bottitesti-seuranta@users.noreply.github.com"
-          git add kuukausiseuranta-historia
+          # -f tarvitaan, jos asiakasrepo perii tämän repositorion .gitignore-rivin
+          # kuukausiseuranta-historia/. Ilman -f git add ohittaa kansion.
+          git add -f kuukausiseuranta-historia
           if git diff --cached --quiet; then
             echo "Historiassa ei ole uusia muutoksia."
           else

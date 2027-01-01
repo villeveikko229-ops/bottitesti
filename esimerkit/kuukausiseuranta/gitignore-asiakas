@@ -1,0 +1,14 @@
+# Asiakkaan yksityisen seurantarepositorion .gitignore-pohja.
+# Kopioi tämä tiedosto nimelle .gitignore, jos repo kopioidaan Bottitestistä.
+# Älä ohita kuukausiseuranta-historia/-kansiota: workflow tallentaa historian
+# commitilla. Tämän tuoterepositorion oma .gitignore ohittaa kansion, koska
+# historia ei kuulu julkiseen lähdekoodiin.
+
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+tulokset/
+.env
+.env.*

@@ -584,7 +584,7 @@ Uuden asiakkaan käyttöönotto:
 
 1. Kopioi `esimerkit/kuukausiseuranta/asiakas-live.yaml`, `esimerkit/kuukausiseuranta/profiili.yaml` ja `esimerkit/github-workflow-kuukausiseuranta.yml`.
 2. Aseta profiiliin päätepiste, kentät ja tarvittaessa `avain_muuttuja` sekä `X-API-Key`. Aseta konfiguraatioon toimialapakka, kielet, kriittiset rajat ja baseline-polku.
-3. Tallenna salaisuudet GitHubiin tai ympäristöön. Historia tallennetaan yksityiseen repositorioon, ei pelkkään välimuistiin.
+3. Tallenna salaisuudet GitHubiin tai ympäristöön. Historia tallennetaan yksityiseen repositorioon, ei pelkkään välimuistiin. Tämän repositorion `.gitignore` ohittaa `kuukausiseuranta-historia/`. Jos asiakasrepo kopioidaan tästä repositoriosta, poista tuo rivi tai kopioi `esimerkit/kuukausiseuranta/gitignore-asiakas` nimelle `.gitignore`. Workflow käyttää `git add -f`, jotta historia tallentuu myös silloin, kun rivi jää voimaan.
 4. Aja ensimmäinen kerta `--lupa`-lipulla. Ensimmäinen ajo tallentaa baselinen eikä hälytä.
 5. Perusajo palauttaa oletuksena koodin 0 myös päätöksellä VAATII KORJAUKSIA. CI:ssä käytä `--epaonnistu-ei-julkaisuvalmis`, jolloin No-Go palauttaa koodin 2.
 

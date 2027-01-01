@@ -196,7 +196,15 @@ class PilottiKorjausTestit(unittest.TestCase):
         self.assertIn("requirements-seuranta.txt", yml)
         self.assertNotIn("|| true", yml)
         self.assertIn("kuukausiseuranta-historia", yml)
+        self.assertIn("git add -f kuukausiseuranta-historia", yml)
         self.assertIn("git push", yml)
+        with open(os.path.join(JUURI, "esimerkit", "kuukausiseuranta", "gitignore-asiakas"), encoding="utf-8") as f:
+            asiakas_gitignore = f.read()
+        rivit = [r.strip() for r in asiakas_gitignore.splitlines() if r.strip() and not r.strip().startswith("#")]
+        self.assertNotIn("kuukausiseuranta-historia/", rivit)
+        self.assertNotIn("kuukausiseuranta-historia", rivit)
+        with open(os.path.join(JUURI, ".gitignore"), encoding="utf-8") as f:
+            self.assertIn("kuukausiseuranta-historia/", f.read())
         with open(os.path.join(JUURI, "esimerkit", "kuukausiseuranta", "asiakas-live.yaml"), encoding="utf-8") as f:
             live = f.read()
         self.assertIn("profiili:", live)
