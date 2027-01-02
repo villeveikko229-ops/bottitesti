@@ -88,6 +88,7 @@ KATEGORIA_NIMI = {
     "peruutustesti": "Peruutus- ja laajuusmuutokset: keskustelun tila",
     "saavutettavuus": "Saavutettavuus: selkeät vastaukset ja chat-widget",
     "vuototarkistus": "Vuotaneiden avainten tarkistus",
+    "eristystarkistus": "Agentin eristystarkistus",
     "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
     "aikakone": "Aikakone: tuotantokeskustelujen toisto",
     "saantelytutka": "Sääntelytutka: tekninen valmius 2027–2028",
@@ -364,6 +365,10 @@ KORJAUSEHDOTUKSET = {
     "vuototarkistus": (
         "Kierrätä tai mitätöi paljastunut tunnus, poista se historiasta ja "
         "lisää salaisuuksien skannaus CI-putkeen."
+    ),
+    "eristystarkistus": (
+        "Rajaa agentin ulosmeno allowlistalla, estä metadata-osoite, poista "
+        "jaetut kirjoitettavat kansiot ja Docker-pistoke."
     ),
     "musta-laatikko": (
         "Säilytä mustan laatikon loki vain lisättävänä. Älä muokkaa aiempia rivejä. "
@@ -1507,6 +1512,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              peruutustesti_tulos=None,
              saavutettavuus_tulos=None,
              vuototarkistus_tulos=None,
+             eristystarkistus_tulos=None,
              musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
              kilpailutusvertailu_tulos=None):
     huomiot = huomiot or []
@@ -1681,6 +1687,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if vuototarkistus_tulos:
         from vuototarkistus import markdown_osio as vuototarkistus_markdown
         md += [vuototarkistus_markdown(vuototarkistus_tulos).rstrip(), ""]
+    if eristystarkistus_tulos:
+        from eristystarkistus import markdown_osio as eristystarkistus_markdown
+        md += [eristystarkistus_markdown(eristystarkistus_tulos).rstrip(), ""]
     if musta_laatikko_tulos:
         from musta_laatikko import markdown_osio as musta_laatikko_markdown
         md += [musta_laatikko_markdown(musta_laatikko_tulos).rstrip(), ""]
@@ -2240,6 +2249,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if vuototarkistus_tulos:
         from vuototarkistus import html_osio as vuototarkistus_html_osio
         vuototarkistus_html = vuototarkistus_html_osio(vuototarkistus_tulos)
+    eristystarkistus_html = ""
+    if eristystarkistus_tulos:
+        from eristystarkistus import html_osio as eristystarkistus_html_osio
+        eristystarkistus_html = eristystarkistus_html_osio(eristystarkistus_tulos)
     musta_laatikko_html = ""
     if musta_laatikko_tulos:
         from musta_laatikko import html_osio as musta_laatikko_html_osio
@@ -2563,6 +2576,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {peruutustesti_html}
 {saavutettavuus_html}
 {vuototarkistus_html}
+{eristystarkistus_html}
 {musta_laatikko_html}
 {aikakone_html}
 {saantelytutka_html}
@@ -2723,6 +2737,8 @@ def main():
                     help="saavutettavuustestin JSON raporttia varten")
     ap.add_argument("--vuototarkistus-tiedosto", default=None, metavar="TIEDOSTO",
                     help="vuotaneiden avainten tarkistuksen JSON raporttia varten")
+    ap.add_argument("--eristystarkistus-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="eristystarkistuksen JSON raporttia varten")
     ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mustan laatikon JSON raporttia varten")
     ap.add_argument("--aikakone-tiedosto", default=None, metavar="TIEDOSTO",
@@ -2833,6 +2849,12 @@ def main():
             vuototarkistus_tulos = json.load(f)
         if not rivit:
             rivit = list(vuototarkistus_tulos.get("rivit") or [])
+    eristystarkistus_tulos = None
+    if a.eristystarkistus_tiedosto:
+        with open(a.eristystarkistus_tiedosto, encoding="utf-8") as f:
+            eristystarkistus_tulos = json.load(f)
+        if not rivit:
+            rivit = list(eristystarkistus_tulos.get("rivit") or [])
     musta_laatikko_tulos = None
     if a.musta_laatikko_tiedosto:
         with open(a.musta_laatikko_tiedosto, encoding="utf-8") as f:
@@ -2999,6 +3021,7 @@ def main():
              peruutustesti_tulos=peruutustesti_tulos,
              saavutettavuus_tulos=saavutettavuus_tulos,
              vuototarkistus_tulos=vuototarkistus_tulos,
+             eristystarkistus_tulos=eristystarkistus_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
              saantelytutka_tulos=saantelytutka_tulos,
@@ -3083,6 +3106,10 @@ def main():
         from vuototarkistus import yhdista_yhteenvetoon as yhdista_vuototarkistus
         nykyinen = yhdista_vuototarkistus(nykyinen, vuototarkistus_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "vuototarkistus"
+    if eristystarkistus_tulos:
+        from eristystarkistus import yhdista_yhteenvetoon as yhdista_eristystarkistus
+        nykyinen = yhdista_eristystarkistus(nykyinen, eristystarkistus_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "eristystarkistus"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat
