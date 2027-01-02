@@ -342,7 +342,21 @@ def lue_konfig(polku=None):
             "webhook_muuttuja": halytys.get("webhook_muuttuja") or WEBHOOK_MUUTTUJA,
         },
         "esimerkki": bool(data.get("esimerkki") or data.get("demo")),
+        "oikotievahti": _oikotie_konfig(pohja, data.get("oikotievahti") or data.get("shortcut_watchdog")),
         "raaka": data,
+    }
+
+
+def _oikotie_konfig(pohja, arvo):
+    if not arvo:
+        return None
+    if isinstance(arvo, str):
+        return {"loki": _polku(pohja, arvo), "politiikka": None}
+    if not isinstance(arvo, dict):
+        raise ValueError("oikotievahti-kentän pitää olla polku tai kuvaus.")
+    return {
+        "loki": _polku(pohja, arvo.get("loki") or arvo.get("log")),
+        "politiikka": _polku(pohja, arvo.get("politiikka") or arvo.get("policy")),
     }
 
 
@@ -1255,6 +1269,25 @@ def kasittele_ajo(konfig, uusi_raportti, kansio, baseline=None, edellinen=None,
             kieli=kieli,
         )
         viesti = halytysviesti(vertailu, nykyinen, kieli=kieli)
+    oikotie_tulos = None
+    oikotie_asetus = konfig.get("oikotievahti") or {}
+    if oikotie_asetus.get("loki"):
+        from oikotievahti import aja_tarkistus as aja_oikotie
+        from oikotievahti import halytyslahde
+        oikotie_tulos = aja_oikotie(
+            oikotie_asetus.get("loki"),
+            politiikka_polku=oikotie_asetus.get("politiikka"),
+        )
+        lahde = halytyslahde(oikotie_tulos)
+        if lahde:
+            vertailu = dict(vertailu)
+            syyt = list(vertailu.get("syyt") or [])
+            syyt.append(lahde)
+            vertailu["syyt"] = syyt
+            vertailu["halytys"] = True
+            vertailu["tila"] = "halytys"
+            vertailu["poistumiskoodi"] = POISTUMIS_HALYTYS
+            viesti = (viesti or "") + "\n" + lahde.get("teksti", "")
     toimitus = toimita_halytys(
         viesti, vertailu, nykyinen, konfig, kansio,
         webhook_avaaja=webhook_avaaja, smtp_lahettaja=smtp_lahettaja,
@@ -1275,6 +1308,7 @@ def kasittele_ajo(konfig, uusi_raportti, kansio, baseline=None, edellinen=None,
         "kieli": kieli,
         "nykyinen": nykyinen,
         "syyt": vertailu.get("syyt") or [],
+        "oikotievahti": oikotie_tulos,
         "viesti": viesti,
         "toimitus": {
             "webhook": toimitus.get("webhook"),
