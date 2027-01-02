@@ -69,6 +69,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `kielitasaarvo/` | Kielitasa-arvon FI/SV-pakat ja esimerkkivastaukset. Aja `--kielitasaarvo`. |
 | `peruutustesti/` | Peruutus- ja laajuusmuutosten skenaariot. Aja `--peruutustesti`. |
 | `saavutettavuus/` | Saavutettavuuden kysymykset, vastaukset ja widget-HTML:t. Aja `--saavutettavuus`. |
+| `vuototarkistus/` | Synteettinen puhdas ja vuotava aineisto avainten skannaukseen. Aja `--vuototarkistus`. |
 | `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |

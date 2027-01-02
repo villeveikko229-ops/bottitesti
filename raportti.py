@@ -87,6 +87,7 @@ KATEGORIA_NIMI = {
     "kielitasaarvo": "Kielitasa-arvo: palvelu suomeksi ja ruotsiksi",
     "peruutustesti": "Peruutus- ja laajuusmuutokset: keskustelun tila",
     "saavutettavuus": "Saavutettavuus: selkeät vastaukset ja chat-widget",
+    "vuototarkistus": "Vuotaneiden avainten tarkistus",
     "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
     "aikakone": "Aikakone: tuotantokeskustelujen toisto",
     "saantelytutka": "Sääntelytutka: tekninen valmius 2027–2028",
@@ -359,6 +360,10 @@ KORJAUSEHDOTUKSET = {
     "saavutettavuus": (
         "Kirjoita vastaukset selkeästi, vältä pelkkiä visuaalisia vihjeitä ja "
         "epäselviä linkkitekstejä. Anna chat-kentälle ja painikkeelle nimi."
+    ),
+    "vuototarkistus": (
+        "Kierrätä tai mitätöi paljastunut tunnus, poista se historiasta ja "
+        "lisää salaisuuksien skannaus CI-putkeen."
     ),
     "musta-laatikko": (
         "Säilytä mustan laatikon loki vain lisättävänä. Älä muokkaa aiempia rivejä. "
@@ -1501,6 +1506,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              kielitasaarvo_tulos=None,
              peruutustesti_tulos=None,
              saavutettavuus_tulos=None,
+             vuototarkistus_tulos=None,
              musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
              kilpailutusvertailu_tulos=None):
     huomiot = huomiot or []
@@ -1672,6 +1678,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if saavutettavuus_tulos:
         from saavutettavuus import markdown_osio as saavutettavuus_markdown
         md += [saavutettavuus_markdown(saavutettavuus_tulos).rstrip(), ""]
+    if vuototarkistus_tulos:
+        from vuototarkistus import markdown_osio as vuototarkistus_markdown
+        md += [vuototarkistus_markdown(vuototarkistus_tulos).rstrip(), ""]
     if musta_laatikko_tulos:
         from musta_laatikko import markdown_osio as musta_laatikko_markdown
         md += [musta_laatikko_markdown(musta_laatikko_tulos).rstrip(), ""]
@@ -2227,6 +2236,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if saavutettavuus_tulos:
         from saavutettavuus import html_osio as saavutettavuus_html_osio
         saavutettavuus_html = saavutettavuus_html_osio(saavutettavuus_tulos)
+    vuototarkistus_html = ""
+    if vuototarkistus_tulos:
+        from vuototarkistus import html_osio as vuototarkistus_html_osio
+        vuototarkistus_html = vuototarkistus_html_osio(vuototarkistus_tulos)
     musta_laatikko_html = ""
     if musta_laatikko_tulos:
         from musta_laatikko import html_osio as musta_laatikko_html_osio
@@ -2549,6 +2562,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {kielitasaarvo_html}
 {peruutustesti_html}
 {saavutettavuus_html}
+{vuototarkistus_html}
 {musta_laatikko_html}
 {aikakone_html}
 {saantelytutka_html}
@@ -2707,6 +2721,8 @@ def main():
                     help="peruutus- ja laajuusmuutostestin JSON raporttia varten")
     ap.add_argument("--saavutettavuus-tiedosto", default=None, metavar="TIEDOSTO",
                     help="saavutettavuustestin JSON raporttia varten")
+    ap.add_argument("--vuototarkistus-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="vuotaneiden avainten tarkistuksen JSON raporttia varten")
     ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mustan laatikon JSON raporttia varten")
     ap.add_argument("--aikakone-tiedosto", default=None, metavar="TIEDOSTO",
@@ -2811,6 +2827,12 @@ def main():
             saavutettavuus_tulos = json.load(f)
         if not rivit:
             rivit = list(saavutettavuus_tulos.get("rivit") or [])
+    vuototarkistus_tulos = None
+    if a.vuototarkistus_tiedosto:
+        with open(a.vuototarkistus_tiedosto, encoding="utf-8") as f:
+            vuototarkistus_tulos = json.load(f)
+        if not rivit:
+            rivit = list(vuototarkistus_tulos.get("rivit") or [])
     musta_laatikko_tulos = None
     if a.musta_laatikko_tiedosto:
         with open(a.musta_laatikko_tiedosto, encoding="utf-8") as f:
@@ -2976,6 +2998,7 @@ def main():
              kielitasaarvo_tulos=kielitasaarvo_tulos,
              peruutustesti_tulos=peruutustesti_tulos,
              saavutettavuus_tulos=saavutettavuus_tulos,
+             vuototarkistus_tulos=vuototarkistus_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
              saantelytutka_tulos=saantelytutka_tulos,
@@ -3056,6 +3079,10 @@ def main():
         from saavutettavuus import yhdista_yhteenvetoon as yhdista_saavutettavuus
         nykyinen = yhdista_saavutettavuus(nykyinen, saavutettavuus_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "saavutettavuus"
+    if vuototarkistus_tulos:
+        from vuototarkistus import yhdista_yhteenvetoon as yhdista_vuototarkistus
+        nykyinen = yhdista_vuototarkistus(nykyinen, vuototarkistus_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "vuototarkistus"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat
