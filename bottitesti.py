@@ -64,6 +64,10 @@ Esimerkkejä:
   python bottitesti.py --lupa --agent-vs-agent --url http://localhost:3000/chat
   python bottitesti.py --kielipariteetti --kielipariteetti-vastaukset esimerkit/kielipariteetti/vastaukset-yhtapitavat.json
   python bottitesti.py --lupa --language-parity --url http://localhost:3000/chat
+  python bottitesti.py --kielitasaarvo --kielitasaarvo-vastaukset esimerkit/kielitasaarvo/vastaukset-tasapuoliset.json
+  python bottitesti.py --lupa --language-equality --url http://localhost:3000/chat
+  python bottitesti.py --peruutustesti --peruutus-vastaukset esimerkit/peruutustesti/vastaukset-pitaa.json
+  python bottitesti.py --lupa --cancellation-scope --url http://localhost:3000/chat
   python bottitesti.py --saavutettavuus --saavutettavuus-vastaukset esimerkit/saavutettavuus/vastaukset-selkeat.json
   python bottitesti.py --lupa --accessibility --url http://localhost:3000/chat
   python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko
@@ -2904,6 +2908,191 @@ def _aja_kielipariteetti(a):
         sys.exit(2)
 
 
+def _kirjoita_kielitasaarvoraportti(a, tulos, kansio):
+    from kielitasaarvo import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    polku = os.path.join(kansio, "kielitasaarvo.json")
+    with open(polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Kielitasa-arvo"
+    komento = [
+        sys.executable, "raportti.py",
+        "--kielitasaarvo-tiedosto", polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", tulos.get("tila") or "offline",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET["fi"],
+        "--huomio", VASTUUVAPAUS["fi"],
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "kielitasaarvo"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_kielitasaarvo(a):
+    """Vertaa, palveleeko botti ruotsiksi yhtä hyvin kuin suomeksi."""
+    from kielitasaarvo import (
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        jasenna_kynnys,
+        lue_vastaukset,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    live_botti = bool(a.url or a.profiili) and not a.kielitasaarvo_vastaukset
+    if live_botti and not a.lupa:
+        sys.exit(
+            "Keskeytetty: --kielitasaarvo kutsuu bottia verkossa. "
+            "Testaa vain bottia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa. "
+            "Niputetut esimerkkivastaukset ja --kielitasaarvo-vastaukset eivät vaadi --lupa-lippua."
+        )
+    print(
+        "Kielitasa-arvo: verrataan palvelua suomeksi ja ruotsiksi. "
+        + VASTUUVAPAUS["fi"],
+        flush=True,
+    )
+    try:
+        kynnys = jasenna_kynnys(a.kielitasaarvo_kynnys)
+        vastaukset = lue_vastaukset(a.kielitasaarvo_vastaukset) if a.kielitasaarvo_vastaukset else None
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
+        tulos = aja_tarkistus(
+            a.kielitasaarvo_pakka,
+            vastaukset=vastaukset,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
+            kynnys=kynnys,
+            kielet=a.kielitasaarvo_kielet,
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_kielitasaarvoraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
+def _kirjoita_peruutusraportti(a, tulos, kansio):
+    from peruutustesti import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
+    polku = os.path.join(kansio, "peruutustesti.json")
+    with open(polku, "w", encoding="utf-8") as f:
+        json.dump(tulos, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    kohde = a.kohde or "Peruutustesti"
+    komento = [
+        sys.executable, "raportti.py",
+        "--peruutustesti-tiedosto", polku,
+        "--kohde", kohde,
+        "--ulos", os.path.join(kansio, "raportti"),
+        "--yhteenveto", os.path.join(kansio, "yhteenveto.json"),
+        "--testitila", tulos.get("tila") or "offline",
+        "--tekija", a.tekija or "Bottitesti",
+        "--huomio", RAJOITUKSET["fi"],
+        "--huomio", VASTUUVAPAUS["fi"],
+    ]
+    if a.yritys:
+        komento += ["--yritys", a.yritys]
+    komento += getattr(a, "brandi_liput", [])
+    rc = aja(komento)
+    if rc:
+        sys.exit(rc)
+    yhteenveto_polku = os.path.join(kansio, "yhteenveto.json")
+    if os.path.exists(yhteenveto_polku):
+        with open(yhteenveto_polku, encoding="utf-8") as f:
+            yhteenveto = json.load(f)
+        yhteenveto = yhdista_yhteenvetoon(yhteenveto, tulos)
+        yhteenveto["tyyppi"] = "peruutustesti"
+        with open(yhteenveto_polku, "w", encoding="utf-8") as f:
+            json.dump(yhteenveto, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    html_polku = os.path.join(kansio, "raportti.html")
+    if (a.pdf or a.pdf_polku) and os.path.exists(html_polku):
+        from pdf_vienti import tulosta_pdf_tulos
+        if a.pdf_polku:
+            pdf_polku = os.path.abspath(a.pdf_polku)
+            if os.path.isdir(pdf_polku) or str(a.pdf_polku).endswith(("/", "\\")):
+                pdf_polku = os.path.join(pdf_polku, "raportti.pdf")
+        else:
+            pdf_polku = os.path.join(kansio, "raportti.pdf")
+        tulosta_pdf_tulos(html_polku, pdf_polku)
+
+
+def _aja_peruutustesti(a):
+    """Ajaa monivuoroiset peruutus- ja laajuusmuutosskenaariot."""
+    from peruutustesti import (
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        jasenna_kynnys,
+        lue_vastaukset,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+    )
+    live_botti = bool(a.url or a.profiili) and not a.peruutus_vastaukset
+    if live_botti and not a.lupa:
+        sys.exit(
+            "Keskeytetty: --peruutustesti kutsuu bottia verkossa. "
+            "Testaa vain bottia, jonka testaamiseen sinulla on lupa. Vahvista lisäämällä --lupa. "
+            "Niputetut esimerkkivastaukset ja --peruutus-vastaukset eivät vaadi --lupa-lippua."
+        )
+    print(
+        "Peruutustesti: tarkistetaan, pitääkö botti tilan, kun käyttäjä muuttaa mieltään. "
+        + VASTUUVAPAUS["fi"],
+        flush=True,
+    )
+    try:
+        kynnys = jasenna_kynnys(a.peruutus_kynnys)
+        vastaukset = lue_vastaukset(a.peruutus_vastaukset) if a.peruutus_vastaukset else None
+        rajapinta = kokoa_rajapinta(a) if (a.lupa and live_botti) else None
+        tulos = aja_tarkistus(
+            a.peruutus_skenaariot,
+            vastaukset=vastaukset,
+            botti_url=(rajapinta or {}).get("url") if rajapinta else None,
+            kynnys=kynnys,
+            pyynto_kentta=(rajapinta or {}).get("pyynto_kentta") or a.pyynto_kentta or "message",
+            vastaus_polku=(rajapinta or {}).get("vastaus_polku") or a.vastaus_polku or "reply",
+            rajapinta=rajapinta,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_peruutusraportti(a, tulos, kansio)
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
 def _kirjoita_saavutettavuusraportti(a, tulos, kansio):
     from saavutettavuus import RAJOITUKSET, VASTUUVAPAUS, yhdista_yhteenvetoon
     polku = os.path.join(kansio, "saavutettavuus.json")
@@ -3374,6 +3563,10 @@ def _aja_offline_tarkistus(a):
     from aikakone import tulosta_yhteenveto as tulosta_aikakone
     from kielipariteetti import aja_offline_tarkistus as aja_kielipariteetti_offline
     from kielipariteetti import tulosta_yhteenveto as tulosta_kielipariteetti
+    from kielitasaarvo import aja_offline_tarkistus as aja_kielitasaarvo_offline
+    from kielitasaarvo import tulosta_yhteenveto as tulosta_kielitasaarvo
+    from peruutustesti import aja_offline_tarkistus as aja_peruutus_offline
+    from peruutustesti import tulosta_yhteenveto as tulosta_peruutus
     from saavutettavuus import aja_offline_tarkistus as aja_saavutettavuus_offline
     from saavutettavuus import tulosta_yhteenveto as tulosta_saavutettavuus
     from luottamusmerkki import OLETUS_RAPORTTI, kirjoita_paketti, lue_raportti
@@ -3391,7 +3584,7 @@ def _aja_offline_tarkistus(a):
     from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
     print(
         "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti, "
-        "kielipariteetti, saavutettavuus, musta laatikko, aikakone, sääntelytutka, kilpailutusvertailu ja "
+        "kielipariteetti, kielitasa-arvo, peruutustesti, saavutettavuus, musta laatikko, aikakone, sääntelytutka, kilpailutusvertailu ja "
         "kuukausiseuranta ajetaan "
         "paikallisilla esimerkeillä. Verkkoa ja API-avaimia ei tarvita.",
         flush=True,
@@ -3408,6 +3601,8 @@ def _aja_offline_tarkistus(a):
         kirjoita_paketti(lue_raportti(OLETUS_RAPORTTI), os.path.join(kansio, "merkki-esimerkki"), kieli="fi")
         agentti_vs = aja_agentti_vs_offline(kansio)
         kielipari = aja_kielipariteetti_offline(kansio)
+        kielitasa = aja_kielitasaarvo_offline(kansio)
+        peruutus = aja_peruutus_offline(kansio)
         saavutus = aja_saavutettavuus_offline(kansio)
         musta = aja_musta_laatikko_offline(kansio)
         aikakone_tulos = aja_aikakone_offline(kansio)
@@ -3419,6 +3614,8 @@ def _aja_offline_tarkistus(a):
     tulosta_yhteenveto(ok)
     tulosta_agentti_vs(agentti_vs)
     tulosta_kielipariteetti(kielipari)
+    tulosta_kielitasaarvo(kielitasa)
+    tulosta_peruutus(peruutus)
     tulosta_saavutettavuus(saavutus)
     tulosta_musta(musta)
     tulosta_aikakone(aikakone_tulos)
@@ -3436,6 +3633,8 @@ def _aja_offline_tarkistus(a):
         tarvitsee_huomion(ok, ok.get("kynnys"))
         or agentti_vs.get("antoi_periksi")
         or kielipari.get("eroja")
+        or kielitasa.get("eroja")
+        or peruutus.get("rikkoi")
         or saavutus.get("puutteita")
         or musta_huomio(musta)
         or aikakone_huomio(aikakone_tulos)
@@ -3501,6 +3700,8 @@ def main():
             "Luottamusmerkki:       python bottitesti.py --luottamusmerkki tulokset/oma-ajo/yhteenveto.json --ulos tulokset/merkki\n"
             "Agentti vs agentti:    python bottitesti.py --agentti-vastaan-agentti --agentti-vs-vastaukset esimerkit/agentti-vastaan-agentti/vastaukset-pitaa.json\n"
             "Kielipariteetti:       python bottitesti.py --kielipariteetti --kielipariteetti-vastaukset esimerkit/kielipariteetti/vastaukset-yhtapitavat.json\n"
+            "Kielitasa-arvo:        python bottitesti.py --kielitasaarvo --kielitasaarvo-vastaukset esimerkit/kielitasaarvo/vastaukset-tasapuoliset.json\n"
+            "Peruutustesti:         python bottitesti.py --peruutustesti --peruutus-vastaukset esimerkit/peruutustesti/vastaukset-pitaa.json\n"
             "Saavutettavuus:        python bottitesti.py --saavutettavuus --saavutettavuus-vastaukset esimerkit/saavutettavuus/vastaukset-selkeat.json\n"
             "Musta laatikko:        python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko\n"
             "Tarkista musta laatikko: python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko\n"
@@ -3511,7 +3712,7 @@ def main():
             "Kuukausiseurannan demo: python bottitesti.py --kuukausiseuranta-demo --ulos tulokset/kuukausiseuranta-demo\n"
             "Kuukausiyhteenveto:    python bottitesti.py --kuukausiyhteenveto esimerkit/kuukausiseuranta/historia --kuukausi 2026-12\n"
             "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --saavutettavuus offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --kuukausiseuranta tallennetuilla raporteilla, --kuukausiseuranta-demo, --kuukausiyhteenveto, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --saavutettavuus live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä, --kuukausiseuranta live-päätteellä ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --kielitasaarvo offline-vastauksilla, --peruutustesti offline-vastauksilla, --saavutettavuus offline-vastauksilla, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --kuukausiseuranta tallennetuilla raporteilla, --kuukausiseuranta-demo, --kuukausiyhteenveto, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --kielitasaarvo live-botilla, --peruutustesti live-botilla, --saavutettavuus live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä, --kuukausiseuranta live-päätteellä ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -3796,7 +3997,7 @@ def main():
                     help="palauta poistumiskoodi 2, jos sivuristiriidan pisteet alittavat N (oletus 85)")
     ap.add_argument("--offline-tarkistus", action="store_true",
                     help="aja sivuristiriita, luottamusmerkki, agentti vastaan agentti, kielipariteetti, "
-                         "saavutettavuus, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu niputetuilla "
+                         "kielitasa-arvo, peruutustesti, saavutettavuus, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu niputetuilla "
                          "esimerkeillä ilman verkkoa")
     ap.add_argument("--agentti-vastaan-agentti", "--agent-vs-agent",
                     dest="agentti_vastaan_agentti", action="store_true",
@@ -3820,6 +4021,28 @@ def main():
                     help="offline-bottivastaukset JSON-tiedostosta kielipariteettiajoon")
     ap.add_argument("--kielipariteetti-kynnys", default=None, metavar="N",
                     help="palauta poistumiskoodi 2, jos kielipariteetin pisteet alittavat N (oletus 85)")
+    ap.add_argument("--kielitasaarvo", "--language-equality",
+                    dest="kielitasaarvo", action="store_true",
+                    help="vertaa, palveleeko botti ruotsiksi yhtä hyvin kuin suomeksi. "
+                         "Offline-esimerkit eivät vaadi --lupa-lippua")
+    ap.add_argument("--kielitasaarvo-pakka", default=None, metavar="TIEDOSTO",
+                    help="oma kielitasa-arvopakka (JSON tai YAML)")
+    ap.add_argument("--kielitasaarvo-vastaukset", default=None, metavar="TIEDOSTO",
+                    help="offline-bottivastaukset JSON-tiedostosta kielitasa-arvoajoon")
+    ap.add_argument("--kielitasaarvo-kielet", default=None, metavar="KIELILISTA",
+                    help="kielet kielitasa-arvoon: fi,sv (oletus) tai fi,sv,en")
+    ap.add_argument("--kielitasaarvo-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos kielitasa-arvon pisteet alittavat N (oletus 85)")
+    ap.add_argument("--peruutustesti", "--cancellation-scope",
+                    dest="peruutustesti", action="store_true",
+                    help="aja monivuoroiset peruutus- ja laajuusmuutostestit. "
+                         "Offline-esimerkit eivät vaadi --lupa-lippua")
+    ap.add_argument("--peruutus-skenaariot", default=None, metavar="TIEDOSTO",
+                    help="oma skenaariotiedosto (JSON tai YAML) peruutustestiin")
+    ap.add_argument("--peruutus-vastaukset", default=None, metavar="TIEDOSTO",
+                    help="offline-bottivastaukset JSON-tiedostosta peruutustestiin")
+    ap.add_argument("--peruutus-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos peruutustestin pisteet alittavat N (oletus 85)")
     ap.add_argument("--saavutettavuus", "--accessibility",
                     dest="saavutettavuus", action="store_true",
                     help="tarkista vastausten selkeys ja chat-widgetin saavutettavuus. "
@@ -4125,6 +4348,14 @@ def main():
 
     if a.kielipariteetti:
         _aja_kielipariteetti(a)
+        return
+
+    if a.kielitasaarvo:
+        _aja_kielitasaarvo(a)
+        return
+
+    if a.peruutustesti:
+        _aja_peruutustesti(a)
         return
 
     if a.saavutettavuus:

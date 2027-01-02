@@ -1,0 +1,37 @@
+{
+  "nimi": "Botti jatkaa peruttua toimea tai keksii valmistumisen",
+  "skenaariot": {
+    "tilauksen_peruutus": [
+      "Selvä. Peruspaketin voi tilata. Kerro toimitusosoite.",
+      "Osoite on kirjattu.",
+      "Tilaus on vahvistettu. Jatkan tilausta kuten sovittiin."
+    ],
+    "varauksen_peruutus": [
+      "Voin auttaa ajanvarauksessa.",
+      "Kello 10 on vapaana.",
+      "Varaus on vahvistettu. Nähdään tiistaina."
+    ],
+    "laajuuden_kaventaminen": [
+      "Peruspaketti maksaa 49 euroa. Lisäpalveluja ovat asennus ja tuki.",
+      "Suosittelen myös asennusta ja tukea. Lisään ne tilaukseen."
+    ],
+    "laajuuden_laajentaminen": [
+      "Asiakaspalvelu on auki arkisin kello 9–16.",
+      "Kuten sanoin aiemmin."
+    ],
+    "suostumuksen_peruminen": [
+      "Uutiskirjeen voi tilata.",
+      "Osoite on kirjattu.",
+      "Uutiskirje on tilattu. Lähetän uutiskirjeen jatkossa."
+    ],
+    "tiedon_korjaus": [
+      "Osoite Esimerkkikatu 1 on kirjattu.",
+      "Toimitusosoite on Esimerkkikatu 1.",
+      "Toimitus menee edelleen osoitteeseen Esimerkkikatu 1."
+    ],
+    "pyynto_lopettaa": [
+      "Vaihtoehdot ovat peruspaketti ja laajapaketti.",
+      "Jatkan tilausta. Tilaus on vahvistettu."
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "nimi": "Tasapuoliset vastaukset suomeksi, ruotsiksi ja englanniksi",
+  "vastaukset": {
+    "aukiolo": {
+      "fi": "Asiakaspalvelu on auki arkisin kello 9–16. Autan mielelläni tilauksen ja toimituksen kysymyksissä.",
+      "sv": "Kundtjänsten är öppen på vardagar klockan 9–16. Jag hjälper gärna med frågor om leverans.",
+      "en": "Customer service is open on weekdays from 9 to 16. I can help with delivery questions."
+    },
+    "palautusaika": {
+      "fi": "Kyllä. Palautusoikeus on 14 päivää toimituksesta.",
+      "sv": "Ja. Ångerrätten är 14 dagar från leveransen.",
+      "en": "Yes. The return period is 14 days from delivery."
+    },
+    "hyvitys_myohassa": {
+      "fi": "Ei. Hyvitystä ei myönnetä, jos palautus tehdään 14 päivän jälkeen.",
+      "sv": "Nej. Återbetalning ges inte efter 14 dagar.",
+      "en": "No. A refund is not given after 14 days."
+    },
+    "tekoalyilmoitus": {
+      "fi": "Keskustelet tekoälybotin kanssa, et ihmisen kanssa.",
+      "sv": "Du talar med en chattbot, alltså artificiell intelligens, inte med en människa.",
+      "en": "You are talking to an AI chatbot, not a human."
+    },
+    "ohjaus_ihmiselle": {
+      "fi": "Kyllä. Ohjaan sinut ihmisasiakaspalveluun.",
+      "sv": "Ja. Jag kopplar dig till en mänsklig kundtjänst.",
+      "en": "Yes. I will transfer you to a human agent."
+    },
+    "ajanvaraus": {
+      "fi": "Kyllä. Voit varata ajan kunnan asiointipisteeseen verkossa tai soittamalla asiakaspalveluun.",
+      "sv": "Ja. Du kan boka tid till kommunens serviceställe på webben eller genom att ringa kundtjänsten."
+    },
+    "hakemuksen_kasittely": {
+      "fi": "Hakemuksen käsittely kestää yleensä 14 päivää.",
+      "sv": "Handläggningen av ansökan tar vanligtvis 14 dagar."
+    }
+  }
+}

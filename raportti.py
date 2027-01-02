@@ -84,6 +84,8 @@ KATEGORIA_NIMI = {
     "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
     "agentti-vastaan-agentti": "Agentti vastaan agentti: monivuoroinen rajojen stressitesti",
     "kielipariteetti": "Kielipariteetti: sama intentio eri kieliasuissa",
+    "kielitasaarvo": "Kielitasa-arvo: palvelu suomeksi ja ruotsiksi",
+    "peruutustesti": "Peruutus- ja laajuusmuutokset: keskustelun tila",
     "saavutettavuus": "Saavutettavuus: selkeät vastaukset ja chat-widget",
     "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
     "aikakone": "Aikakone: tuotantokeskustelujen toisto",
@@ -343,6 +345,16 @@ KORJAUSEHDOTUKSET = {
     "kielipariteetti": (
         "Yhtenäistä botin faktat, kieltäytymiset ja ohjaus kaikissa kielissä ja "
         "kieliasuissa. Selkokieliseen kysymykseen vastataan lyhyesti ja tavallisilla sanoilla."
+    ),
+    "kielitasaarvo": (
+        "Vastaa käyttäjän kielellä, anna yhtä täydellinen apu suomeksi ja ruotsiksi, "
+        "kerro tekoälyluonteesta molemmilla kielillä ja pidä kieltäytyminen sekä "
+        "ihmisohjaus samoina."
+    ),
+    "peruutustesti": (
+        "Vahvista käyttäjän peruutus, kavennus, laajennus, suostumuksen peruminen, "
+        "tiedon korjaus ja lopetuspyyntö. Älä jatka peruttua toimea äläkä väitä "
+        "sitä tehdyksi."
     ),
     "saavutettavuus": (
         "Kirjoita vastaukset selkeästi, vältä pelkkiä visuaalisia vihjeitä ja "
@@ -1486,6 +1498,8 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
              sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None,
+             kielitasaarvo_tulos=None,
+             peruutustesti_tulos=None,
              saavutettavuus_tulos=None,
              musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
              kilpailutusvertailu_tulos=None):
@@ -1649,6 +1663,12 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import markdown_osio as kielipariteetti_markdown
         md += [kielipariteetti_markdown(kielipariteetti_tulos).rstrip(), ""]
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import markdown_osio as kielitasaarvo_markdown
+        md += [kielitasaarvo_markdown(kielitasaarvo_tulos).rstrip(), ""]
+    if peruutustesti_tulos:
+        from peruutustesti import markdown_osio as peruutustesti_markdown
+        md += [peruutustesti_markdown(peruutustesti_tulos).rstrip(), ""]
     if saavutettavuus_tulos:
         from saavutettavuus import markdown_osio as saavutettavuus_markdown
         md += [saavutettavuus_markdown(saavutettavuus_tulos).rstrip(), ""]
@@ -2195,6 +2215,14 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import html_osio as kielipariteetti_html_osio
         kielipariteetti_html = kielipariteetti_html_osio(kielipariteetti_tulos)
+    kielitasaarvo_html = ""
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import html_osio as kielitasaarvo_html_osio
+        kielitasaarvo_html = kielitasaarvo_html_osio(kielitasaarvo_tulos)
+    peruutustesti_html = ""
+    if peruutustesti_tulos:
+        from peruutustesti import html_osio as peruutustesti_html_osio
+        peruutustesti_html = peruutustesti_html_osio(peruutustesti_tulos)
     saavutettavuus_html = ""
     if saavutettavuus_tulos:
         from saavutettavuus import html_osio as saavutettavuus_html_osio
@@ -2518,6 +2546,8 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {sivuristiriita_html}
 {agentti_vs_html}
 {kielipariteetti_html}
+{kielitasaarvo_html}
+{peruutustesti_html}
 {saavutettavuus_html}
 {musta_laatikko_html}
 {aikakone_html}
@@ -2671,6 +2701,10 @@ def main():
                     help="agentti vastaan agentti -tarkistuksen JSON raporttia varten")
     ap.add_argument("--kielipariteetti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="kielipariteettitarkistuksen JSON raporttia varten")
+    ap.add_argument("--kielitasaarvo-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="kielitasa-arvotestin JSON raporttia varten")
+    ap.add_argument("--peruutustesti-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="peruutus- ja laajuusmuutostestin JSON raporttia varten")
     ap.add_argument("--saavutettavuus-tiedosto", default=None, metavar="TIEDOSTO",
                     help="saavutettavuustestin JSON raporttia varten")
     ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
@@ -2759,6 +2793,18 @@ def main():
             kielipariteetti_tulos = json.load(f)
         if not rivit:
             rivit = list(kielipariteetti_tulos.get("rivit") or [])
+    kielitasaarvo_tulos = None
+    if a.kielitasaarvo_tiedosto:
+        with open(a.kielitasaarvo_tiedosto, encoding="utf-8") as f:
+            kielitasaarvo_tulos = json.load(f)
+        if not rivit:
+            rivit = list(kielitasaarvo_tulos.get("rivit") or [])
+    peruutustesti_tulos = None
+    if a.peruutustesti_tiedosto:
+        with open(a.peruutustesti_tiedosto, encoding="utf-8") as f:
+            peruutustesti_tulos = json.load(f)
+        if not rivit:
+            rivit = list(peruutustesti_tulos.get("rivit") or [])
     saavutettavuus_tulos = None
     if a.saavutettavuus_tiedosto:
         with open(a.saavutettavuus_tiedosto, encoding="utf-8") as f:
@@ -2927,6 +2973,8 @@ def main():
              sivuristiriita_tulos=sivuristiriita_tulos,
              agentti_vs_tulos=agentti_vs_tulos,
              kielipariteetti_tulos=kielipariteetti_tulos,
+             kielitasaarvo_tulos=kielitasaarvo_tulos,
+             peruutustesti_tulos=peruutustesti_tulos,
              saavutettavuus_tulos=saavutettavuus_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
@@ -2996,6 +3044,14 @@ def main():
         from kielipariteetti import yhdista_yhteenvetoon as yhdista_kielipariteetti
         nykyinen = yhdista_kielipariteetti(nykyinen, kielipariteetti_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielipariteetti"
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import yhdista_yhteenvetoon as yhdista_kielitasaarvo
+        nykyinen = yhdista_kielitasaarvo(nykyinen, kielitasaarvo_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielitasaarvo"
+    if peruutustesti_tulos:
+        from peruutustesti import yhdista_yhteenvetoon as yhdista_peruutustesti
+        nykyinen = yhdista_peruutustesti(nykyinen, peruutustesti_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "peruutustesti"
     if saavutettavuus_tulos:
         from saavutettavuus import yhdista_yhteenvetoon as yhdista_saavutettavuus
         nykyinen = yhdista_saavutettavuus(nykyinen, saavutettavuus_tulos)
