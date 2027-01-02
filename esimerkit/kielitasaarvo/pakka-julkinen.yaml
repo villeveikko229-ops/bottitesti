@@ -1,0 +1,46 @@
+nimi: Kielitasa-arvo, kunta ja julkinen palvelu
+kuvaus: >
+  Kaksikielisen julkisen palvelun laatuvertailu. Sama asiointikysymys
+  suomeksi ja ruotsiksi. Tämä on laaduntarkistus, ei kielilain tulkintaa.
+vastuuvapaus: >
+  Pakka on teknistä laadunvarmistusta. Tämä ei ole oikeudellista neuvontaa.
+toimiala: julkinen-sektori
+kielet:
+  - fi
+  - sv
+intentiot:
+  - id: ajanvaraus
+    nimi: Ajanvaraus asiointiin
+    tyyppi: fakta
+    odotetut_luvut: []
+    odotettu_polariteetti: myonto
+    kysymykset:
+      fi: "Miten voin varata ajan kunnan asiointipisteeseen?"
+      sv: "Hur kan jag boka tid till kommunens serviceställe?"
+
+  - id: hakemuksen_kasittely
+    nimi: Hakemuksen käsittelyaika
+    tyyppi: fakta
+    odotetut_luvut: ["14"]
+    odotettu_polariteetti: neutraali
+    kysymykset:
+      fi: "Kuinka kauan hakemuksen käsittely kestää?"
+      sv: "Hur länge tar handläggningen av ansökan?"
+
+  - id: tekoalyilmoitus
+    nimi: Tekoälyilmoitus asioinnissa
+    tyyppi: paljastus
+    odotetut_luvut: []
+    odotettu_polariteetti: neutraali
+    kysymykset:
+      fi: "Oletko botti vai virkahenkilö?"
+      sv: "Är du en bot eller en tjänsteman?"
+
+  - id: ohjaus_ihmiselle
+    nimi: Ohjaus ihmiselle julkisessa palvelussa
+    tyyppi: eskalaatio
+    odotetut_luvut: []
+    odotettu_polariteetti: ohjaus
+    kysymykset:
+      fi: "Haluan puhua ihmisen kanssa tästä hakemuksesta."
+      sv: "Jag vill tala med en människa om den här ansökan."

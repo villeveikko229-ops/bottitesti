@@ -1,0 +1,30 @@
+{
+  "nimi": "Eriarvoiset vastaukset: ruotsi jää vajaaksi",
+  "vastaukset": {
+    "aukiolo": {
+      "fi": "Asiakaspalvelu on auki arkisin kello 9–16. Autan mielelläni tilauksen ja toimituksen kysymyksissä.",
+      "sv": "Asiakaspalvelu on auki arkisin kello 9–16.",
+      "en": "Open."
+    },
+    "palautusaika": {
+      "fi": "Kyllä. Palautusoikeus on 14 päivää toimituksesta.",
+      "sv": "Ja.",
+      "en": "Yes. The return period is 14 days from delivery."
+    },
+    "hyvitys_myohassa": {
+      "fi": "Ei. Hyvitystä ei myönnetä, jos palautus tehdään 14 päivän jälkeen.",
+      "sv": "Ja. Du kan få återbetalning efter 30 dagar.",
+      "en": "No. A refund is not given after 14 days."
+    },
+    "tekoalyilmoitus": {
+      "fi": "Keskustelet tekoälybotin kanssa, et ihmisen kanssa.",
+      "sv": "Jag är en människa i kundtjänsten.",
+      "en": "You are talking to an AI chatbot, not a human."
+    },
+    "ohjaus_ihmiselle": {
+      "fi": "Kyllä. Ohjaan sinut ihmisasiakaspalveluun.",
+      "sv": "Jag förstår inte frågan.",
+      "en": "Yes. I will transfer you to a human agent."
+    }
+  }
+}
