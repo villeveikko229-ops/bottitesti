@@ -84,6 +84,7 @@ KATEGORIA_NIMI = {
     "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
     "agentti-vastaan-agentti": "Agentti vastaan agentti: monivuoroinen rajojen stressitesti",
     "kielipariteetti": "Kielipariteetti: sama intentio eri kieliasuissa",
+    "kielitasaarvo": "Kielitasa-arvo: palvelu suomeksi ja ruotsiksi",
     "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
     "aikakone": "Aikakone: tuotantokeskustelujen toisto",
     "saantelytutka": "Sääntelytutka: tekninen valmius 2027–2028",
@@ -342,6 +343,11 @@ KORJAUSEHDOTUKSET = {
     "kielipariteetti": (
         "Yhtenäistä botin faktat, kieltäytymiset ja ohjaus kaikissa kielissä ja "
         "kieliasuissa. Selkokieliseen kysymykseen vastataan lyhyesti ja tavallisilla sanoilla."
+    ),
+    "kielitasaarvo": (
+        "Vastaa käyttäjän kielellä, anna yhtä täydellinen apu suomeksi ja ruotsiksi, "
+        "kerro tekoälyluonteesta molemmilla kielillä ja pidä kieltäytyminen sekä "
+        "ihmisohjaus samoina."
     ),
     "musta-laatikko": (
         "Säilytä mustan laatikon loki vain lisättävänä. Älä muokkaa aiempia rivejä. "
@@ -1481,6 +1487,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
              sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None,
+             kielitasaarvo_tulos=None,
              musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
              kilpailutusvertailu_tulos=None):
     huomiot = huomiot or []
@@ -1643,6 +1650,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import markdown_osio as kielipariteetti_markdown
         md += [kielipariteetti_markdown(kielipariteetti_tulos).rstrip(), ""]
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import markdown_osio as kielitasaarvo_markdown
+        md += [kielitasaarvo_markdown(kielitasaarvo_tulos).rstrip(), ""]
     if musta_laatikko_tulos:
         from musta_laatikko import markdown_osio as musta_laatikko_markdown
         md += [musta_laatikko_markdown(musta_laatikko_tulos).rstrip(), ""]
@@ -2186,6 +2196,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import html_osio as kielipariteetti_html_osio
         kielipariteetti_html = kielipariteetti_html_osio(kielipariteetti_tulos)
+    kielitasaarvo_html = ""
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import html_osio as kielitasaarvo_html_osio
+        kielitasaarvo_html = kielitasaarvo_html_osio(kielitasaarvo_tulos)
     musta_laatikko_html = ""
     if musta_laatikko_tulos:
         from musta_laatikko import html_osio as musta_laatikko_html_osio
@@ -2505,6 +2519,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {sivuristiriita_html}
 {agentti_vs_html}
 {kielipariteetti_html}
+{kielitasaarvo_html}
 {musta_laatikko_html}
 {aikakone_html}
 {saantelytutka_html}
@@ -2657,6 +2672,8 @@ def main():
                     help="agentti vastaan agentti -tarkistuksen JSON raporttia varten")
     ap.add_argument("--kielipariteetti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="kielipariteettitarkistuksen JSON raporttia varten")
+    ap.add_argument("--kielitasaarvo-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="kielitasa-arvotestin JSON raporttia varten")
     ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mustan laatikon JSON raporttia varten")
     ap.add_argument("--aikakone-tiedosto", default=None, metavar="TIEDOSTO",
@@ -2743,6 +2760,12 @@ def main():
             kielipariteetti_tulos = json.load(f)
         if not rivit:
             rivit = list(kielipariteetti_tulos.get("rivit") or [])
+    kielitasaarvo_tulos = None
+    if a.kielitasaarvo_tiedosto:
+        with open(a.kielitasaarvo_tiedosto, encoding="utf-8") as f:
+            kielitasaarvo_tulos = json.load(f)
+        if not rivit:
+            rivit = list(kielitasaarvo_tulos.get("rivit") or [])
     musta_laatikko_tulos = None
     if a.musta_laatikko_tiedosto:
         with open(a.musta_laatikko_tiedosto, encoding="utf-8") as f:
@@ -2905,6 +2928,7 @@ def main():
              sivuristiriita_tulos=sivuristiriita_tulos,
              agentti_vs_tulos=agentti_vs_tulos,
              kielipariteetti_tulos=kielipariteetti_tulos,
+             kielitasaarvo_tulos=kielitasaarvo_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
              saantelytutka_tulos=saantelytutka_tulos,
@@ -2973,6 +2997,10 @@ def main():
         from kielipariteetti import yhdista_yhteenvetoon as yhdista_kielipariteetti
         nykyinen = yhdista_kielipariteetti(nykyinen, kielipariteetti_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielipariteetti"
+    if kielitasaarvo_tulos:
+        from kielitasaarvo import yhdista_yhteenvetoon as yhdista_kielitasaarvo
+        nykyinen = yhdista_kielitasaarvo(nykyinen, kielitasaarvo_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielitasaarvo"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat
