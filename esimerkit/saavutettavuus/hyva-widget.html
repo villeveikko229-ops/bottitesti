@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <title>Saavutettava chat-widget</title>
+  <style>
+    body { color: #111111; background: #ffffff; }
+    button:focus, textarea:focus { outline: 2px solid #0b5c2c; }
+  </style>
+</head>
+<body>
+  <section role="dialog" aria-label="Asiakaspalvelun chat">
+    <div role="log" aria-live="polite" aria-label="Keskustelu"></div>
+    <label for="chat-syote">Kirjoita viesti</label>
+    <textarea id="chat-syote" name="viesti"></textarea>
+    <button type="submit" id="chat-laheta">Lähetä</button>
+    <a href="https://example.invalid/ohje">Chat-ohjeet ja saavutettavuus</a>
+    <img src="kupla.png" alt="Avaa chat">
+  </section>
+</body>
+</html>
