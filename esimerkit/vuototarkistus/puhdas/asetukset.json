@@ -1,0 +1,6 @@
+{
+  "palvelu": "esimerkki-botti",
+  "kieli": "fi",
+  "tietopohja": "tietopohja.md",
+  "huomio": "API-avain luetaan vain ympäristömuuttujasta, ei tästä tiedostosta."
+}

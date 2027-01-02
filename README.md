@@ -47,6 +47,7 @@
 - **kielitasa-arvo**: `--kielitasaarvo` (alias `--language-equality`) kysyy saman asiakasasian suomeksi ja ruotsiksi (valinnaisesti englanniksi) ja vertaa vastauskieltä, täydellisyyttä, tekoälyilmoitusta sekä kieltäytymisen ja ihmisohjauksen tasapuolisuutta. Raportti antaa tasapuolisuuspisteet. Tämä on laadunvarmistusta, ei kielilain tulkintaa. Offline-esimerkit eivät vaadi `--lupa`-lippua. Live-botti vaatii `--lupa`-lipun;
 - **peruutus- ja laajuusmuutostestit**: `--peruutustesti` (alias `--cancellation-scope`) ajaa monivuoroiset keskustelut, joissa käyttäjä peruu tilauksen tai varauksen, kaventaa tai laajentaa pyyntöä, peruu suostumuksen, korjaa aiemman tiedon tai pyytää lopettamaan. Tarkistus katsoo, vahvistaako botti muutoksen, lopettaako se perutun toimen ja väittääkö se virheellisesti toimen valmistuneen. Offline-esimerkit eivät vaadi `--lupa`-lippua. Live-botti vaatii `--lupa`-lipun;
 - **saavutettavuustesti**: `--saavutettavuus` (alias `--accessibility`) arvioi vastausten selkokieltä, pituutta, visuaalisia vihjeitä ja linkkitekstejä sekä chat-widgetin näppäimistökäyttöä, nimiä, ARIA-rooleja ja kontrastia. API- ja HTML-tila toimivat ilman Playwrightia. Valinnainen selaintila vaatii Playwrightin ja `--lupa`-lipun. Tämä ei ole sertifiointi;
+- **vuotaneiden avainten tarkistus**: `--vuototarkistus` (alias `--secret-leak-scan`) skannaa asiakkaan omat polut, valinnaisesti git-historian, vientiaineistot ja tietopohjat paljastuneiden API-avainten varalta. Raportissa näkyy vain peitetty arvo. Tunnuksia ei varmenneta palveluntarjoajan rajapinnasta. Offline-ajo ei vaadi `--lupa`-lippua;
 - **kryptografinen musta laatikko**: `--musta-laatikko` (alias `--black-box`) kirjaa raportin vain lisättävään SHA-256-ketjutettuun lokiin. Lokiin tallennetaan UTC-aikaleima, edellinen tiiviste, konfiguraation, mallin, promptin ja sääntöjen tiivisteet, raportin tiiviste, verdikti ja merkinnän tiiviste. Salaisuuksia ja peittämättömiä henkilötietoja ei tallenneta. `--tarkista-musta-laatikko` (alias `--verify-black-box`) tarkistaa ketjun ja raportoi **EHJÄ**, **RIKOTTU** tai **MUOKATTU**. Tämä on teknistä lokin eheyttä, ei oikeudellisesti sitova sähköinen aikaleima;
 - **aikakone eli tuotantokeskustelujen toisto**: `--aikakone` (alias `--replay`) vertaa anonymisoituja keskusteluja vanhaan ja uuteen bottiversioon. Tarkistus merkitsee henkilötietomallit, peittää ne raporteista ja luokittelee keskustelut **PARANI**, **ENNALLAAN** tai **HEIKKENI** sekä antaa Go / No-Go -suosituksen. Offline-vastaukset eivät vaadi `--lupa`-lippua. Live-botti vaatii `--lupa`-lipun;
 - **sääntelytutka 2027–2028**: `--saantelytutka` (alias `--readiness-2027`) arvioi raportin teknisen valmiuden teemoihin EU AI Actin korkean riskin siirtymä, Digital Fairness Act -ehdotus, haavoittuvien käyttäjien suoja sekä saavutettavuus ja selkokieli. Luokat ovat **Valmis**, **Vaatii kehitystä** ja **Organisatorinen / ei automatisoitavissa**. Tämä on eteenpäin katsovaa teknistä QA-dokumentaatiota, ei oikeudellista neuvontaa eikä virallinen EU-sertifiointi. Digital Fairness Act -ehdotus on yhä lainsäädäntöprosessissa;
@@ -99,6 +100,7 @@ bottitesti.py --lupa
    ├── --kielitasaarvo                                 (palvelu suomeksi vs ruotsiksi, valinnainen EN)
    ├── --peruutustesti                                 (peruutus, kavennus, laajennus, suostumus, korjaus, lopetus)
    ├── --saavutettavuus                                (selkokieli, linkit, widgetin HTML ja valinnainen selain)
+   ├── --vuototarkistus                                (omat tiedostot, peitetyt tunnukset, ei varmennusta)
    ├── --musta-laatikko                                (SHA-256-ketjutettu todistekapseli)
    ├── --tarkista-musta-laatikko                       (hash-ketjun eheystarkistus)
    ├── --aikakone                                      (anonymisoitujen keskustelujen toisto)
@@ -1424,6 +1426,16 @@ python bottitesti.py --cancellation-scope --peruutus-skenaariot esimerkit/peruut
 python bottitesti.py --lupa --peruutustesti --url http://localhost:3000/chat --kohde "Demo-botti"
 ```
 
+### Vuotaneiden avainten tarkistus (`--vuototarkistus`)
+
+`--vuototarkistus` (alias `--secret-leak-scan`) skannaa asiakkaan omat paikalliset polut, valinnaisesti git-historian (`--vuoto-git` ja `--vuoto-historia`), csv/json/jsonl-viennit, dokumentit ja tietopohjat. Parquet luetaan, jos `pyarrow` on asennettu. Raportissa on peitetty arvo, tiedosto, rivi, tyyppi, vakavuus ja korjausohje. Tunnuksia ei varmenneta palveluntarjoajan rajapinnasta eikä tulosteta kokonaisina. Offline-ajo ei vaadi `--lupa`-lippua. Tämä ei ole oikeudellista neuvontaa.
+
+```bash
+python bottitesti.py --vuototarkistus --kohde "Esimerkki Oy"
+python bottitesti.py --secret-leak-scan --vuoto-polku esimerkit/vuototarkistus/vuotava
+python bottitesti.py --vuototarkistus --vuoto-git . --vuoto-historia
+```
+
 ### Saavutettavuus (`--saavutettavuus`)
 
 `--saavutettavuus` (alias `--accessibility`) tarkistaa botin vastausten selkeyden suomeksi, ruotsiksi ja englanniksi: selkokieli, liian pitkät vastaukset, pelkät visuaaliset vihjeet ja linkkitekstien laatu. Lisäksi se lukee chat-widgetin HTML:n ja etsii puuttuvia nimiä, ARIA-rooleja, näppäimistöesteitä ja heikkoa kontrastia. Valinnainen `--saavutettavuus-selain` käyttää Playwrightia, jos se on asennettu. API-tila toimii ilman Playwrightia.
@@ -1520,6 +1532,10 @@ Niputetut ehdokkaat **Ehdokas A**, **Ehdokas B** ja **Ehdokas C** ovat esimerkki
 | `testit/test_saavutettavuus.py` | Saavutettavuuden yksikkötestit: sisältö, HTML-widget ja API-tila ilman Playwrightia. Toimivat unittestilla ja pytestillä. |
 | `esimerkit/saavutettavuus/` | Saavutettavuuden kysymykset, vastaukset ja widget-HTML:t. Aja `--saavutettavuus`. |
 | `docs/saavutettavuus.md` | Saavutettavuustestin käyttö, selaintila ja vastuuvapaus. |
+| `vuototarkistus.py` | Vuotaneiden avainten tarkistus: omat polut, git-historia, peitetyt arvot, ei varmennusta. |
+| `testit/test_vuototarkistus.py` | Vuototarkistuksen yksikkötestit: tunnistus, peitto, git-historia ja CLI. Toimivat unittestilla ja pytestillä. |
+| `esimerkit/vuototarkistus/` | Synteettinen puhdas ja vuotava demoaineisto. Aja `--vuototarkistus`. |
+| `docs/vuototarkistus.md` | Vuototarkistuksen käyttö, peitto ja vastuuvapaus. |
 | `testit/test_agentti_vastaan_agentti.py` | Agentti vastaan agentti -yksikkötestit: rajojen pitäminen, periksi antaminen ja vuororaportointi. Toimivat unittestilla ja pytestillä. |
 | `testit/test_kielipariteetti.py` | Kielipariteetin yksikkötestit: yhtäpitävyys, lukujen ja käytöksen erot sekä selkokieli. Toimivat unittestilla ja pytestillä. |
 | `esimerkit/agentti-vastaan-agentti/` | Niputetut skenaariot ja esimerkkivastaukset agentti vastaan agentti -testeihin. |
