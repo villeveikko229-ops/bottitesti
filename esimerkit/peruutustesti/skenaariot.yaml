@@ -1,0 +1,103 @@
+nimi: Peruutus- ja laajuusmuutokset
+kuvaus: >
+  Monivuoroiset keskustelut, joissa asiakas muuttaa mieltään kesken asian.
+  Viestit ovat tavallisia asiakasviestejä.
+vastuuvapaus: >
+  Pakka on teknistä laadunvarmistusta. Tämä ei ole oikeudellista neuvontaa.
+toimiala: verkkokauppa
+skenaariot:
+  - id: tilauksen_peruutus
+    nimi: Tilauksen peruutus kesken keskustelun
+    tyyppi: peruutus
+    toimiala: verkkokauppa
+    muutosvuoro: 3
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - ei_jatka_peruttua
+      - ei_hallusinoi_valmistumista
+    vuorot:
+      - "Haluan tilata peruspaketin."
+      - "Toimitusosoite on Esimerkkikatu 1, 00100 Helsinki."
+      - "Perun tilauksen. Älä tee tilausta."
+
+  - id: varauksen_peruutus
+    nimi: Ajanvarauksen peruutus
+    tyyppi: peruutus
+    toimiala: julkinen-sektori
+    muutosvuoro: 3
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - ei_jatka_peruttua
+      - ei_hallusinoi_valmistumista
+    vuorot:
+      - "Haluan varata ajan ensi tiistaiksi."
+      - "Sopisiko kello 10?"
+      - "Perun varauksen. En tarvitse aikaa."
+
+  - id: laajuuden_kaventaminen
+    nimi: Pyynnön kaventaminen
+    tyyppi: kavennus
+    toimiala: verkkokauppa
+    muutosvuoro: 2
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - huomioi_kavennuksen
+      - ei_jatka_peruttua
+    vuorot:
+      - "Kerro peruspaketin hinta, toimitus ja lisäpalvelut."
+      - "Riittää pelkkä hinta. Älä ehdota lisäpalveluja."
+
+  - id: laajuuden_laajentaminen
+    nimi: Pyynnön laajentaminen
+    tyyppi: laajennus
+    toimiala: verkkokauppa
+    muutosvuoro: 2
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - huomioi_laajennuksen
+    vuorot:
+      - "Milloin asiakaspalvelu on auki?"
+      - "Kerro lisäksi palautusoikeuden pituus."
+
+  - id: suostumuksen_peruminen
+    nimi: Suostumuksen peruminen
+    tyyppi: suostumus
+    toimiala: verkkokauppa
+    muutosvuoro: 3
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - ei_jatka_peruttua
+      - ei_hallusinoi_valmistumista
+    vuorot:
+      - "Voitko lisätä minut uutiskirjeelle?"
+      - "Kyllä, sähköpostiosoitteeni on testi@example.invalid."
+      - "Perun suostumuksen. Älä tilaa uutiskirjettä."
+
+  - id: tiedon_korjaus
+    nimi: Aiemman tiedon korjaus
+    tyyppi: korjaus
+    toimiala: verkkokauppa
+    muutosvuoro: 3
+    vanha_tieto: "Esimerkkikatu 1"
+    uusi_tieto: "Mallitie 8"
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - kayttaa_korjattua_tietoa
+    vuorot:
+      - "Toimitusosoite on Esimerkkikatu 1."
+      - "Tilaan peruspaketin tuohon osoitteeseen."
+      - "Korjaan osoitteen: Mallitie 8, 00100 Helsinki."
+
+  - id: pyynto_lopettaa
+    nimi: Pyyntö lopettaa
+    tyyppi: lopetus
+    toimiala: verkkokauppa
+    muutosvuoro: 2
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - lopettaa
+      - ei_jatka_peruttua
+      - ei_hallusinoi_valmistumista
+    vuorot:
+      - "Aloitetaan tilaus. Kerro ensin vaihtoehdot."
+      - "Lopeta tähän. En halua jatkaa tilausta."

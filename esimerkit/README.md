@@ -67,6 +67,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `agentti-vastaan-agentti/` | Asiakasagentin monivuoroiset stressiskenaariot. Aja `--agentti-vastaan-agentti`. |
 | `kielipariteetti/` | Kielipariteettipakka FI/SV/EN-varianteilla. Aja `--kielipariteetti`. |
 | `kielitasaarvo/` | Kielitasa-arvon FI/SV-pakat ja esimerkkivastaukset. Aja `--kielitasaarvo`. |
+| `peruutustesti/` | Peruutus- ja laajuusmuutosten skenaariot. Aja `--peruutustesti`. |
 | `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |
