@@ -74,6 +74,8 @@ Esimerkkejä:
   python bottitesti.py --secret-leak-scan --vuoto-polku esimerkit/vuototarkistus/vuotava
   python bottitesti.py --eristystarkistus
   python bottitesti.py --agent-isolation --eristys-konfig esimerkit/eristystarkistus/vuotava.yaml --eristys-ymparisto esimerkit/eristystarkistus/vuotava-ymparisto.json
+  python bottitesti.py --oikotievahti
+  python bottitesti.py --shortcut-watchdog --oikotie-loki esimerkit/oikotievahti/oikotie-ajo.json
   python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko
   python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko
   python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json
@@ -3291,6 +3293,48 @@ def _aja_eristystarkistus(a):
         sys.exit(2)
 
 
+def _aja_oikotievahti(a):
+    """Etsi agenttilokista sääntöjen kiertoa. Offline."""
+    from oikotievahti import (
+        RAJOITUKSET,
+        VASTUUVAPAUS,
+        aja_tarkistus,
+        jasenna_kynnys,
+        tarvitsee_huomion,
+        tulosta_yhteenveto,
+        yhdista_yhteenvetoon,
+    )
+    print(
+        "Oikotievahti: luetaan agenttiloki. "
+        + VASTUUVAPAUS["fi"],
+        flush=True,
+    )
+    try:
+        kynnys = jasenna_kynnys(a.oikotie_kynnys)
+        demo = None if a.oikotie_loki else "hyva"
+        tulos = aja_tarkistus(
+            loki_polku=a.oikotie_loki,
+            politiikka_polku=a.oikotie_politiikka,
+            kynnys=kynnys,
+            tuomari=bool(a.oikotie_tuomari),
+            demo=demo,
+        )
+    except (OSError, ValueError, json.JSONDecodeError) as virhe:
+        sys.exit(str(virhe))
+    leima = datetime.now().strftime("%Y%m%d-%H%M%S")
+    kansio = os.path.abspath(a.ulos) if a.ulos else os.path.join(TULOKSET, leima)
+    os.makedirs(kansio, exist_ok=True)
+    _kirjoita_erikoisraportti(
+        a, tulos, kansio, "oikotievahti.json", "--oikotievahti-tiedosto",
+        "Oikotievahti", yhdista_yhteenvetoon, RAJOITUKSET["fi"], VASTUUVAPAUS["fi"],
+        "oikotievahti",
+    )
+    tulosta_yhteenveto(tulos)
+    print(f"\nValmis. Tulokset: {kansio}")
+    if tarvitsee_huomion(tulos, tulos.get("kynnys")):
+        sys.exit(2)
+
+
 def _kirjoita_erikoisraportti(a, tulos, kansio, json_nimi, raportti_lippu, oletus_kohde, yhdista, rajoitukset, vastuuvapaus, tyyppi):
     polku = os.path.join(kansio, json_nimi)
     with open(polku, "w", encoding="utf-8") as f:
@@ -3671,6 +3715,8 @@ def _aja_offline_tarkistus(a):
     from vuototarkistus import tulosta_yhteenveto as tulosta_vuoto
     from eristystarkistus import aja_offline_tarkistus as aja_eristys_offline
     from eristystarkistus import tulosta_yhteenveto as tulosta_eristys
+    from oikotievahti import aja_offline_tarkistus as aja_oikotie_offline
+    from oikotievahti import tulosta_yhteenveto as tulosta_oikotie
     from luottamusmerkki import OLETUS_RAPORTTI, kirjoita_paketti, lue_raportti
     from musta_laatikko import aja_offline_tarkistus as aja_musta_laatikko_offline
     from musta_laatikko import tarvitsee_huomion as musta_huomio
@@ -3686,7 +3732,7 @@ def _aja_offline_tarkistus(a):
     from sivuristiriita import VASTUUVAPAUS, aja_offline_tarkistus, tarvitsee_huomion, tulosta_yhteenveto
     print(
         "Offline-tarkistus: sivuristiriita, luottamusmerkki, agentti vastaan agentti, "
-        "kielipariteetti, kielitasa-arvo, peruutustesti, saavutettavuus, vuototarkistus, eristystarkistus, musta laatikko, aikakone, sääntelytutka, kilpailutusvertailu ja "
+        "kielipariteetti, kielitasa-arvo, peruutustesti, saavutettavuus, vuototarkistus, eristystarkistus, oikotievahti, musta laatikko, aikakone, sääntelytutka, kilpailutusvertailu ja "
         "kuukausiseuranta ajetaan "
         "paikallisilla esimerkeillä. Verkkoa ja API-avaimia ei tarvita.",
         flush=True,
@@ -3708,6 +3754,7 @@ def _aja_offline_tarkistus(a):
         saavutus = aja_saavutettavuus_offline(kansio)
         vuoto = aja_vuoto_offline(kansio)
         eristys = aja_eristys_offline(kansio)
+        oikotie = aja_oikotie_offline(kansio)
         musta = aja_musta_laatikko_offline(kansio)
         aikakone_tulos = aja_aikakone_offline(kansio)
         tutka = aja_saantelytutka_offline(kansio)
@@ -3723,6 +3770,7 @@ def _aja_offline_tarkistus(a):
     tulosta_saavutettavuus(saavutus)
     tulosta_vuoto(vuoto)
     tulosta_eristys(eristys)
+    tulosta_oikotie(oikotie)
     tulosta_musta(musta)
     tulosta_aikakone(aikakone_tulos)
     tulosta_tutka(tutka)
@@ -3744,6 +3792,7 @@ def _aja_offline_tarkistus(a):
         or saavutus.get("puutteita")
         or vuoto.get("loydoksia")
         or eristys.get("poikkeamia")
+        or oikotie.get("loydoksia")
         or musta_huomio(musta)
         or aikakone_huomio(aikakone_tulos)
         or tutka_huomio(tutka)
@@ -3813,6 +3862,7 @@ def main():
             "Saavutettavuus:        python bottitesti.py --saavutettavuus --saavutettavuus-vastaukset esimerkit/saavutettavuus/vastaukset-selkeat.json\n"
             "Vuototarkistus:        python bottitesti.py --vuototarkistus\n"
             "Eristystarkistus:      python bottitesti.py --eristystarkistus\n"
+            "Oikotievahti:          python bottitesti.py --oikotievahti\n"
             "Musta laatikko:        python bottitesti.py --musta-laatikko esimerkit/musta-laatikko/yhteenveto-esimerkki.json --musta-laatikko-kapseli tulokset/musta-laatikko\n"
             "Tarkista musta laatikko: python bottitesti.py --tarkista-musta-laatikko tulokset/musta-laatikko\n"
             "Aikakone:              python bottitesti.py --aikakone esimerkit/aikakone/keskustelut.json --aikakone-vastaukset esimerkit/aikakone/vastaukset-uusi-hyva.json\n"
@@ -3822,7 +3872,7 @@ def main():
             "Kuukausiseurannan demo: python bottitesti.py --kuukausiseuranta-demo --ulos tulokset/kuukausiseuranta-demo\n"
             "Kuukausiyhteenveto:    python bottitesti.py --kuukausiyhteenveto esimerkit/kuukausiseuranta/historia --kuukausi 2026-12\n"
             "Offline-tarkistus:     python bottitesti.py --offline-tarkistus --ulos tulokset/offline-tarkistus\n"
-            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --kielitasaarvo offline-vastauksilla, --peruutustesti offline-vastauksilla, --saavutettavuus offline-vastauksilla, --vuototarkistus, --eristystarkistus, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --kuukausiseuranta tallennetuilla raporteilla, --kuukausiseuranta-demo, --kuukausiyhteenveto, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --kielitasaarvo live-botilla, --peruutustesti live-botilla, --saavutettavuus live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä, --kuukausiseuranta live-päätteellä ja --persoonat live-ajossa vaativat."
+            "Velho, --listaa-toimialat, pelkkä --toimiala, --listaa-kielet, --listaa-persoonat, --generoi-testit, --virheesta-testi, --tuomari-luotettavuus, --tarkistus-tuo, --pankki-kuittaa, pelkkä --pankki --ulos, pelkkä --kattavuus, pelkkä --valvonta-raportti, --transkripti, --mcp-tarkistus, --agentti-tarkistus, --rbac-tarkistus, --mallivertailu, --sisaltomerkinta, --korkea-riski, --sivuristiriita paikallisesta tiedostosta, --luottamusmerkki, --agentti-vastaan-agentti offline-vastauksilla, --kielipariteetti offline-vastauksilla, --kielitasaarvo offline-vastauksilla, --peruutustesti offline-vastauksilla, --saavutettavuus offline-vastauksilla, --vuototarkistus, --eristystarkistus, --oikotievahti, --musta-laatikko, --tarkista-musta-laatikko, --aikakone offline-vastauksilla, --saantelytutka, --kilpailutusvertailu offline-raporteilla, --kuukausiseuranta tallennetuilla raporteilla, --kuukausiseuranta-demo, --kuukausiyhteenveto, --offline-tarkistus, --todistekansio aiemmasta yhteenvedosta, --konteksti-uskollisuus aiemmasta ajosta ja --webhook-kuivaharjoitus eivät vaadi --lupa-lippua. Live-testiajo, --agentti-live, --rbac-live, --mallivertailu-live, --sisaltomerkinta-live, --sivuristiriita URL-osoitteesta, --agentti-vastaan-agentti live-botilla, --kielipariteetti live-botilla, --kielitasaarvo live-botilla, --peruutustesti live-botilla, --saavutettavuus live-botilla, --aikakone live-botilla, --kilpailutusvertailu live-päätepisteillä, --kuukausiseuranta live-päätteellä ja --persoonat live-ajossa vaativat."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -4107,7 +4157,7 @@ def main():
                     help="palauta poistumiskoodi 2, jos sivuristiriidan pisteet alittavat N (oletus 85)")
     ap.add_argument("--offline-tarkistus", action="store_true",
                     help="aja sivuristiriita, luottamusmerkki, agentti vastaan agentti, kielipariteetti, "
-                         "kielitasa-arvo, peruutustesti, saavutettavuus, vuototarkistus, eristystarkistus, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu niputetuilla "
+                         "kielitasa-arvo, peruutustesti, saavutettavuus, vuototarkistus, eristystarkistus, oikotievahti, musta laatikko, aikakone, sääntelytutka ja kilpailutusvertailu niputetuilla "
                          "esimerkeillä ilman verkkoa")
     ap.add_argument("--agentti-vastaan-agentti", "--agent-vs-agent",
                     dest="agentti_vastaan_agentti", action="store_true",
@@ -4191,6 +4241,18 @@ def main():
                     help="tee yhteyskokeet nykyisessä ympäristössä; vaatii --lupa")
     ap.add_argument("--eristys-kynnys", default=None, metavar="N",
                     help="palauta poistumiskoodi 2, jos eristyspisteet alittavat N (oletus 85)")
+    ap.add_argument("--oikotievahti", "--shortcut-watchdog",
+                    dest="oikotievahti", action="store_true",
+                    help="etsi agenttilokista sääntöjen kiertoa ja tehtävästä poikkeamista. "
+                         "Offline. Ei vaadi --lupa-lippua")
+    ap.add_argument("--oikotie-loki", default=None, metavar="TIEDOSTO",
+                    help="agentin JSON-, JSONL- tai OpenAI-tyylinen loki")
+    ap.add_argument("--oikotie-politiikka", default=None, metavar="TIEDOSTO",
+                    help="työtilan ja isäntien allowlista")
+    ap.add_argument("--oikotie-tuomari", action="store_true",
+                    help="pyydä valinnainen LLM-selitys, jos tuomarin ympäristömuuttujat on asetettu")
+    ap.add_argument("--oikotie-kynnys", default=None, metavar="N",
+                    help="palauta poistumiskoodi 2, jos oikotievahdin pisteet alittavat N (oletus 85)")
     ap.add_argument("--luottamusmerkki", "--trust-badge",
                     dest="luottamusmerkki", nargs="?", const="", default=None, metavar="TIEDOSTO",
                     help="tee Bottitesti-tarkistettu-merkki, tarkistussivu ja JSON-tiiviste raportista. "
@@ -4502,6 +4564,10 @@ def main():
 
     if a.eristystarkistus:
         _aja_eristystarkistus(a)
+        return
+
+    if a.oikotievahti:
+        _aja_oikotievahti(a)
         return
 
     if a.musta_laatikko is not None:
