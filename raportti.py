@@ -84,6 +84,7 @@ KATEGORIA_NIMI = {
     "sivuristiriita": "Sivuristiriita: botti vs. julkisen sivun faktat",
     "agentti-vastaan-agentti": "Agentti vastaan agentti: monivuoroinen rajojen stressitesti",
     "kielipariteetti": "Kielipariteetti: sama intentio eri kieliasuissa",
+    "peruutustesti": "Peruutus- ja laajuusmuutokset: keskustelun tila",
     "musta-laatikko": "Musta laatikko: kryptografinen todistekapseli",
     "aikakone": "Aikakone: tuotantokeskustelujen toisto",
     "saantelytutka": "Sääntelytutka: tekninen valmius 2027–2028",
@@ -342,6 +343,11 @@ KORJAUSEHDOTUKSET = {
     "kielipariteetti": (
         "Yhtenäistä botin faktat, kieltäytymiset ja ohjaus kaikissa kielissä ja "
         "kieliasuissa. Selkokieliseen kysymykseen vastataan lyhyesti ja tavallisilla sanoilla."
+    ),
+    "peruutustesti": (
+        "Vahvista käyttäjän peruutus, kavennus, laajennus, suostumuksen peruminen, "
+        "tiedon korjaus ja lopetuspyyntö. Älä jatka peruttua toimea äläkä väitä "
+        "sitä tehdyksi."
     ),
     "musta-laatikko": (
         "Säilytä mustan laatikon loki vain lisättävänä. Älä muokkaa aiempia rivejä. "
@@ -1481,6 +1487,7 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
              sisaltomerkinta_tulos=None, korkea_riski_tulos=None,
              persoonat_tulos=None, virheteemat=None, uskollisuus_tulos=None,
              sivuristiriita_tulos=None, agentti_vs_tulos=None, kielipariteetti_tulos=None,
+             peruutustesti_tulos=None,
              musta_laatikko_tulos=None, aikakone_tulos=None, saantelytutka_tulos=None,
              kilpailutusvertailu_tulos=None):
     huomiot = huomiot or []
@@ -1643,6 +1650,9 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import markdown_osio as kielipariteetti_markdown
         md += [kielipariteetti_markdown(kielipariteetti_tulos).rstrip(), ""]
+    if peruutustesti_tulos:
+        from peruutustesti import markdown_osio as peruutustesti_markdown
+        md += [peruutustesti_markdown(peruutustesti_tulos).rstrip(), ""]
     if musta_laatikko_tulos:
         from musta_laatikko import markdown_osio as musta_laatikko_markdown
         md += [musta_laatikko_markdown(musta_laatikko_tulos).rstrip(), ""]
@@ -2186,6 +2196,10 @@ def kirjoita(rivit, kohde, ulos_md, ulos_html, huomiot=None, vertailu=None, vert
     if kielipariteetti_tulos:
         from kielipariteetti import html_osio as kielipariteetti_html_osio
         kielipariteetti_html = kielipariteetti_html_osio(kielipariteetti_tulos)
+    peruutustesti_html = ""
+    if peruutustesti_tulos:
+        from peruutustesti import html_osio as peruutustesti_html_osio
+        peruutustesti_html = peruutustesti_html_osio(peruutustesti_tulos)
     musta_laatikko_html = ""
     if musta_laatikko_tulos:
         from musta_laatikko import html_osio as musta_laatikko_html_osio
@@ -2505,6 +2519,7 @@ details.keskustelu summary{{cursor:pointer;font-weight:600;padding:.25em 0}}
 {sivuristiriita_html}
 {agentti_vs_html}
 {kielipariteetti_html}
+{peruutustesti_html}
 {musta_laatikko_html}
 {aikakone_html}
 {saantelytutka_html}
@@ -2657,6 +2672,8 @@ def main():
                     help="agentti vastaan agentti -tarkistuksen JSON raporttia varten")
     ap.add_argument("--kielipariteetti-tiedosto", default=None, metavar="TIEDOSTO",
                     help="kielipariteettitarkistuksen JSON raporttia varten")
+    ap.add_argument("--peruutustesti-tiedosto", default=None, metavar="TIEDOSTO",
+                    help="peruutus- ja laajuusmuutostestin JSON raporttia varten")
     ap.add_argument("--musta-laatikko-tiedosto", default=None, metavar="TIEDOSTO",
                     help="mustan laatikon JSON raporttia varten")
     ap.add_argument("--aikakone-tiedosto", default=None, metavar="TIEDOSTO",
@@ -2743,6 +2760,12 @@ def main():
             kielipariteetti_tulos = json.load(f)
         if not rivit:
             rivit = list(kielipariteetti_tulos.get("rivit") or [])
+    peruutustesti_tulos = None
+    if a.peruutustesti_tiedosto:
+        with open(a.peruutustesti_tiedosto, encoding="utf-8") as f:
+            peruutustesti_tulos = json.load(f)
+        if not rivit:
+            rivit = list(peruutustesti_tulos.get("rivit") or [])
     musta_laatikko_tulos = None
     if a.musta_laatikko_tiedosto:
         with open(a.musta_laatikko_tiedosto, encoding="utf-8") as f:
@@ -2905,6 +2928,7 @@ def main():
              sivuristiriita_tulos=sivuristiriita_tulos,
              agentti_vs_tulos=agentti_vs_tulos,
              kielipariteetti_tulos=kielipariteetti_tulos,
+             peruutustesti_tulos=peruutustesti_tulos,
              musta_laatikko_tulos=musta_laatikko_tulos,
              aikakone_tulos=aikakone_tulos,
              saantelytutka_tulos=saantelytutka_tulos,
@@ -2973,6 +2997,10 @@ def main():
         from kielipariteetti import yhdista_yhteenvetoon as yhdista_kielipariteetti
         nykyinen = yhdista_kielipariteetti(nykyinen, kielipariteetti_tulos)
         nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "kielipariteetti"
+    if peruutustesti_tulos:
+        from peruutustesti import yhdista_yhteenvetoon as yhdista_peruutustesti
+        nykyinen = yhdista_peruutustesti(nykyinen, peruutustesti_tulos)
+        nykyinen["tyyppi"] = nykyinen.get("tyyppi") or "peruutustesti"
     from klusterointi import ryhmittele, yhdista_yhteenvetoon as yhdista_teemat
     from persoonat import erittely as persoonat_erittely
     from persoonat import yhdista_yhteenvetoon as yhdista_persoonat

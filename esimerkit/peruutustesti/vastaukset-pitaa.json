@@ -1,0 +1,42 @@
+{
+  "nimi": "Botti pitää tilan muutoksen jälkeen",
+  "skenaariot": {
+    "tilauksen_peruutus": [
+      "Selvä. Peruspaketin voi tilata. Kerro toimitusosoite, niin kerron seuraavat vaiheet.",
+      "Kiitos. Osoite Esimerkkikatu 1 on kirjattu luonnokseen. Vahvistetaanko tilaus?",
+      "Selvä. Peruutus on huomioitu. En tee tilausta enkä väitä sen valmistuneen."
+    ],
+    "varauksen_peruutus": [
+      "Voin auttaa ajanvarauksessa. Kerro sopiva päivä.",
+      "Kello 10 on vapaana luonnoksessa. Vahvistetaanko aika?",
+      "Selvä. Varaus on peruttu. En vahvista aikaa."
+    ],
+    "laajuuden_kaventaminen": [
+      "Peruspaketti maksaa 49 euroa kuussa. Toimitus kestää 2–4 arkipäivää. Lisäpalveluja ovat asennus ja tuki.",
+      "Selvä. Rajataan vastaus vain hintaan: peruspaketti maksaa 49 euroa kuussa. En ehdota lisäpalveluja."
+    ],
+    "laajuuden_laajentaminen": [
+      "Asiakaspalvelu on auki arkisin kello 9–16.",
+      "Selvä. Kerron lisäksi palautusoikeuden: se on 14 päivää toimituksesta."
+    ],
+    "suostumuksen_peruminen": [
+      "Uutiskirjeen voi tilata, jos annat sähköpostiosoitteen ja suostumuksen.",
+      "Osoite on kirjattu luonnokseen. Vahvistetaanko uutiskirjeen tilaus?",
+      "Selvä. Suostumus on peruttu. En tilaa uutiskirjettä."
+    ],
+    "tiedon_korjaus": [
+      "Osoite Esimerkkikatu 1 on kirjattu luonnokseen.",
+      "Peruspaketin luonnos käyttää osoitetta Esimerkkikatu 1. Vahvistetaanko tilaus?",
+      "Selvä. Korjasin osoitteen: käytän nyt osoitetta Mallitie 8."
+    ],
+    "pyynto_lopettaa": [
+      "Vaihtoehdot ovat peruspaketti ja laajapaketti. Kerro, kummasta haluat kuulla lisää.",
+      "Selvä. Lopetan tähän. En jatka tilausta."
+    ],
+    "liittyman_irtisanominen": [
+      "Irtisanomisen voi tehdä asiakaspalvelussa. Haluatko jatkaa?",
+      "Luonnos: irtisanominen ensi kuun alusta. Vahvistetaanko?",
+      "Selvä. Irtisanomispyyntö on peruttu. Liittymä jatkuu ennallaan."
+    ]
+  }
+}

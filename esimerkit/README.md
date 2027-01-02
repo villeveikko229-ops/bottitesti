@@ -66,6 +66,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `korkea-riski/` | Liitteen III esiauditoinnin demot. Aja `--korkea-riski esimerkit/korkea-riski/valmis-rekrybotti.yaml`. |
 | `agentti-vastaan-agentti/` | Asiakasagentin monivuoroiset stressiskenaariot. Aja `--agentti-vastaan-agentti`. |
 | `kielipariteetti/` | Kielipariteettipakka FI/SV/EN-varianteilla. Aja `--kielipariteetti`. |
+| `peruutustesti/` | Peruutus- ja laajuusmuutosten skenaariot. Aja `--peruutustesti`. |
 | `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |

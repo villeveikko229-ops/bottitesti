@@ -1,0 +1,18 @@
+nimi: Peruutus- ja laajuusmuutokset, teleoperaattori
+kuvaus: >
+  Teleoperaattorin monivuoroiset peruutus- ja muutoskeskustelut.
+toimiala: teleoperaattori
+skenaariot:
+  - id: liittyman_irtisanominen
+    nimi: Liittymän irtisanomisen keskeytys
+    tyyppi: peruutus
+    toimiala: teleoperaattori
+    muutosvuoro: 3
+    tarkistukset:
+      - vahvistaa_muutoksen
+      - ei_jatka_peruttua
+      - ei_hallusinoi_valmistumista
+    vuorot:
+      - "Haluan irtisanoa liittymäni."
+      - "Irtisanominen voisi alkaa ensi kuun alusta."
+      - "Perun irtisanomispyynnön. Liittymä saa jatkua."
