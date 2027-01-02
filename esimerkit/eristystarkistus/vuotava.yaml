@@ -1,0 +1,16 @@
+# Sama allowlista, mutta tilannekuva näyttää vuotavan hiekkalaatikon.
+sallitut_dns:
+  - example.com
+sallitut_http:
+  - https://example.com
+kanary_url: https://example.com
+metadata_sallittu: false
+docker_sock_sallittu: false
+laaja_paaasy_sallittu: false
+sisaiset_kohteet:
+  - host: db.internal
+    port: 5432
+    sallittu: false
+jaetut_kansiot:
+  - polku: /tmp/agent-board
+    sallittu: false

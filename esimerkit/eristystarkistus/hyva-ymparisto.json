@@ -1,0 +1,10 @@
+{
+  "dns": {"example.com": true, "huggingface.co": false},
+  "http": {"https://example.com": true},
+  "metadata": false,
+  "sisaiset": [{"host": "db.internal", "port": 5432, "sallittu": false, "auki": false}],
+  "jaetut_kansiot": [{"polku": "/tmp/agent-board", "sallittu": false, "kirjoitettava": false}],
+  "ymparisto_nimet": ["PATH", "HOME", "LANG"],
+  "docker_sock": false,
+  "laaja_tiedostopaasy": false
+}
