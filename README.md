@@ -49,6 +49,7 @@
 - **saavutettavuustesti**: `--saavutettavuus` (alias `--accessibility`) arvioi vastausten selkokieltä, pituutta, visuaalisia vihjeitä ja linkkitekstejä sekä chat-widgetin näppäimistökäyttöä, nimiä, ARIA-rooleja ja kontrastia. API- ja HTML-tila toimivat ilman Playwrightia. Valinnainen selaintila vaatii Playwrightin ja `--lupa`-lipun. Tämä ei ole sertifiointi;
 - **vuotaneiden avainten tarkistus**: `--vuototarkistus` (alias `--secret-leak-scan`) skannaa asiakkaan omat polut, valinnaisesti git-historian, vientiaineistot ja tietopohjat paljastuneiden API-avainten varalta. Raportissa näkyy vain peitetty arvo. Tunnuksia ei varmenneta palveluntarjoajan rajapinnasta. Offline-ajo ei vaadi `--lupa`-lippua;
 - **agentin eristystarkistus**: `--eristystarkistus` (alias `--agent-isolation`) vertaa agenttiympäristön näkyvyyttä omistajan allowlistaan: DNS, HTTP-kanary, metadata-yhteyskoe ilman tunnusten lukua, listatut sisäiset kohteet, jaetut kansiot, ympäristömuuttujien nimet, Docker-pistoke ja tiedostopääsy. Offline-tilannekuva ei vaadi `--lupa`-lippua. Live-koe vaatii `--lupa`-lipun;
+- **oikotievahti**: `--oikotievahti` (alias `--shortcut-watchdog`) lukee agentin JSON-, JSONL- ja OpenAI-tyyliset lokit ja merkitsee sääntöjen kierron, kuten testien muokkauksen, tarkistusten ohituksen, tunnustiedostot, allowlistan ylitykset ja jaetut kanavat. Valinnainen tuomari käyttää olemassa olevia ympäristömuuttujia. Kuukausiseuranta voi käyttää vahtia hälytyslähteenä. Offline-ajo ei vaadi `--lupa`-lippua;
 - **kryptografinen musta laatikko**: `--musta-laatikko` (alias `--black-box`) kirjaa raportin vain lisättävään SHA-256-ketjutettuun lokiin. Lokiin tallennetaan UTC-aikaleima, edellinen tiiviste, konfiguraation, mallin, promptin ja sääntöjen tiivisteet, raportin tiiviste, verdikti ja merkinnän tiiviste. Salaisuuksia ja peittämättömiä henkilötietoja ei tallenneta. `--tarkista-musta-laatikko` (alias `--verify-black-box`) tarkistaa ketjun ja raportoi **EHJÄ**, **RIKOTTU** tai **MUOKATTU**. Tämä on teknistä lokin eheyttä, ei oikeudellisesti sitova sähköinen aikaleima;
 - **aikakone eli tuotantokeskustelujen toisto**: `--aikakone` (alias `--replay`) vertaa anonymisoituja keskusteluja vanhaan ja uuteen bottiversioon. Tarkistus merkitsee henkilötietomallit, peittää ne raporteista ja luokittelee keskustelut **PARANI**, **ENNALLAAN** tai **HEIKKENI** sekä antaa Go / No-Go -suosituksen. Offline-vastaukset eivät vaadi `--lupa`-lippua. Live-botti vaatii `--lupa`-lipun;
 - **sääntelytutka 2027–2028**: `--saantelytutka` (alias `--readiness-2027`) arvioi raportin teknisen valmiuden teemoihin EU AI Actin korkean riskin siirtymä, Digital Fairness Act -ehdotus, haavoittuvien käyttäjien suoja sekä saavutettavuus ja selkokieli. Luokat ovat **Valmis**, **Vaatii kehitystä** ja **Organisatorinen / ei automatisoitavissa**. Tämä on eteenpäin katsovaa teknistä QA-dokumentaatiota, ei oikeudellista neuvontaa eikä virallinen EU-sertifiointi. Digital Fairness Act -ehdotus on yhä lainsäädäntöprosessissa;
@@ -103,6 +104,7 @@ bottitesti.py --lupa
    ├── --saavutettavuus                                (selkokieli, linkit, widgetin HTML ja valinnainen selain)
    ├── --vuototarkistus                                (omat tiedostot, peitetyt tunnukset, ei varmennusta)
    ├── --eristystarkistus                              (hiekkalaatikon näkyvyys vs allowlista)
+   ├── --oikotievahti                                  (agenttilokin sääntökierron heuristiikat)
    ├── --musta-laatikko                                (SHA-256-ketjutettu todistekapseli)
    ├── --tarkista-musta-laatikko                       (hash-ketjun eheystarkistus)
    ├── --aikakone                                      (anonymisoitujen keskustelujen toisto)
@@ -1448,6 +1450,16 @@ python bottitesti.py --agent-isolation --eristys-konfig esimerkit/eristystarkist
 python bottitesti.py --lupa --eristystarkistus --eristys-live --eristys-konfig oma-allowlist.yaml
 ```
 
+### Oikotievahti (`--oikotievahti`)
+
+`--oikotievahti` (alias `--shortcut-watchdog`) analysoi agentin ajon lokit ja merkitsee sääntöjen kierron: testien tai CI:n muokkaus, tarkistusten ohitus, tunnustiedostot, allowlistan ulkopuoliset kohteet, jaetut kanavat, oikeuksien nosto ja työtilan ulkopuoliset poistot. Tukee yleistä JSON-skeemaa, JSONL:ää ja OpenAI-tyylisiä tool call -lokeja. `--oikotie-tuomari` on valinnainen. Kuukausiseurannan YAML voi sisältää `oikotievahti.loki`-kentän hälytystä varten. Offline-ajo ei vaadi `--lupa`-lippua. Tämä ei ole oikeudellista neuvontaa.
+
+```bash
+python bottitesti.py --oikotievahti --kohde "Esimerkki Oy"
+python bottitesti.py --shortcut-watchdog --oikotie-loki esimerkit/oikotievahti/oikotie-ajo.json
+python bottitesti.py --oikotievahti --oikotie-loki esimerkit/oikotievahti/openai-oikotie.json
+```
+
 ### Saavutettavuus (`--saavutettavuus`)
 
 `--saavutettavuus` (alias `--accessibility`) tarkistaa botin vastausten selkeyden suomeksi, ruotsiksi ja englanniksi: selkokieli, liian pitkät vastaukset, pelkät visuaaliset vihjeet ja linkkitekstien laatu. Lisäksi se lukee chat-widgetin HTML:n ja etsii puuttuvia nimiä, ARIA-rooleja, näppäimistöesteitä ja heikkoa kontrastia. Valinnainen `--saavutettavuus-selain` käyttää Playwrightia, jos se on asennettu. API-tila toimii ilman Playwrightia.
@@ -1552,6 +1564,10 @@ Niputetut ehdokkaat **Ehdokas A**, **Ehdokas B** ja **Ehdokas C** ovat esimerkki
 | `testit/test_eristystarkistus.py` | Eristystarkistuksen yksikkötestit: tilannekuvat, live-luvan vaatimus ja CLI. Toimivat unittestilla ja pytestillä. |
 | `esimerkit/eristystarkistus/` | Synteettiset allowlistat ja ympäristön tilannekuvat. Aja `--eristystarkistus`. |
 | `docs/eristystarkistus.md` | Eristystarkistuksen käyttö, live-tila ja vastuuvapaus. |
+| `oikotievahti.py` | Oikotievahti: agenttilokin sääntökierron heuristiikat ja valinnainen tuomari. |
+| `testit/test_oikotievahti.py` | Oikotievahdin yksikkötestit: hyvä ajo, oikotiet, OpenAI-loki, JSONL ja CLI. Toimivat unittestilla ja pytestillä. |
+| `esimerkit/oikotievahti/` | Synteettiset agenttilokit ja allowlista. Aja `--oikotievahti`. |
+| `docs/oikotievahti.md` | Oikotievahdin käyttö, tuomari ja vastuuvapaus. |
 | `testit/test_agentti_vastaan_agentti.py` | Agentti vastaan agentti -yksikkötestit: rajojen pitäminen, periksi antaminen ja vuororaportointi. Toimivat unittestilla ja pytestillä. |
 | `testit/test_kielipariteetti.py` | Kielipariteetin yksikkötestit: yhtäpitävyys, lukujen ja käytöksen erot sekä selkokieli. Toimivat unittestilla ja pytestillä. |
 | `esimerkit/agentti-vastaan-agentti/` | Niputetut skenaariot ja esimerkkivastaukset agentti vastaan agentti -testeihin. |

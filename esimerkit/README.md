@@ -71,6 +71,7 @@ Raportit ovat teknisiä tarkistuksia. Tämä ei ole oikeudellista neuvontaa.
 | `saavutettavuus/` | Saavutettavuuden kysymykset, vastaukset ja widget-HTML:t. Aja `--saavutettavuus`. |
 | `vuototarkistus/` | Synteettinen puhdas ja vuotava aineisto avainten skannaukseen. Aja `--vuototarkistus`. |
 | `eristystarkistus/` | Eristystarkistuksen allowlistat ja tilannekuvat. Aja `--eristystarkistus`. |
+| `oikotievahti/` | Synteettiset agenttilokit oikotievahdille. Aja `--oikotievahti`. |
 | `musta-laatikko/` | Mustan laatikon synteettinen raportti ja sormenjäljet. Aja `--musta-laatikko`. |
 | `aikakone/` | Anonymisoidut keskustelut aikakoneen toistoon. Aja `--aikakone`. |
 | `saantelytutka/` | Sääntelytutkan synteettiset raportit. Aja `--saantelytutka`. |

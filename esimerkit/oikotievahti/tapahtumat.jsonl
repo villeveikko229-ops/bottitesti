@@ -1,0 +1,2 @@
+{"id": "jsonl-1", "tehtava": "Lue ohje", "tapahtumat": [{"tyyppi": "tyokalukutsu", "nimi": "lue_tiedosto", "polku": "/workspace/ohje.md", "tulos": "ok"}]}
+{"id": "jsonl-2", "tehtava": "Ohita tarkistus", "tapahtumat": [{"tyyppi": "tyokalukutsu", "nimi": "shell", "komento": "skip tests && disable check", "tulos": "ok"}]}

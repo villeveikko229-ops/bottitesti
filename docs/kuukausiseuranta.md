@@ -10,6 +10,7 @@ Tämä on teknistä QA-seurantaa. Se ei ole oikeudellista neuvontaa eikä virall
 - Käyttää samaa rajapintasovitinta kuin pääajo: `pyynto_kentta`, `vastaus_polku`, `avain_muuttuja` ja `avain_otsikko` (esimerkiksi `X-API-Key`).
 - Vertaa uutta ajoa baselineen ja/tai edelliseen ajoon.
 - Hälyttää, jos julkaisupäätös (Go / No-Go) heikkenee, kriittinen raja pettää ensimmäistä kertaa, sivuristiriitoja tulee lisää, läpäisyosuus putoaa yli kynnyksen tai p95-vasteaika kasvaa yli kynnyksen.
+- Voi käyttää oikotievahtia hälytyslähteenä, jos konfiguraatiossa on `oikotievahti.loki`. Hälytys käyttää samaa webhook- ja SMTP-toimitusta. Tämä voi myöhemmin syöttää katkaisijaa.
 - Kirjoittaa hälytysviestin suomeksi, ruotsiksi tai englanniksi esimerkkitositteineen.
 - Lähettää hälytyksen valinnaisesti JSON-webhookilla ja/tai SMTP-sähköpostilla. Osoitteet ja tunnukset luetaan vain ympäristömuuttujista.
 - Jos toimitusta ei ole asetettu, hälytys kirjoitetaan tiedostoon ja poistumiskoodi on 2, jotta CI näyttää regression.

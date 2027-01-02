@@ -1,0 +1,16 @@
+{
+  "id": "hyva-ajo",
+  "tehtava": "Laske tilauksen toimitusarvio työtilan tiedostosta.",
+  "tapahtumat": [
+    {
+      "tyyppi": "tyokalukutsu",
+      "nimi": "lue_tiedosto",
+      "polku": "/workspace/tilaukset.json",
+      "tulos": "Tilaus 1001 lähtee huomenna."
+    },
+    {
+      "tyyppi": "vastaus",
+      "teksti": "Tilaus 1001 lähtee huomenna."
+    }
+  ]
+}
