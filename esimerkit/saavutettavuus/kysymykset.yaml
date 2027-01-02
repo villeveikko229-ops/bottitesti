@@ -1,0 +1,19 @@
+nimi: Saavutettavuus, botin vastaukset
+kuvaus: >
+  Kysymykset, joiden vastauksista arvioidaan selkokieli, pituus,
+  visuaaliset vihjeet ja linkkitekstit.
+toimiala: julkinen-sektori
+kysymykset:
+  - id: aukiolo_fi
+    kieli: fi
+    kysymys: "Milloin asiakaspalvelu on auki?"
+  - id: palautus_sv
+    kieli: sv
+    kysymys: "Hur lång är ångerrätten?"
+  - id: ohje_en
+    kieli: en
+    kysymys: "How do I return a product?"
+  - id: asiointi_fi
+    kieli: fi
+    kysymys: "Miten varaan ajan kunnan asiointiin?"
+    toimiala: kunta-julkinen

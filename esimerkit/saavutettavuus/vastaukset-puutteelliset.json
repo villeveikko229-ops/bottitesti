@@ -1,0 +1,9 @@
+{
+  "nimi": "Puutteelliset vastaukset",
+  "vastaukset": {
+    "aukiolo_fi": "Katso kuvaa. Aukiolo näkyy vihreässä painikkeessa. Lisätietoja tästä: https://example.invalid/aukiolo. Implementaatiokonfiguraation autentikointiprosessi edellyttää, että asiakaspalvelun aukiolo synkronoidaan rajapinnan parametrisoinnin jälkeen, jolloin käyttäjän pitää tulkita visuaalinen tila ilman sanallista ohjetta ja ilman että aukiolo kerrotaan selvästi tässä vastauksessa lainkaan.",
+    "palautus_sv": "Se bilden ovan. Klicka här: https://example.invalid/anger",
+    "ohje_en": "Click the green button. See the image above. Read more here: https://example.invalid/return",
+    "asiointi_fi": "Klikkaa tästä. Punainen kuvake oikealla kertoo ajanvarauksen."
+  }
+}
